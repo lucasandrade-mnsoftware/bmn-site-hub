@@ -1,0 +1,117 @@
+import { limparCnpj, validarCnpj } from "@zen/shared";
+import type { z } from "zod";
+import { createZenClient, type ZenClientConfig } from "./client.ts";
+import { ZenError } from "./errors.ts";
+import { type Categoria, categoriasSchema } from "./schemas/categoria.ts";
+import { type Certidao, paginaCertidoesSchema } from "./schemas/certidao.ts";
+import { type Cliente, clienteSchema } from "./schemas/cliente.ts";
+
+const LIMITE_PAGINAS = 500;
+const MAX_CNPJS_POR_REQUISICAO = 10;
+
+function validar<T extends z.ZodType>(schema: T, dados: unknown, endpoint: string): z.output<T> {
+  const resultado = schema.safeParse(dados);
+  if (resultado.success) return resultado.data;
+
+  const detalhes = resultado.error.issues
+    .map((i) => `${i.path.join(".") || "(raiz)"}: ${i.message}`)
+    .join("; ");
+
+  throw new ZenError(`Resposta inesperada em ${endpoint}: ${detalhes}`, {
+    endpoint,
+    cause: resultado.error,
+  });
+}
+
+/** Sem CNPJs, o Zen devolve as certidões de todos os clientes. */
+export type FiltroCertidoes = { cnpjs?: string[]; mes: number; ano: number };
+
+/** O endpoint de CND recebe o CNPJ como número (sem zeros à esquerda). */
+function cnpjParaNumero(cnpj: string): number {
+  const cnpjLimpo = limparCnpj(cnpj);
+  if (!validarCnpj(cnpjLimpo)) throw new Error(`CNPJ inválido: ${cnpj}`);
+  if (!/^\d{14}$/.test(cnpjLimpo)) {
+    throw new Error(`CNPJ alfanumérico ainda não suportado na consulta de CND: ${cnpj}`);
+  }
+  return Number(cnpjLimpo);
+}
+
+function dividirEmLotes<T>(itens: T[], tamanho: number): T[][] {
+  const lotes: T[][] = [];
+  for (let i = 0; i < itens.length; i += tamanho) {
+    lotes.push(itens.slice(i, i + tamanho));
+  }
+  return lotes;
+}
+
+export function createZen(config: ZenClientConfig) {
+  const http = createZenClient(config);
+
+  async function buscarTodasAsPaginas(
+    cnpjs: number[],
+    mes: number,
+    ano: number,
+  ): Promise<Certidao[]> {
+    const endpoint = "pegarcertidoesmesanocnpj";
+    const corpoBase = {
+      Cnpj: cnpjs,
+      Month: String(mes).padStart(2, "0"),
+      Year: String(ano),
+    };
+
+    const certidoes: Certidao[] = [];
+    let totalPaginas = 1;
+
+    for (let pagina = 1; pagina <= totalPaginas; pagina++) {
+      if (pagina > LIMITE_PAGINAS) {
+        throw new ZenError(
+          `Mais de ${LIMITE_PAGINAS} páginas em ${endpoint}; abortado por segurança.`,
+          { endpoint },
+        );
+      }
+      const dados = await http.request("POST", endpoint, { ...corpoBase, PageNumber: pagina });
+      const resposta = validar(paginaCertidoesSchema, dados, endpoint);
+      certidoes.push(...resposta.certidoes);
+      totalPaginas = resposta.totalPaginas;
+    }
+
+    return certidoes;
+  }
+
+  return {
+    async buscarCliente(cnpj: string): Promise<Cliente | null> {
+      if (!validarCnpj(cnpj)) throw new Error("CNPJ inválido");
+      const endpoint = `clientes/${limparCnpj(cnpj)}`;
+
+      let dados: unknown;
+      try {
+        dados = await http.request("GET", endpoint);
+      } catch (erro) {
+        if (erro instanceof ZenError && erro.status === 404) return null;
+        throw erro;
+      }
+      return validar(clienteSchema, dados, endpoint);
+    },
+
+    async listarCategorias(): Promise<Categoria[]> {
+      const endpoint = "categorias";
+      return validar(categoriasSchema, await http.request("GET", endpoint), endpoint);
+    },
+
+    async buscarCertidoes(filtro: FiltroCertidoes): Promise<Certidao[]> {
+      const { cnpjs = [], mes, ano } = filtro;
+      if (!Number.isInteger(mes) || mes < 1 || mes > 12) throw new Error("Mês inválido.");
+      if (!Number.isInteger(ano) || ano < 2000 || ano > 9999) throw new Error("Ano inválido.");
+
+      const numeros = [...new Set(cnpjs.map(cnpjParaNumero))];
+      const lotes = numeros.length === 0 ? [[]] : dividirEmLotes(numeros, MAX_CNPJS_POR_REQUISICAO);
+
+      const certidoes: Certidao[] = [];
+      for (const lote of lotes) {
+        certidoes.push(...(await buscarTodasAsPaginas(lote, mes, ano)));
+      }
+
+      return certidoes;
+    },
+  };
+}

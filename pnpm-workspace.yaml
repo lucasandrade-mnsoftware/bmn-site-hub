@@ -1,0 +1,14 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+catalog:
+  typescript: ^5.9.3
+  zod: ^4.6.7
+  tsx: ^4.23.15
+  "@types/node": ^24.19.2
+  "@biomejs/biome": 2.5.15
+
+allowBuilds:
+  sharp: false
+  unrs-resolver: false

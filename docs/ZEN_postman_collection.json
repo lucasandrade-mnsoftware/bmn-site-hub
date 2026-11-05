@@ -1,0 +1,2868 @@
+{
+  "info": {
+    "_postman_id": "6c088d70-b1ad-4f23-9d6c-01d3bde023f8",
+    "name": "ZEN",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "58342879",
+    "_collection_link": "https://go.postman.co/collection/58342879-6c088d70-b1ad-4f23-9d6c-01d3bde023f8?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Q-Drive",
+      "item": [
+        {
+          "name": "NF-e",
+          "item": [
+            {
+              "name": "Consultar NF-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n   \"search\":{\r\n      \"Client\": [\r\n         \"97103493000127\"\r\n      ],\r\n      \"DateEmission\" :\"\",  \r\n      \"DateEmissionStart\": \"01/01/2022\",\r\n      \"DateEmissionEnd\": \"31/12/2022\",\r\n      \"QDriveOperationDescription\": \"5e282d6e0c22d02e32c6d248, 5e282d6e0c22d02e32c6d24b\",  \r\n      \"DateEntryStart\": \"\",\r\n      \"DateEntryEnd\":\"\",\r\n      \"Type\": 0,\r\n      \"Take\": 100,\r\n      \"Skip\": 0,\r\n      \"Json\": true\r\n   }\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/obternfeporfiltro",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "obternfeporfiltro"
+                  ]
+                },
+                "description": "## **Método POST**\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| Url | Domínio do cliente.  <br>Exemplo: treinamento.app.questorpublico.com.br |\n| Token | Chave de acesso do usuário ao Zen disponível no menu: “Minha Conta” > “Chave Acesso”.  <br>Exemplo de Token: d8e725c9da835d85e1f980575c2a9629 |\n\n### Parâmetros:\n\n| **Nome** | **Tipo** | **Informações do parâmetro** | **obrigatório** |\n| --- | --- | --- | --- |\n| search | Object | Objeto que contém os campos da busca | Sim |\n| Client | Array | Lista com as inscrições federais (sem formatação) dos clientes relacionados aos documentos | Sim |\n| DateEmission | String | Data de emissão dos documentos , formato dd/mm/aaaa | Apenas se DateEmissionStart e DateEmissionEnd forem vazios |\n| DateEmissionStart | String | Data de emissão inicial dos documentos, formato dd/mm/aaaa | Apenas se DateEmission for vazio |\n| DateEmissionEnd | String | Data de emissão final dos documentos, formato dd/mm/aaaa | Apenas se DateEmission for vazio |\n| QDriveOperationDescription | String | ID dos tipos de operações separados por virgula. Utilizar método \"Consulta de Operações\" para listar as operações. | Não |\n| DateEntryStart | String | Data de entrada inicial dos documentos, formato dd/mm/aaaa | Não |\n| DateEntryEnd | String | Data de entrada final dos documentos, formato dd/mm/aaaa | Não |\n| Type | Int | Tipo de documento desejado.  <br>0 – Entrada; 1 – Saída; 2 – ambos (padrão);  <br> | Não |\n| Take | Int | Quantidade de documentos retornados na requisição, utilizado em paginação | Não |\n| Skip | Int | Quantidade de documentos que serão pulados na requisição, usado em paginação | Não |\n| Events | Array | Lista com o código dos eventos | Não |\n| Json | Bool | Determina o tipo de retorno, se for verdadeiro retorna um JSON, senão retorna um XML (padrão) | Não |\n\n### Retorno:\n\n| **Campo** | **Tipo** | **Descrição** |\n| --- | --- | --- |\n| Items | Array | Lista de informações do documento |\n| Id | String | Identificador do documento |\n| Key e Code | String | Código do documento |\n| CnpjClient | String | CNPJ do cliente |\n| Issuer | String | Nome da empresa emissora |\n| CnpjIssuer | String | CNPJ da empresa emissora |\n| Recipient | String | Nome da empresa destinatária |\n| CnpjRecipient | String | CNPJ da empresa destinatária |\n| Value | String | Valor do documento |\n| DateEmission | String | Data de emissão do documento |\n| Canceled | Bool | Status de cancelamento do documento |\n| File | String | Identificador do arquivo |\n| Events | Array | Lista de eventos |\n| Type | Int | Tipo de documento:  <br>0 – Entrada; 1 – Saída; |\n| Serie | String | Número de série do documento |\n| Manifestacao | String | Código da manifestação:  <br>0 – Não confirmada; 1 – Confirmada;  <br>2 – Desconhecida; 3 – Não realizada;  <br>4 – Ciência; 99 – Em manifestação;  <br>100 – Não definido; |\n| MovementType | String | Tipo de documento por escrito |\n| Observations | String | Observações do documento |\n| NfeOperationTypeId | String | Identificador do tipo de operação |\n| NfeOperationTypeName | String | Descrição do tipo de operação |\n| MetaData | Object | Objeto com informações sobre a listagem |\n| PageCount | Int | Número de páginas |\n| TotalItemCount | Int | Número de itens |\n| PageNumber | Int | Número da página atual |\n| PageSize | Int | Número de itens por página |\n| HasPreviousPage | Bool | Possui página anterior (ou não) |\n| HasNextPage | Bool | Possui próxima página (ou não) |\n| IsFirstPage | Bool | É a primeira página (ou não) |\n| IsLastPage | Bool | É a última página (ou não) |\n| FirstItemOnPage | Int | Número do primeiro item da página |\n| LastItemOnPage | Int | Número do último item da página |\n\n### Observações:\n\n*   O retorno contém detalhes da quantidade de registros existentes para que o solicitante tenha controle e possa administra os mesmos.\n*   No retorno o parâmetro File contém uma string que representa a chave do documento para download.\n*   No retorno o parâmetro Events contém uma string com um conjunto de chaves dos documentos separados por virgula (,) para download.\n*   Quando o documento for cancelado porém não conter o evento de cancelamento o parâmetro File vem vazio, não permitindo o download do mesmo.\n*   Algumas informações de retorno não representam os mesmos valores do documento XML por questões de particularidades e regras adotados no sistema."
+              },
+              "response": [
+                {
+                  "name": "Consultar NF-e",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\r\n   \"search\":{\r\n      \"Client\": [\r\n         \"97103493000127\"\r\n      ],      \r\n      \"DateEmissionStart\": \"01/01/2022\",\r\n      \"DateEmissionEnd\": \"31/12/2022\",\r\n      \"QDriveOperationDescription\": \"5e282d6e0c22d02e32c6d248, 5e282d6e0c22d02e32c6d24b\",  \r\n      \"DateEntryStart\": \"\",\r\n      \"DateEntryEnd\":\"\",\r\n      \"Type\": 0,\r\n      \"Take\": 100,\r\n      \"Skip\": 0,\r\n      \"Json\": true\r\n   }\r\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{url}}/api/v1/{{token}}/obternfeporfiltro",
+                      "host": [
+                        "{{url}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "{{token}}",
+                        "obternfeporfiltro"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Server",
+                      "value": "nginx"
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Tue, 24 May 2022 14:59:10 GMT"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "865"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Cache-Control",
+                      "value": "private"
+                    },
+                    {
+                      "key": "X-AspNetMvc-Version",
+                      "value": "5.2"
+                    },
+                    {
+                      "key": "X-AspNet-Version",
+                      "value": "4.0.30319"
+                    },
+                    {
+                      "key": "X-Powered-By",
+                      "value": "ASP.NET"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"items\": [\n        {\n            \"Id\": \"6200fc094f284c10749f8bc3\",\n            \"Key\": \"43211297103493000127550000000245851555955421\",\n            \"Code\": \"43211297103493000127550000000245851555955421\",\n            \"Model\": null,\n            \"DateEntry\": \"2022-05-02\",\n            \"CnjpClient\": \"97103493000127\",\n            \"Issuer\": \"EMPRESA DEMONSTRACAO QUESTOR\",\n            \"CnjpIssuer\": \"90996281000177\",\n            \"Recipient\": \"EMPRESA DEMONSTRACAO\",\n            \"CnpjRecipient\": \"97103493000127\",\n            \"Value\": \"395,2\",\n            \"DateEmission\": \"2022-01-03\",\n            \"Canceled\": \"False\",\n            \"File\": \"6200fc094f284c10749f8bc1\",\n            \"Events\": \"\",\n            \"Type\": \"1\",\n            \"Serie\": \"0\",\n            \"Manifestacao\": \"100\",\n            \"MovementType\": \"Entrada\",\n            \"Observations\": null,\n            \"NfeOperationTypeId\": \"5e282d6e0c22d02e32c6d248\",\n            \"NfeOperationTypeName\": \"Compra de Imobilizado\",\n            \"NfeNumber\": 24585\n        }\n    ],\n    \"metaData\": {\n        \"PageCount\": 0,\n        \"TotalItemCount\": 0,\n        \"PageNumber\": 1,\n        \"PageSize\": 100,\n        \"HasPreviousPage\": false,\n        \"HasNextPage\": false,\n        \"IsFirstPage\": true,\n        \"IsLastPage\": true,\n        \"FirstItemOnPage\": 1,\n        \"LastItemOnPage\": 0\n    }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Consulta de Operações",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/operacoesativas",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "operacoesativas"
+                  ]
+                },
+                "description": "Lista de tipos de operações ativas\n\n## Método POST\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| Url | Domínio do cliente.  <br>Exemplo: treinamento.app.questorpublico.com.br  <br> |\n| Token | Chave de acesso do usuário ao Zen disponível no menu: “Minha Conta” > “Chave Acesso”.  <br>Exemplo de Token: d8e725c9da835d85e1f980575c2a9629  <br> |\n\n### Retorno\n\n| Campo | Tipo | Descrição |\n| --- | --- | --- |\n| Id | String | Identificador |\n| DescricaoOperacao | String | Nome da operação |"
+              },
+              "response": [
+                {
+                  "name": "Consulta de Operações",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [],
+                    "url": {
+                      "raw": "{{url}}/api/v1/{{token}}/operacoesativas",
+                      "host": [
+                        "{{url}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "{{token}}",
+                        "operacoesativas"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Server",
+                      "value": "nginx"
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Tue, 24 May 2022 14:20:43 GMT"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "514"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Cache-Control",
+                      "value": "private"
+                    },
+                    {
+                      "key": "X-AspNetMvc-Version",
+                      "value": "5.2"
+                    },
+                    {
+                      "key": "X-AspNet-Version",
+                      "value": "4.0.30319"
+                    },
+                    {
+                      "key": "X-Powered-By",
+                      "value": "ASP.NET"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"operations\": [\n        {\n            \"Id\": \"5e282c980c22d02e32c6c707\",\n            \"DescricaoOperacao\": \"Compra de Matéria Prima\"\n        },\n        {\n            \"Id\": \"5e282c980c22d02e32c6c708\",\n            \"DescricaoOperacao\": \"Compra de Material Auxiliar\"\n        },\n        {\n            \"Id\": \"5e282c980c22d02e32c6c709\",\n            \"DescricaoOperacao\": \"Compra de Material de Embalagem\"\n        },\n        {\n            \"Id\": \"5e282c980c22d02e32c6c706\",\n            \"DescricaoOperacao\": \"Compra para Industrialização\"\n        },\n        {\n            \"Id\": \"5e282c980c22d02e32c6c705\",\n            \"DescricaoOperacao\": \"Compra para Revenda\"\n        },\n        {\n            \"Id\": \"5fd37945588fe71b6c06aeb5\",\n            \"DescricaoOperacao\": \"Compra para uso e consumo\"\n        }\n    ]\n}"
+                }
+              ]
+            },
+            {
+              "name": "Obter XML por Ids",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n    \"fileIds\": [\r\n        \"6200fc094f284c10749f8bc1\"\r\n    ]\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/obterxmlporids",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "obterxmlporids"
+                  ]
+                },
+                "description": "## Método POST\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| url | Domínio do cliente. Ex.: MEUESCRITORIO.app.questorpublico.com.br |\n| token | Chave de acesso aos WS Zen: Ex.: d8e725c9da835d85e1f980575c2a9629  <br>Disponível no menu Minha Conta > Chave Acesso  <br> |\n\n### Atributos:\n\n| Parâmetro | Obrigatório | Informações do parâmetro |\n| --- | --- | --- |\n| fileIds (array) | Sim | Ids dos arquivos desejados para download.  <br>Ex.:  <br>{  <br>\"fileId\":\\[  <br>\"5d0934528ed0da6014f1bf72\",  <br>\"57f3b1c25eab962d34234d86\"  <br>\\]  <br>}  <br> |\n\n**Obs. Limite de até 50 fileID**\n\n### Retorno:\nXML dos documentos."
+              },
+              "response": []
+            },
+            {
+              "name": "Importar NF-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": " [\r\n    {         \r\n        \"Xml\": \"<nfeProc xmlns=\\\"http://www.portalfiscal.inf.br/nfe\\\" versao=\\\"3.10\\\"><NFe xmlns=\\\"http://www.portalfiscal.inf.br/nfe\\\">Id=\\\"NFe411612425...\",\r\n        \"Format\": false\r\n    },\r\n    {         \r\n        \"Xml\": \"<nfeProc xmlns=\\\"http://www.portalfiscal.inf.br/nfe\\\" versao=\\\"3.10\\\"><NFe xmlns=\\\"http://www.portalfiscal.inf.br/nfe\\\">Id=\\\"NFe416547475...\",\r\n        \"Format\": false\r\n    }\r\n ]",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/importarxmlnfearray",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "importarxmlnfearray"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "#Importar Eventos NF-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n   \"data\":[\r\n      {         \r\n         \"Xml\": '<procEventoNFe versao=\"3.00\"…',\r\n         \"Format\": true\r\n      }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/importarxmlnfeeventarray",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "importarxmlnfeeventarray"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Editar Data Entrada NF-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n    \"InscricaoFederal\": \"00859889000167\",\r\n    \"Chaves\": \"35200743486604000100550000001976651736568494\",\r\n    \"DataEntrada\": \"2022-05-03\"\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/atualizarNfe",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "atualizarNfe"
+                  ]
+                },
+                "description": "Atualizar a data de entrada dos documentos\n\n# Método Post\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| Url | Domínio do cliente.  <br>Exemplo: treinamento.app.questorpublico.com.br |\n| Token | Chave de acesso do usuário ao Zen disponível no menu: “Minha Conta” > “Chave Acesso”.  <br>Exemplo de Token: d8e725c9da835d85e1f980575c2a9629 |\n\n### Parâmetros\n\n| **Nome** | **Tipo** | **Informações do parâmetro** | **Obrigatório** |\n| --- | --- | --- | --- |\n| InscricaoFederal | String | Inscrição F. Do cliente | Sim |\n| Chaves | List | Chaves dos documentos | Sim |\n| DataEntrada | String (yyyy-mm-dd) | Data a ser atualizada | Sim |\n\n### Retorno\n\n| **Campo** | **Tipo** | **Descrição** |\n| --- | --- | --- |\n| Sucess | Bool | Retorna se houve sucesso na edição da data de entrada |\n| Message | String | Descritivo se houve sucesso ou falha na alteração da data de entrada |"
+              },
+              "response": [
+                {
+                  "name": "Editar Data Entrada NF-e",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\r\n    \"InscricaoFederal\": \"00859889000167\",\r\n    \"Chaves\": \"35200743486604000100550000001976651736568494\",\r\n    \"DataEntrada\": \"2022-05-03\"\r\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "https://{{url}}/api/v1/{{token}}/atualizarNfe",
+                      "protocol": "https",
+                      "host": [
+                        "{{url}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "{{token}}",
+                        "atualizarNfe"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Server",
+                      "value": "nginx"
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Mon, 16 May 2022 20:22:00 GMT"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "60"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Cache-Control",
+                      "value": "private"
+                    },
+                    {
+                      "key": "X-AspNetMvc-Version",
+                      "value": "5.2"
+                    },
+                    {
+                      "key": "X-AspNet-Version",
+                      "value": "4.0.30319"
+                    },
+                    {
+                      "key": "X-Powered-By",
+                      "value": "ASP.NET"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"Sucess\": true,\n    \"Message\": \"Documento atualizado com sucesso\"\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "NFS-e",
+          "item": [
+            {
+              "name": "Consultar NFS-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n    \"Client\": [\"97103493000127\"],\r\n    \"DateEmission\": \"\",\r\n    \"DateEmissionStart\": \"01/05/2020\",\r\n    \"DateEmissionEnd\": \"30/12/2022\",\r\n    \"Take\": 100,\r\n    \"Skip\": 0,\r\n    \"FileNfseXmlType\":0,\r\n    \"Json\": true\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/nfse/filter",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "nfse",
+                    "filter"
+                  ]
+                },
+                "description": "### Método POST\n\n| URL | Informação da URL |\n| --- | --- |\n| Url | Domínio do cliente.  <br>Exemplo: treinamento.app.questorpublico.com.br |\n| Token | Chave de acesso do usuário ao Zen disponível no menu: “Minha Conta” > “Chave Acesso”.  <br>Exemplo de Token: d8e725c9da835d85e1f980575c2a9629 |\n\n#### Parâmetros:\n\n| **Nome** | **Tipo** | **Informações do parâmetro** | **Obrigatório** |\n| --- | --- | --- | --- |\n| Client | Array | Lista com registros federais (sem formatação) dos clientes relacionados aos documentos | Sim |\n| DateEmission | String | Data de emissão dos documentos , formato dd/mm/aaaa | Não |\n| DateEmissionStart | String | Data de emissão inicial dos documentos, formato dd/mm/aaaa | Não |\n| DateEmissionEnd | String | Data de emissão final dos documentos, formato dd/mm/aaaa | Não |\n| Take | Int | Quantidade de documentos retornados na requisição, utilizado em paginação | Não |\n| Skip | Int | Quantidade de documentos que serão pulados na requisição, usado em paginação | Não |\n| Json | Bool | Determina o tipo de retorno, se for verdadeiro retorna um JSON(padrão), senão retorna um XML | Não |\n| FileNfseXmlType | Int | Determina o tipo de retorno: Se for 0, ou não for informado, retorna todas as notas, com XML Original e XML Padrão. Se for for 1 retorna somente as notas de origem municipal e o XML Padrão. Se for 2, retorna somente as notas de origem Nacional, e o XML Original. | Não |\n\n#### Retorno:\n\n| **Campo** | **Tipo** | **Descrição** |\n| --- | --- | --- |\n| **Items** | **Array** | **Lista de informações do documento** |\n| Id | String | Identificador do documento |\n| Code | String | Código do documento |\n| TakerName | String | Nome da empresa cliente |\n| TakerCPFCNPJ | String | CPF/CNPJ da empresa cliente |\n| ProviderName | String | Nome da empresa prestadora |\n| ProviderCPFCNPJ | String | CPF/CNPJ da empresa prestadora |\n| EmissionDate | String | Data de emissão do documento |\n| CompetenceDate | String | Data de prestação do serviço |\n| LiquidValue | Float | Valor líquido do documento |\n| CityHall | String | Nome da Prefeitura |\n| XmlStandardFileId | String | Identificador do arquivo xml padrão |\n| XmlOriginalFileId | String | Identificador do arquivo xml original |\n| PdfDanfseFileId | String | Identificador do arquivo pdf danfse |\n| Canceled | Bool | Se está cancelada |\n| **MetaData** | **Object** | **Objeto com informações sobre a listagem** |\n| PageCount | Int | Número de páginas |\n| TotalItemCount | Int | Número de itens |\n| PageNumber | Int | Número da página atual |\n| PageSize | Int | Número de itens por página |\n| HasPreviousPage | Bool | Possui página anterior (ou não) |\n| HasNextPage | Bool | Possui próxima página (ou não) |\n| IsFirstPage | Bool | É a primeira página (ou não) |\n| IsLastPage | Bool | É a última página (ou não) |\n| FirstItemOnPage | Int | Número do primeiro item da página |\n| LastItemOnPage | Int | Número do último item da página |\n\n#### Observações:\n\n- O retorno contém detalhes da quantidade de registros existente para que o solicitante tenha controle e possa administra os mesmos.\n    \n- No retorno o parâmetro File contém uma string que representa a chave do documento para download.\n    \n- Algumas informações de retorno não representam os mesmos valores do documento XML por questões de particularidades e regras adotados no sistema."
+              },
+              "response": [
+                {
+                  "name": "Consultar NFS-e",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\r\n    \"Client\": [\"97103493000127\"],\r\n    \"DateEmission\": \"\",\r\n    \"DateEmissionStart\": \"01/05/2020\",\r\n    \"DateEmissionEnd\": \"30/12/2022\",\r\n    \"Take\": 100,\r\n    \"Skip\": 0,\r\n    \"FileNfseXmlType\":0,\r\n    \"Json\": true\r\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{url}}/api/v1/{{token}}/nfse/filter",
+                      "host": [
+                        "{{url}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "{{token}}",
+                        "nfse",
+                        "filter"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Server",
+                      "value": "nginx"
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Tue, 24 May 2022 16:54:06 GMT"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "603"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Cache-Control",
+                      "value": "private"
+                    },
+                    {
+                      "key": "X-AspNetMvc-Version",
+                      "value": "5.2"
+                    },
+                    {
+                      "key": "X-AspNet-Version",
+                      "value": "4.0.30319"
+                    },
+                    {
+                      "key": "X-Powered-By",
+                      "value": "ASP.NET"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"items\": [\n        {\n            \"Id\": \"628d0cf64f284c0a106c2591\",\n            \"Code\": \"17590\",\n            \"TakerName\": \"Teste ZEN\",\n            \"TakerCPFCNPJ\": \"00859889000167\",\n            \"ProviderName\": \"DOC9\",\n            \"ProviderCPFCNPJ\": \"97103493000127\",\n            \"EmissionDate\": \"2022-05-02\",\n            \"CompetenceDate\": \"2022-05-02\",\n            \"LiquidValue\": 1040.4000244140625,\n            \"CityHall\": \"Canoas\",\n            \"XmlStandardFileId\": \"628d0cf64f284c0a106c2592\",\n            \"XmlOriginalFileId\": \"681a7bf7915a3d0b64077cb1\",\n            \"PdfDanfseFileId\": null,\n            \"Canceled\": \"False\",\n            \"Type\": 1\n        }\n    ],\n    \"metaData\": {\n        \"PageCount\": 1,\n        \"TotalItemCount\": 1,\n        \"PageNumber\": 1,\n        \"PageSize\": 100,\n        \"HasPreviousPage\": false,\n        \"HasNextPage\": false,\n        \"IsFirstPage\": true,\n        \"IsLastPage\": true,\n        \"FirstItemOnPage\": 1,\n        \"LastItemOnPage\": 1\n    }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Importar NFS-e",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "",
+                    "value": "",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "",
+                      "type": "file",
+                      "src": "/C:/Users/jean.carlos/Downloads/NFS-e Padrão-17590 NFS-e-628b8db94f284c0590eb296d.xml"
+                    },
+                    {
+                      "key": "Type",
+                      "value": "1",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/nfse",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "nfse"
+                  ]
+                },
+                "description": "### Método POST\n\n| URL | Informação da URL |\n| --- | --- |\n| Url | Domínio do cliente.  <br>Exemplo: treinamento.app.questorpublico.com.br |\n| Token | Chave de acesso do usuário ao Zen disponível no menu: “Minha Conta” > “Chave Acesso”.  <br>Exemplo de Token: d8e725c9da835d85e1f980575c2a9629  <br> |\n\n#### Parâmetros:\n\n| **Nome** | **Tipo** | **Informações do parâmetro** | **Obrigatório** |\n| --- | --- | --- | --- |\n| Type | Int | Tipo da Nota: 1 Saída, 0 Entrada, 2 Ambos  <br> | Sim |\n|  | file | nota.xml | Sim |\n\n#### Retorno:\n\n| **Campo** | **Tipo** | **Descrição** |\n| --- | --- | --- |\n| Success | Bool | Retorno se obteve sucesso (ou não) |\n| ErrorMessage | String | Retorna mensagem de erro caso ocorra falha. |"
+              },
+              "response": [
+                {
+                  "name": "Importar NFS-e",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "",
+                        "value": "",
+                        "type": "text"
+                      }
+                    ],
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "",
+                          "type": "file",
+                          "src": "/C:/Users/jean.carlos/Downloads/NFS-e Padrão-17590 NFS-e-627bdbbd915a3d14a026d602 (1).xml"
+                        },
+                        {
+                          "key": "Type",
+                          "value": "1",
+                          "type": "text"
+                        }
+                      ],
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{url}}/api/v1/{{token}}/nfse",
+                      "host": [
+                        "{{url}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "{{token}}",
+                        "nfse"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Server",
+                      "value": "nginx"
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Mon, 23 May 2022 13:35:52 GMT"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "36"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Cache-Control",
+                      "value": "private"
+                    },
+                    {
+                      "key": "X-AspNetMvc-Version",
+                      "value": "5.2"
+                    },
+                    {
+                      "key": "X-AspNet-Version",
+                      "value": "4.0.30319"
+                    },
+                    {
+                      "key": "X-Powered-By",
+                      "value": "ASP.NET"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"Success\": true,\n    \"ErrorMessage\": null\n}"
+                }
+              ]
+            },
+            {
+              "name": "Cancelar NFS-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n    \"NumberNfse\": \"17590\",\r\n    \"CnpjTasker\": \"00859889000167\",\r\n    \"CnpjProvider\": \"97103493000127\",\r\n    \"DateEmission\": \"02/05/2022\"\r\n}\r\n",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/nfse/cancelar",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "nfse",
+                    "cancelar"
+                  ]
+                }
+              },
+              "response": [
+                {
+                  "name": "Cancelar NFS-e",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\r\n    \"NumberNfse\": \"17590\",\r\n    \"CnpjTasker\": \"00859889000167\",\r\n    \"CnpjProvider\": \"97103493000127\",\r\n    \"DateEmission\": \"02/05/2022\"\r\n}\r\n",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{url}}/api/v1/{{token}}/nfse/cancelar",
+                      "host": [
+                        "{{url}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "{{token}}",
+                        "nfse",
+                        "cancelar"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Server",
+                      "value": "nginx"
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Thu, 04 Aug 2022 10:46:02 GMT"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "36"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Cache-Control",
+                      "value": "private"
+                    },
+                    {
+                      "key": "X-AspNetMvc-Version",
+                      "value": "5.2"
+                    },
+                    {
+                      "key": "X-AspNet-Version",
+                      "value": "4.0.30319"
+                    },
+                    {
+                      "key": "X-Powered-By",
+                      "value": "ASP.NET"
+                    },
+                    {
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://formulariocontratacao.app.questorpublico.com.br"
+                    },
+                    {
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Access-Control-Allow-Headers",
+                      "value": "Origin, Content-Type, X-Auth-Token"
+                    },
+                    {
+                      "key": "Access-Control-Allow-Methods",
+                      "value": "GET, POST"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"Success\": true,\n    \"ErrorMessage\": null\n}"
+                }
+              ]
+            },
+            {
+              "name": "Obter XML por ids",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n    \"fileIds\": [\r\n        \"628d0cf64f284c0a106c2592\"\r\n    ]\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/obterxmlporids",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "obterxmlporids"
+                  ]
+                },
+                "description": "### Método POST\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| url | Domínio do cliente. Ex.: MEUESCRITORIO.app.questorpublico.com.br |\n| token | Chave de acesso aos WS Zen: Ex.: d8e725c9da835d85e1f980575c2a9629  <br>Disponível no menu Minha Conta > Chave Acesso  <br> |\n\n#### Atributos:\n\n| Parâmetro | Obrigatório | Informações do parâmetro |\n| --- | --- | --- |\n| fileIds (array) | Sim | Ids dos arquivos desejados para download.  <br>Ex.:  <br>{  <br>\"fileId\":\\[  <br>\"5d0934528ed0da6014f1bf72\",  <br>\"57f3b1c25eab962d34234d86\"  <br>\\]  <br>}  <br> |\n\n**Observações**:\n\n*   Utilizar o método [Consultar NFS-e](https://documenter.getpostman.com/view/19136635/UyxhonL3#7b4b713b-ef7c-4c6a-a367-eb1be2a74f81) para pegar o ID do XML - parâmetro **XmlStandardFileId**\n    \n\n#### Retorno:\n\nXML dos documentos."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "CT-e",
+          "item": [
+            {
+              "name": "Consulta CT-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n   \"search\":{\r\n      \"Client\": [\r\n         \"97103493000127\"\r\n      ],      \r\n      \"DateEmissionStart\": \"01/01/2022\",\r\n      \"DateEmissionEnd\": \"31/12/2022\",  \r\n      \"DateEntryStart\": \"\",\r\n      \"DateEntryEnd\":\"\",\r\n      \"Type\": 0,\r\n      \"Take\": 100,\r\n      \"Skip\": 0,\r\n      \"Json\": true\r\n   }\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/obtercteporfiltro",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "obtercteporfiltro"
+                  ]
+                },
+                "description": "## **Método POST**\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| Url | Domínio do cliente.  <br>Exemplo: treinamento.app.questorpublico.com.br |\n| Token | Chave de acesso do usuário ao Zen disponível no menu: “Minha Conta” > “Chave Acesso”.  <br>Exemplo de Token: d8e725c9da835d85e1f980575c2a9629 |\n\n### Parâmetros:\n\n| **Nome** | **Tipo** | **Informações do parâmetro** | **obrigatório** |\n| --- | --- | --- | --- |\n| search | Object | Objeto que contém os campos da busca | Sim |\n| Client | Array | Lista com as inscrições federais (sem formatação) dos clientes relacionados aos documentos | Sim |\n| DateEmission | String | Data de emissão dos documentos , formato dd/mm/aaaa | Apenas se DateEmissionStart e DateEmissionEnd forem vazios |\n| DateEmissionStart | String | Data de emissão inicial dos documentos, formato dd/mm/aaaa | Apenas se DateEmission for vazio |\n| DateEmissionEnd | String | Data de emissão final dos documentos, formato dd/mm/aaaa | Apenas se DateEmission for vazio |\n| DateEntryStart | String | Data de entrada inicial dos documentos, formato dd/mm/aaaa | Não |\n| DateEntryEnd | String | Data de entrada final dos documentos, formato dd/mm/aaaa | Não |\n| Type | Int | Tipo de documento desejado.  <br>0 – Entrada; 1 – Saída; 2 – ambos (padrão);  <br> | Não |\n| Take | Int | Quantidade de documentos retornados na requisição, utilizado em paginação | Não |\n| Skip | Int | Quantidade de documentos que serão pulados na requisição, usado em paginação | Não |\n| Events | Array | Lista com o código dos eventos | Não |\n| Json | Bool | Determina o tipo de retorno, se for verdadeiro retorna um JSON, senão retorna um XML (padrão) | Não |\n\n### Retorno:\n\n| **Campo** | **Tipo** | **Descrição** |\n| --- | --- | --- |\n| Items | Array | Lista de informações do documento |\n| Id | String | Identificador do documento |\n| Key e Code | String | Código do documento |\n| CnpjClient | String | CNPJ do cliente |\n| Issuer | String | Nome da empresa emissora |\n| CnpjIssuer | String | CNPJ da empresa emissora |\n| Recipient | String | Nome da empresa destinatária |\n| CnpjRecipient | String | CNPJ da empresa destinatária |\n| Value | String | Valor do documento |\n| DateEmission | String | Data de emissão do documento |\n| Canceled | Bool | Status de cancelamento do documento |\n| File | String | Identificador do arquivo |\n| Events | Array | Lista de eventos |\n| Type | Int | Tipo de documento:  <br>0 – Entrada; 1 – Saída; |\n| Serie | String | Número de série do documento |\n| Manifestacao | String | Código da manifestação:  <br>0 – Não confirmada; 1 – Confirmada;  <br>2 – Desconhecida; 3 – Não realizada;  <br>4 – Ciência; 99 – Em manifestação;  <br>100 – Não definido; |\n| MovementType | String | Tipo de documento por escrito |\n| Observations | String | Observações do documento |\n| NfeOperationTypeId | String | Identificador do tipo de operação |\n| NfeOperationTypeName | String | Descrição do tipo de operação |\n| MetaData | Object | Objeto com informações sobre a listagem |\n| PageCount | Int | Número de páginas |\n| TotalItemCount | Int | Número de itens |\n| PageNumber | Int | Número da página atual |\n| PageSize | Int | Número de itens por página |\n| HasPreviousPage | Bool | Possui página anterior (ou não) |\n| HasNextPage | Bool | Possui próxima página (ou não) |\n| IsFirstPage | Bool | É a primeira página (ou não) |\n| IsLastPage | Bool | É a última página (ou não) |\n| FirstItemOnPage | Int | Número do primeiro item da página |\n| LastItemOnPage | Int | Número do último item da página |\n\n### Observações:\n\n*   O retorno contém detalhes da quantidade de registros existente para que o solicitante tenha controle e possa administra os mesmos.\n*   No retorno o parâmetro File contém uma string que representa a chave do documento para download.\n*   No retorno o parâmetro Events contém uma string com um conjunto de chaves dos documentos separados por virgula (,) para download.\n*   Quando o documento for cancelado porém não conter o evento de cancelamento o parâmetro File vem vazio, não permitindo o download do mesmo.\n*   Algumas informações de retorno não representam os mesmos valores do documento XML por questões de particularidades e regras adotados no sistema."
+              },
+              "response": [
+                {
+                  "name": "Consulta CT-e",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\r\n   \"search\":{\r\n      \"Client\": [\r\n         \"97103493000127\"\r\n      ],      \r\n      \"DateEmissionStart\": \"01/01/2022\",\r\n      \"DateEmissionEnd\": \"31/12/2022\",  \r\n      \"DateEntryStart\": \"\",\r\n      \"DateEntryEnd\":\"\",\r\n      \"Type\": 0,\r\n      \"Take\": 100,\r\n      \"Skip\": 0,\r\n      \"Json\": true\r\n   }\r\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{url}}/api/v1/{{token}}/obtercteporfiltro",
+                      "host": [
+                        "{{url}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "{{token}}",
+                        "obtercteporfiltro"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Server",
+                      "value": "nginx"
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Tue, 24 May 2022 18:20:35 GMT"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "1183"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Cache-Control",
+                      "value": "private"
+                    },
+                    {
+                      "key": "X-AspNetMvc-Version",
+                      "value": "5.2"
+                    },
+                    {
+                      "key": "X-AspNet-Version",
+                      "value": "4.0.30319"
+                    },
+                    {
+                      "key": "X-Powered-By",
+                      "value": "ASP.NET"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"items\": [\n        {\n            \"Id\": \"628d1ca64f284c0a106c3beb\",\n            \"Key\": \"32220308427598000101570010000054771517803896\",\n            \"UfBegin\": \"ES\",\n            \"Issuer\": \"Nome Emitente\",\n            \"CnjpIssuer\": \"08427598000101\",\n            \"Recipient\": \"Questor - Empresa Simples Nacional-S.N\",\n            \"CnpjRecipient\": \"97103493000127\",\n            \"Value\": \"6364\",\n            \"DateEmission\": \"2022-03-13\",\n            \"Canceled\": \"False\",\n            \"File\": \"628d1ca64f284c0a106c3be9\",\n            \"Events\": \"\",\n            \"Type\": \"0\",\n            \"Serie\": \"001\",\n            \"UfEnd\": \"MG\",\n            \"Plates\": \"\",\n            \"Finality\": \"0\",\n            \"DateEntry\": null,\n            \"MovementType\": \"Entrada\",\n            \"CnjpClient\": \"97103493000127\"\n        },\n        {\n            \"Id\": \"628d1f154f284c0a106c3f87\",\n            \"Key\": \"32220308427598000101570010000054771517803897\",\n            \"UfBegin\": \"ES\",\n            \"Issuer\": \"Nome Emitente\",\n            \"CnjpIssuer\": \"08427598000101\",\n            \"Recipient\": \"Questor - Empresa Simples Nacional-S.N\",\n            \"CnpjRecipient\": \"97103493000127\",\n            \"Value\": \"6364\",\n            \"DateEmission\": \"2022-03-13\",\n            \"Canceled\": \"False\",\n            \"File\": \"628d1f154f284c0a106c3f85\",\n            \"Events\": \"\",\n            \"Type\": \"0\",\n            \"Serie\": \"001\",\n            \"UfEnd\": \"MG\",\n            \"Plates\": \"\",\n            \"Finality\": \"0\",\n            \"DateEntry\": null,\n            \"MovementType\": \"Entrada\",\n            \"CnjpClient\": \"97103493000127\"\n        }\n    ],\n    \"metaData\": {\n        \"PageCount\": 1,\n        \"TotalItemCount\": 2,\n        \"PageNumber\": 1,\n        \"PageSize\": 100,\n        \"HasPreviousPage\": false,\n        \"HasNextPage\": false,\n        \"IsFirstPage\": true,\n        \"IsLastPage\": true,\n        \"FirstItemOnPage\": 1,\n        \"LastItemOnPage\": 2\n    }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Consulta Eventos CT-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n      \"FederalRegistrations\": [ \"97103493000127\"\r\n      ],      \r\n      \"DateUpdateStart\": \"01/05/2022\",\r\n      \"DateUpdateEnd\": \"30/05/2022\",\r\n      \"Take\": 100,\r\n      \"Skip\": 0\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/obtercteregistros",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "obtercteregistros"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Obter XML por ids",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n    \"fileIds\": [\r\n        \"628d1ca64f284c0a106c3be9\"\r\n    ]\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/obterxmlporids",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "obterxmlporids"
+                  ]
+                },
+                "description": "### Método POST\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| url | Domínio do cliente. Ex.: MEUESCRITORIO.app.questorpublico.com.br |\n| token | Chave de acesso aos WS Zen: Ex.: d8e725c9da835d85e1f980575c2a9629  <br>Disponível no menu Minha Conta > Chave Acesso  <br> |\n\n#### Atributos:\n\n| Parâmetro | Obrigatório | Informações do parâmetro |\n| --- | --- | --- |\n| fileIds (array) | Sim | Ids dos arquivos desejados para download.  <br>Ex.:  <br>{  <br>\"fileId\":\\[  <br>\"5d0934528ed0da6014f1bf72\",  <br>\"57f3b1c25eab962d34234d86\"  <br>\\]  <br>}  <br> |\n\n**Observações**:\n\n*   Utilizar o método [Consultar CT-e](https://documenter.getpostman.com/view/19136635/UyxhonL3#1dadc5b9-7543-41ba-8c63-bf778b95fa21) para pegar o ID do XML - parâmetro **File**\n    \n\n#### Retorno:\n\nXML dos documentos."
+              },
+              "response": []
+            },
+            {
+              "name": "Importar CT-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": " [\r\n    {         \r\n        \"Xml\": \"<cteProc versao= .....</cteProc>\",\r\n        \"Format\": true\r\n    },\r\n    {         \r\n        \"Xml\": \"<cteProc versao= .....</cteProc>\",\r\n        \"Format\": true\r\n    }\r\n ]",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/importarxmlctearray",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "importarxmlctearray"
+                  ]
+                },
+                "description": "## **Método POST**\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| Url | Domínio do cliente.  <br>Exemplo: treinamento.app.questorpublico.com.br |\n| Token | Chave de acesso do usuário ao Zen disponível no menu: “Minha Conta” > “Chave Acesso”.  <br>Exemplo de Token: d8e725c9da835d85e1f980575c2a9629 |\n\n### Parâmetros:\n\n| **Nome** | **Tipo** | **Informações do parâmetro** | **obrigatório** |\n| --- | --- | --- | --- |\n| Xml |  | Conteúdo do XML | Sim |\n| Format | bool | Determina o retorno da requisição. Caso o valor seja true, mais detalhes serão retornados no fim da requisição. | Sim |\n\n### Retorno (\"Format\" false) :\n\n| **Campo** | **Tipo** | **Descrição** |\n| --- | --- | --- |\n| Erros | Array | Caso haja erros durante a importação, aqui serão listadas as mensagens |\n| CfeImportadas | array | Lista com o código dos documentos importados |\n\n### Retorno (\"Format\" true) :\n\n| **Campo** | **Tipo** | **Descrição** |\n| --- | --- | --- |\n| Key | String | Chave do documento |\n| CnpjClient | String | CNPJ do cliente |\n| Type | Int | Tipo de documento:  <br>0 – Entrada; 1 – Saída; |\n| Success | Bool | Sucesso ou Falha na Importação |\n| Message | String | Mensagem de retorno com detalhes do sucesso ou falha |\n| DataEmissao | String | Data de emissão do documento |\n| ClientId | String | ID do Cliente |"
+              },
+              "response": []
+            },
+            {
+              "name": "#Importar Eventos CT-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{url}/api/v1/{token}/importarxmlcteeventarray",
+                  "host": [
+                    "{url}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{token}",
+                    "importarxmlcteeventarray"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Editar Data Entrada CT-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n    \"InscricaoFederal\": \"17245838000148\",\r\n    \"Chaves\": \"32220208427598000101570010000054431270411592\",\r\n    \"DataEntrada\": \"2022-05-03\"\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/atualizarCte",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "atualizarCte"
+                  ]
+                },
+                "description": "Atualizar a data de entrada dos documentos\n\n## Método Post\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| url | Domínio do cliente. Ex.: MEUESCRITORIO.app.questorpublico.com.br |\n| token | Chave de acesso aos WS Zen: Ex.: d8e725c9da835d85e1f980575c2a9629  <br>Disponível no menu Minha Conta > Chave Acesso  <br> |\n\n### Parâmetros\n\n| **Nome** | **Tipo** | **Informações do parâmetro** | **Obrigatório** |\n| --- | --- | --- | --- |\n| InscricaoFederal | String | Inscrição F. Do cliente | Sim |\n| Chaves | List | Chaves dos documentos | Sim |\n| DataEntrada | String (yyyy-mm-dd) | Data a ser atualizada | Sim |\n\n### Retorno\n\n| **Campo** | **Tipo** | **Descrição** |\n| --- | --- | --- |\n| Sucess | Bool | Retorna se houve sucesso na edição da data de entrada |\n| Message | String | Descritivo se houve sucesso ou falha na alteração da data de entrada |"
+              },
+              "response": [
+                {
+                  "name": "Editar Data Entrada CT-e",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\r\n    \"InscricaoFederal\": \"97103493000127\",\r\n    \"Chaves\": \"32220308427598000101570010000054771517803896\",\r\n    \"DataEntrada\": \"2022-05-03\"\r\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{url}}/api/v1/{{token}}/atualizarCte",
+                      "host": [
+                        "{{url}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "{{token}}",
+                        "atualizarCte"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Server",
+                      "value": "nginx"
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Tue, 24 May 2022 18:27:34 GMT"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "60"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Cache-Control",
+                      "value": "private"
+                    },
+                    {
+                      "key": "X-AspNetMvc-Version",
+                      "value": "5.2"
+                    },
+                    {
+                      "key": "X-AspNet-Version",
+                      "value": "4.0.30319"
+                    },
+                    {
+                      "key": "X-Powered-By",
+                      "value": "ASP.NET"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"Sucess\": true,\n    \"Message\": \"Documento atualizado com sucesso\"\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "CT-e OS",
+          "item": [
+            {
+              "name": "Importar CT-e OS",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": " [\r\n    {         \r\n        \"Xml\": \"<cteOSProc versao= .....</cteProc>\",\r\n        \"Format\": true\r\n    },\r\n    {         \r\n        \"Xml\": \"<cteOSProc versao= .....</cteProc>\",\r\n        \"Format\": true\r\n    }\r\n\r\n ]",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/importarxmlcteosarray",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "importarxmlcteosarray"
+                  ]
+                },
+                "description": "## **Método POST**\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| Url | Domínio do cliente.  <br>Exemplo: treinamento.app.questorpublico.com.br |\n| Token | Chave de acesso do usuário ao Zen disponível no menu: “Minha Conta” > “Chave Acesso”.  <br>Exemplo de Token: d8e725c9da835d85e1f980575c2a9629 |\n\n### Parâmetros:\n\n| **Nome** | **Tipo** | **Informações do parâmetro** | **obrigatório** |\n| --- | --- | --- | --- |\n| Xml |  | Conteúdo do XML | Sim |\n| Format | bool | Determina o retorno da requisição. Caso o valor seja true, mais detalhes serão retornados no fim da requisição. | Sim |\n\n### Retorno (\"Format\" false) :\n\n| **Campo** | **Tipo** | **Descrição** |\n| --- | --- | --- |\n| Erros | Array | Caso haja erros durante a importação, aqui serão listadas as mensagens |\n| CfeImportadas | array | Lista com o código dos documentos importados |\n\n### Retorno (\"Format\" true) :\n\n| **Campo** | **Tipo** | **Descrição** |\n| --- | --- | --- |\n| Key | String | Chave do documento |\n| CnpjClient | String | CNPJ do cliente |\n| Type | Int | Tipo de documento:  <br>0 – Entrada; 1 – Saída; |\n| Success | Bool | Sucesso ou Falha na Importação |\n| Message | String | Mensagem de retorno com detalhes do sucesso ou falha |\n| DataEmissao | String | Data de emissão do documento |\n| ClientId | String | ID do Cliente |"
+              },
+              "response": []
+            },
+            {
+              "name": "#Importar Eventos CT-e OS",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/importarxmlcteoseventarray\n",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "importarxmlcteoseventarray\n"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "#Consultar CT-e OS",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n   \"search\":{\r\n      \"Client\": [\r\n         \"97103493000127\"\r\n      ],\r\n      \"DateEmission\" :\"\",  \r\n      \"DateEmissionStart\": \"01/01/2022\",\r\n      \"DateEmissionEnd\": \"31/12/2022\",  \r\n      \"DateEntryStart\": \"\",\r\n      \"DateEntryEnd\":\"\",\r\n      \"Type\": 0,\r\n      \"Take\": 100,\r\n      \"Skip\": 0,\r\n      \"Json\": true\r\n   }\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/obtercteosporfiltro",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "obtercteosporfiltro"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "#Consulta Eventos CT-e OS",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n      \"FederalRegistrations\": [ \"17245838000148\"\r\n      ],      \r\n      \"DateUpdateStart\": \"01/03/2022\",\r\n      \"DateUpdateEnd\": \"30/03/2022\",\r\n      \"Take\": 100,\r\n      \"Skip\": 0\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/obtercteosporfiltro",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "obtercteosporfiltro"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Editar Data Entrada CT-e OS",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n    \"InscricaoFederal\": \"17245838000148\",\r\n    \"Chaves\": \"31220164309081000199670010000003371000003376\",\r\n    \"DataEntrada\": \"2022-05-03\"\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/atualizarCteos",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "atualizarCteos"
+                  ]
+                },
+                "description": "StartFragment\n\nAtualizar a data de entrada dos documentos  \n  \n\\## Método Post  \n  \n\\### Parâmetros  \n  \n| **Nome** | **Tipo** | **Informações do parâmetro** | **Obrigatório** |  \n| --- | --- | --- | --- |  \n| InscricaoFederal | String | Inscrição F. Do cliente | Sim |  \n| Chaves | List | Chaves dos documentos | Sim |  \n| DataEntrada | String (yyyy-mm-dd) | Data a ser atualizada | Sim |  \n  \n\\### Retorno  \n  \n| **Campo** | **Tipo** | **Descrição** |  \n| --- | --- | --- |  \n| Sucess | Bool | Retorna se houve sucesso na edição da data de entrada |  \n| Message | String | Descritivo se houve sucesso ou falha na alteração da data de entrada |  \n\nEndFragment"
+              },
+              "response": []
+            },
+            {
+              "name": "Obter XML por id",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n    \"fileIds\": [\r\n        \"6200fc094f284c10749f8bc1\"\r\n    ]\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/obterxmlporids",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "obterxmlporids"
+                  ]
+                },
+                "description": "### Método POST\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| url | Domínio do cliente. Ex.: MEUESCRITORIO.app.questorpublico.com.br |\n| token | Chave de acesso aos WS Zen: Ex.: d8e725c9da835d85e1f980575c2a9629  <br>Disponível no menu Minha Conta > Chave Acesso  <br> |\n\n#### Atributos:\n\n| Parâmetro | Obrigatório | Informações do parâmetro |\n| --- | --- | --- |\n| fileIds (array) | Sim | Ids dos arquivos desejados para download.  <br>Ex.:  <br>{  <br>\"fileId\":\\[  <br>\"5d0934528ed0da6014f1bf72\",  <br>\"57f3b1c25eab962d34234d86\"  <br>\\]  <br>}  <br> |\n\n#### Retorno:\n\nXML dos documentos."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "CF-e",
+          "item": [
+            {
+              "name": "#Importar CF-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": " [\r\n    {         \r\n        \"Xml\": \"<cteProc versao= .....</cteProc>\",\r\n        \"Format\": true\r\n    },\r\n    {         \r\n        \"Xml\": \"<cteProc versao= .....</cteProc>\",\r\n        \"Format\": true\r\n    }\r\n ]",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/importarxmlcfearray",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "importarxmlcfearray"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "#Consultar CF-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n   \"search\":{\r\n      \"Client\": [\r\n         \"06140304000483\"\r\n      ],      \r\n      \"DateEmissionStart\": \"01/01/2022\",\r\n      \"DateEmissionEnd\": \"31/12/2022\",  \r\n      \"Type\": 0,\r\n      \"Take\": 100,\r\n      \"Skip\": 0,\r\n      \"Json\": true\r\n   }\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/obtercfeporfiltro",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "obtercfeporfiltro"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "#Importar Eventos CF-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n   \"data\":[\r\n      {         \r\n         \"Xml\": '<CFeCanc> <infCFe …',\r\n         \"Format\": true\r\n      },\r\n      {         \r\n         \"Xml\": '<CFeCanc> <infCFe …',\r\n         \"Format\": true\r\n      }\r\n    ]\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/importarxmlcfeeventarray",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "importarxmlcfeeventarray"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Obter XML por id",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n    \"fileIds\": [\r\n        \"6200fc094f284c10749f8bc1\"\r\n    ]\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/obterxmlporids",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "obterxmlporids"
+                  ]
+                },
+                "description": "### Método POST\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| url | Domínio do cliente. Ex.: MEUESCRITORIO.app.questorpublico.com.br |\n| token | Chave de acesso aos WS Zen: Ex.: d8e725c9da835d85e1f980575c2a9629  <br>Disponível no menu Minha Conta > Chave Acesso  <br> |\n\n#### Atributos:\n\n| Parâmetro | Obrigatório | Informações do parâmetro |\n| --- | --- | --- |\n| fileIds (array) | Sim | Ids dos arquivos desejados para download.  <br>Ex.:  <br>{  <br>\"fileId\":\\[  <br>\"5d0934528ed0da6014f1bf72\",  <br>\"57f3b1c25eab962d34234d86\"  <br>\\]  <br>}  <br> |\n\n#### Retorno:\n\nXML dos documentos."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "NFC-e",
+          "item": [
+            {
+              "name": "#Importar NFC-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n   \"data\":[\r\n      {         \r\n         \"Xml\": '<CFeCanc> <infCFe …',\r\n         \"Format\": true\r\n      },\r\n      {         \r\n         \"Xml\": '<CFeCanc> <infCFe …',\r\n         \"Format\": true\r\n      }\r\n    ]\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/importarxmlcfeeventarray",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "importarxmlcfeeventarray"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "#Importar Eventos NFC-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n   \"data\":[\r\n      {         \r\n         \"Xml\": '<CFeCanc> <infCFe …',\r\n         \"Format\": true\r\n      },\r\n      {         \r\n         \"Xml\": '<CFeCanc> <infCFe …',\r\n         \"Format\": true\r\n      }\r\n    ]\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/importarxmlcfeeventarray",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "importarxmlcfeeventarray"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Consultar NFC-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n   \"search\":{\r\n      \"Client\": [\r\n         \"79862363000196\"\r\n      ],      \r\n      \"DateEmissionStart\": \"01/01/2021\",\r\n      \"DateEmissionEnd\": \"31/12/2021\",\r\n      \"DateEntryStart\": \"\",\r\n      \"DateEntryEnd\":\"\",\r\n      \"Type\": 1,\r\n      \"Take\": 100,\r\n      \"Skip\": 0,\r\n      \"Json\": true\r\n   }\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/obternfceporfiltro",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "obternfceporfiltro"
+                  ]
+                },
+                "description": "## **Método POST**\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| Url | Domínio do cliente.  <br>Exemplo: treinamento.app.questorpublico.com.br |\n| Token | Chave de acesso do usuário ao Zen disponível no menu: “Minha Conta” > “Chave Acesso”.  <br>Exemplo de Token: d8e725c9da835d85e1f980575c2a9629 |\n\n### Parâmetros:\n\n| **Nome** | **Tipo** | **Informações do parâmetro** | **obrigatório** |\n| --- | --- | --- | --- |\n| search | Object | Objeto que contém os campos da busca | Sim |\n| Client | Array | Lista com as inscrições federais (sem formatação) dos clientes relacionados aos documentos | Sim |\n| DateEmission | String | Data de emissão dos documentos , formato dd/mm/aaaa | Apenas se DateEmissionStart e DateEmissionEnd forem vazios |\n| DateEmissionStart | String | Data de emissão inicial dos documentos, formato dd/mm/aaaa | Apenas se DateEmission for vazio |\n| QDriveOperationDescription | String | ID dos tipos de operações separados por virgula. Utilizar método \"Consulta de Operações\" para listar as operações. | Não |\n| DateEmissionEnd | String | Data de emissão final dos documentos, formato dd/mm/aaaa | Apenas se DateEmission for vazio |\n| DateEntryStart | String | Data de entrada inicial dos documentos, formato dd/mm/aaaa | Não |\n| DateEntryEnd | String | Data de entrada final dos documentos, formato dd/mm/aaaa | Não |\n| Type | Int | Tipo de documento desejado.  <br>0 – Entrada; 1 – Saída; 2 – ambos (padrão);  <br> | Não |\n| Take | Int | Quantidade de documentos retornados na requisição, utilizado em paginação | Não |\n| Skip | Int | Quantidade de documentos que serão pulados na requisição, usado em paginação | Não |\n| Events | Array | Lista com o código dos eventos | Não |\n| Json | Bool | Determina o tipo de retorno, se for verdadeiro retorna um JSON, senão retorna um XML (padrão) | Não |\n\n### Retorno:\n\n| **Campo** | **Tipo** | **Descrição** |\n| --- | --- | --- |\n| Items | Array | Lista de informações do documento |\n| Id | String | Identificador do documento |\n| Key e Code | String | Código do documento |\n| CnpjClient | String | CNPJ do cliente |\n| Issuer | String | Nome da empresa emissora |\n| CnpjIssuer | String | CNPJ da empresa emissora |\n| Recipient | String | Nome da empresa destinatária |\n| CnpjRecipient | String | CNPJ da empresa destinatária |\n| Value | String | Valor do documento |\n| DateEmission | String | Data de emissão do documento |\n| Canceled | Bool | Status de cancelamento do documento |\n| File | String | Identificador do arquivo |\n| Events | Array | Lista de eventos |\n| Type | Int | Tipo de documento:  <br>0 – Entrada; 1 – Saída; |\n| Serie | String | Número de série do documento |\n| Manifestacao | String | Código da manifestação:  <br>0 – Não confirmada; 1 – Confirmada;  <br>2 – Desconhecida; 3 – Não realizada;  <br>4 – Ciência; 99 – Em manifestação;  <br>100 – Não definido; |\n| MovementType | String | Tipo de documento por escrito |\n| Observations | String | Observações do documento |\n| NfeOperationTypeId | String | Identificador do tipo de operação |\n| NfeOperationTypeName | String | Descrição do tipo de operação |\n| MetaData | Object | Objeto com informações sobre a listagem |\n| PageCount | Int | Número de páginas |\n| TotalItemCount | Int | Número de itens |\n| PageNumber | Int | Número da página atual |\n| PageSize | Int | Número de itens por página |\n| HasPreviousPage | Bool | Possui página anterior (ou não) |\n| HasNextPage | Bool | Possui próxima página (ou não) |\n| IsFirstPage | Bool | É a primeira página (ou não) |\n| IsLastPage | Bool | É a última página (ou não) |\n| FirstItemOnPage | Int | Número do primeiro item da página |\n| LastItemOnPage | Int | Número do último item da página |\n\n### Observações:\n\n*   O retorno contém detalhes da quantidade de registros existente para que o solicitante tenha controle e possa administra os mesmos.\n*   No retorno o parâmetro File contém uma string que representa a chave do documento para download.\n*   No retorno o parâmetro Events contém uma string com um conjunto de chaves dos documentos separados por virgula (,) para download.\n*   Quando o documento for cancelado porém não conter o evento de cancelamento o parâmetro File vem vazio, não permitindo o download do mesmo.\n*   Algumas informações de retorno não representam os mesmos valores do documento XML por questões de particularidades e regras adotados no sistema."
+              },
+              "response": [
+                {
+                  "name": "Consultar NFC-e",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\r\n   \"search\":{\r\n      \"Client\": [\r\n         \"79862363000196\"\r\n      ],      \r\n      \"DateEmissionStart\": \"01/01/2021\",\r\n      \"DateEmissionEnd\": \"31/12/2021\",\r\n      \"DateEntryStart\": \"\",\r\n      \"DateEntryEnd\":\"\",\r\n      \"Type\": 1,\r\n      \"Take\": 100,\r\n      \"Skip\": 0,\r\n      \"Json\": true\r\n   }\r\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{url}}/api/v1/{{token}}/obternfceporfiltro",
+                      "host": [
+                        "{{url}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "{{token}}",
+                        "obternfceporfiltro"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Server",
+                      "value": "nginx"
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Mon, 23 May 2022 19:28:58 GMT"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "5217"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Cache-Control",
+                      "value": "private"
+                    },
+                    {
+                      "key": "X-AspNetMvc-Version",
+                      "value": "5.2"
+                    },
+                    {
+                      "key": "X-AspNet-Version",
+                      "value": "4.0.30319"
+                    },
+                    {
+                      "key": "X-Powered-By",
+                      "value": "ASP.NET"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"items\": [\n        {\n            \"Id\": \"61b8a2804f284c05600f4ceb\",\n            \"Key\": \"41210879862363000196650010000046701367386284\",\n            \"Uf\": \"41\",\n            \"Code\": \"4670\",\n            \"CnjpClient\": \"79862363000196\",\n            \"Issuer\": \"Estância Hidrotermal Vere LTDA\",\n            \"CnjpIssuer\": \"79862363000196\",\n            \"Recipient\": \"DANIELLE DE CASTRO LEMOS ZANINI\",\n            \"CnpjRecipient\": \"30888073828\",\n            \"Value\": \"183\",\n            \"DateEmission\": \"2021-08-01\",\n            \"DateEntry\": null,\n            \"Canceled\": \"False\",\n            \"File\": \"61b8a2804f284c05600f4ce9\",\n            \"Events\": \"\",\n            \"Type\": \"1\",\n            \"Serie\": \"1\",\n            \"MovementType\": \"Saídas\"\n        },\n        {\n            \"Id\": \"61b8a2804f284c05600f4ce8\",\n            \"Key\": \"41210879862363000196650010000046691812002393\",\n            \"Uf\": \"41\",\n            \"Code\": \"4669\",\n            \"CnjpClient\": \"79862363000196\",\n            \"Issuer\": \"Estância Hidrotermal Vere LTDA\",\n            \"CnjpIssuer\": \"79862363000196\",\n            \"Recipient\": \"GILCéIA MARIA BAPTISTA\",\n            \"CnpjRecipient\": \"55703127904\",\n            \"Value\": \"170\",\n            \"DateEmission\": \"2021-08-01\",\n            \"DateEntry\": null,\n            \"Canceled\": \"False\",\n            \"File\": \"61b8a2804f284c05600f4ce6\",\n            \"Events\": \"\",\n            \"Type\": \"1\",\n            \"Serie\": \"1\",\n            \"MovementType\": \"Saídas\"\n        },\n        {\n            \"Id\": \"61b8a2804f284c05600f4ce5\",\n            \"Key\": \"41210879862363000196650010000046681895318566\",\n            \"Uf\": \"41\",\n            \"Code\": \"4668\",\n            \"CnjpClient\": \"79862363000196\",\n            \"Issuer\": \"Estância Hidrotermal Vere LTDA\",\n            \"CnjpIssuer\": \"79862363000196\",\n            \"Recipient\": \"Felipe locks\",\n            \"CnpjRecipient\": \"08112032980\",\n            \"Value\": \"72\",\n            \"DateEmission\": \"2021-08-01\",\n            \"DateEntry\": null,\n            \"Canceled\": \"False\",\n            \"File\": \"61b8a2804f284c05600f4ce3\",\n            \"Events\": \"\",\n            \"Type\": \"1\",\n            \"Serie\": \"1\",\n            \"MovementType\": \"Saídas\"\n        },\n        {\n            \"Id\": \"61b8a27f4f284c05600f4ce0\",\n            \"Key\": \"41210879862363000196650010000046671499056359\",\n            \"Uf\": \"41\",\n            \"Code\": \"4667\",\n            \"CnjpClient\": \"79862363000196\",\n            \"Issuer\": \"Estância Hidrotermal Vere LTDA\",\n            \"CnjpIssuer\": \"79862363000196\",\n            \"Recipient\": \"JAIME GUERINO MASCHIO\",\n            \"CnpjRecipient\": \"95622799953\",\n            \"Value\": \"53\",\n            \"DateEmission\": \"2021-08-01\",\n            \"DateEntry\": null,\n            \"Canceled\": \"False\",\n            \"File\": \"61b8a27f4f284c05600f4cde\",\n            \"Events\": \"\",\n            \"Type\": \"1\",\n            \"Serie\": \"1\",\n            \"MovementType\": \"Saídas\"\n        },\n        {\n            \"Id\": \"61b8a27f4f284c05600f4cd9\",\n            \"Key\": \"41210879862363000196650010000046661029951796\",\n            \"Uf\": \"41\",\n            \"Code\": \"4666\",\n            \"CnjpClient\": \"79862363000196\",\n            \"Issuer\": \"Estância Hidrotermal Vere LTDA\",\n            \"CnjpIssuer\": \"79862363000196\",\n            \"Recipient\": \"JULIANA SANTOS LUCION\",\n            \"CnpjRecipient\": \"04235008994\",\n            \"Value\": \"81\",\n            \"DateEmission\": \"2021-08-01\",\n            \"DateEntry\": null,\n            \"Canceled\": \"False\",\n            \"File\": \"61b8a27f4f284c05600f4cd7\",\n            \"Events\": \"\",\n            \"Type\": \"1\",\n            \"Serie\": \"1\",\n            \"MovementType\": \"Saídas\"\n        },\n        {\n            \"Id\": \"61b8a27f4f284c05600f4cd5\",\n            \"Key\": \"41210879862363000196650010000046651504074505\",\n            \"Uf\": \"41\",\n            \"Code\": \"4665\",\n            \"CnjpClient\": \"79862363000196\",\n            \"Issuer\": \"Estância Hidrotermal Vere LTDA\",\n            \"CnjpIssuer\": \"79862363000196\",\n            \"Recipient\": \"ADRIANA HAIDUK DE SOUZA\",\n            \"CnpjRecipient\": \"03526744904\",\n            \"Value\": \"287\",\n            \"DateEmission\": \"2021-08-01\",\n            \"DateEntry\": null,\n            \"Canceled\": \"False\",\n            \"File\": \"61b8a27f4f284c05600f4cd3\",\n            \"Events\": \"\",\n            \"Type\": \"1\",\n            \"Serie\": \"1\",\n            \"MovementType\": \"Saídas\"\n        },\n        {\n            \"Id\": \"61b8a27f4f284c05600f4cd2\",\n            \"Key\": \"41210879862363000196650010000046641698214017\",\n            \"Uf\": \"41\",\n            \"Code\": \"4664\",\n            \"CnjpClient\": \"79862363000196\",\n            \"Issuer\": \"Estância Hidrotermal Vere LTDA\",\n            \"CnjpIssuer\": \"79862363000196\",\n            \"Recipient\": \"GABRIELA FURLANETO SANCHEZ DE SOUSA\",\n            \"CnpjRecipient\": \"04151830901\",\n            \"Value\": \"87\",\n            \"DateEmission\": \"2021-08-01\",\n            \"DateEntry\": null,\n            \"Canceled\": \"False\",\n            \"File\": \"61b8a27f4f284c05600f4cd0\",\n            \"Events\": \"\",\n            \"Type\": \"1\",\n            \"Serie\": \"1\",\n            \"MovementType\": \"Saídas\"\n        },\n        {\n            \"Id\": \"61b8a27f4f284c05600f4cce\",\n            \"Key\": \"41210879862363000196650010000046631007386768\",\n            \"Uf\": \"41\",\n            \"Code\": \"4663\",\n            \"CnjpClient\": \"79862363000196\",\n            \"Issuer\": \"Estância Hidrotermal Vere LTDA\",\n            \"CnjpIssuer\": \"79862363000196\",\n            \"Recipient\": \"ELIZ NICOLLE CUELLAR\",\n            \"CnpjRecipient\": \"09776224954\",\n            \"Value\": \"375\",\n            \"DateEmission\": \"2021-08-01\",\n            \"DateEntry\": null,\n            \"Canceled\": \"False\",\n            \"File\": \"61b8a27f4f284c05600f4ccc\",\n            \"Events\": \"\",\n            \"Type\": \"1\",\n            \"Serie\": \"1\",\n            \"MovementType\": \"Saídas\"\n        },\n        {\n            \"Id\": \"61b8a2814f284c05600f4cf1\",\n            \"Key\": \"41210879862363000196650010000046621163184177\",\n            \"Uf\": \"41\",\n            \"Code\": \"4662\",\n            \"CnjpClient\": \"79862363000196\",\n            \"Issuer\": \"Estância Hidrotermal Vere LTDA\",\n            \"CnjpIssuer\": \"79862363000196\",\n            \"Recipient\": \"LEANDRO SAVITRAZ\",\n            \"CnpjRecipient\": \"03476445976\",\n            \"Value\": \"613\",\n            \"DateEmission\": \"2021-08-01\",\n            \"DateEntry\": null,\n            \"Canceled\": \"False\",\n            \"File\": \"61b8a2814f284c05600f4cef\",\n            \"Events\": \"\",\n            \"Type\": \"1\",\n            \"Serie\": \"1\",\n            \"MovementType\": \"Saídas\"\n        },\n        {\n            \"Id\": \"61b8a2804f284c05600f4cee\",\n            \"Key\": \"41210879862363000196650010000046611821358385\",\n            \"Uf\": \"41\",\n            \"Code\": \"4661\",\n            \"CnjpClient\": \"79862363000196\",\n            \"Issuer\": \"Estância Hidrotermal Vere LTDA\",\n            \"CnjpIssuer\": \"79862363000196\",\n            \"Recipient\": \"MARIA INEZ RAMOS SILVESTRE DE OROZCO CUELLAR\",\n            \"CnpjRecipient\": \"65910133934\",\n            \"Value\": \"166\",\n            \"DateEmission\": \"2021-08-01\",\n            \"DateEntry\": null,\n            \"Canceled\": \"False\",\n            \"File\": \"61b8a2804f284c05600f4cec\",\n            \"Events\": \"\",\n            \"Type\": \"1\",\n            \"Serie\": \"1\",\n            \"MovementType\": \"Saídas\"\n        },\n        {\n            \"Id\": \"61b8a27e4f284c05600f4cca\",\n            \"Key\": \"41210879862363000196650010000046601797190150\",\n            \"Uf\": \"41\",\n            \"Code\": \"4660\",\n            \"CnjpClient\": \"79862363000196\",\n            \"Issuer\": \"Estância Hidrotermal Vere LTDA\",\n            \"CnjpIssuer\": \"79862363000196\",\n            \"Recipient\": \"SANDRA APARECIDA TAFFAREL\",\n            \"CnpjRecipient\": \"92774512972\",\n            \"Value\": \"111\",\n            \"DateEmission\": \"2021-08-01\",\n            \"DateEntry\": null,\n            \"Canceled\": \"False\",\n            \"File\": \"61b8a27e4f284c05600f4cc8\",\n            \"Events\": \"\",\n            \"Type\": \"1\",\n            \"Serie\": \"1\",\n            \"MovementType\": \"Saídas\"\n        }\n    ],\n    \"metaData\": {\n        \"PageCount\": 1,\n        \"TotalItemCount\": 11,\n        \"PageNumber\": 1,\n        \"PageSize\": 100,\n        \"HasPreviousPage\": false,\n        \"HasNextPage\": false,\n        \"IsFirstPage\": true,\n        \"IsLastPage\": true,\n        \"FirstItemOnPage\": 1,\n        \"LastItemOnPage\": 11\n    }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Editar Data Entrada NFC-e",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n    \"InscricaoFederal\": \"79862363000196\",\r\n    \"Chaves\": \"41210879862363000196650010000046701367386284\",\r\n    \"DataEntrada\": \"2022-05-03\"\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/atualizarNfce",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "atualizarNfce"
+                  ]
+                },
+                "description": "Atualizar a data de entrada dos documentos\n\n## Método Post\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| url | Domínio do cliente. Ex.: MEUESCRITORIO.app.questorpublico.com.br |\n| token | Chave de acesso aos WS Zen: Ex.: d8e725c9da835d85e1f980575c2a9629  <br>Disponível no menu Minha Conta > Chave Acesso  <br> |\n\n### Parâmetros\n\n| **Nome** | **Tipo** | **Informações do parâmetro** | **Obrigatório** |\n| --- | --- | --- | --- |\n| InscricaoFederal | String | Inscrição F. Do cliente | Sim |\n| Chaves | List | Chaves dos documentos | Sim |\n| DataEntrada | String (yyyy-mm-dd) | Data a ser atualizada | Sim |\n\n### Retorno\n\n| **Campo** | **Tipo** | **Descrição** |\n| --- | --- | --- |\n| Sucess | Bool | Retorna se houve sucesso na edição da data de entrada |\n| Message | String | Descritivo se houve sucesso ou falha na alteração da data de entrada |"
+              },
+              "response": [
+                {
+                  "name": "Editar Data Entrada NFC-e",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\r\n    \"InscricaoFederal\": \"79862363000196\",\r\n    \"Chaves\": \"41210879862363000196650010000046701367386284\",\r\n    \"DataEntrada\": \"2022-05-03\"\r\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{url}}/api/v1/{{token}}/atualizarNfce",
+                      "host": [
+                        "{{url}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "{{token}}",
+                        "atualizarNfce"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Server",
+                      "value": "nginx"
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Mon, 23 May 2022 19:32:26 GMT"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "60"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Cache-Control",
+                      "value": "private"
+                    },
+                    {
+                      "key": "X-AspNetMvc-Version",
+                      "value": "5.2"
+                    },
+                    {
+                      "key": "X-AspNet-Version",
+                      "value": "4.0.30319"
+                    },
+                    {
+                      "key": "X-Powered-By",
+                      "value": "ASP.NET"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"Sucess\": true,\n    \"Message\": \"Documento atualizado com sucesso\"\n}"
+                }
+              ]
+            },
+            {
+              "name": "Obter XML por id",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n    \"fileIds\": [\r\n        \"61b8a2804f284c05600f4ceb\"\r\n    ]\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/obterxmlporids",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "obterxmlporids"
+                  ]
+                },
+                "description": "### Método POST\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| url | Domínio do cliente. Ex.: MEUESCRITORIO.app.questorpublico.com.br |\n| token | Chave de acesso aos WS Zen: Ex.: d8e725c9da835d85e1f980575c2a9629  <br>Disponível no menu Minha Conta > Chave Acesso  <br> |\n\n#### Atributos:\n\n| Parâmetro | Obrigatório | Informações do parâmetro |\n| --- | --- | --- |\n| fileIds (array) | Sim | Ids dos arquivos desejados para download.  <br>Ex.:  <br>{  <br>\"fileId\":\\[  <br>\"5d0934528ed0da6014f1bf72\",  <br>\"57f3b1c25eab962d34234d86\"  <br>\\]  <br>}  <br> |\n\n#### Retorno:\n\nXML dos documentos."
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Edoc",
+      "item": [
+        {
+          "name": "Consultar Categorias",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/api/v1/{{token}}/categorias",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "{{token}}",
+                "categorias"
+              ]
+            },
+            "description": "## Método GET\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| url | Domínio do cliente. Ex.: MEUESCRITORIO.app.questorpublico.com.br |\n| token | Chave de acesso aos WS Zen: Ex.: d8e725c9da835d85e1f980575c2a9629  <br>Disponível no menu Minha Conta > Chave Acesso |\n\n### Retorno:\n\n| **Campo** | **Tipo** | **Descrição** |\n| --- | --- | --- |\n| Atributos | Array | Lista de Atributos da Categoria.  <br>Exemplos: \"Data de Vencimento\", \"Data de Competência\", \"Valor\", etc |\n| CategoriaSugestoes | Array | Lista de Categorias com sugestão de preenchimento |\n| Categorias | Array | Lista de Categorias Filhas |"
+          },
+          "response": [
+            {
+              "name": "Consultar Categorias",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "https://{{url}}/api/v1/{{token}}/categorias",
+                  "protocol": "https",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "categorias"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Server",
+                  "value": "nginx"
+                },
+                {
+                  "key": "Date",
+                  "value": "Mon, 23 May 2022 19:42:28 GMT"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "Content-Length",
+                  "value": "6219"
+                },
+                {
+                  "key": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "private"
+                },
+                {
+                  "key": "X-AspNet-Version",
+                  "value": "4.0.30319"
+                },
+                {
+                  "key": "Set-Cookie",
+                  "value": ".APPNAME=CFF337D3E62972E2027A2FE7C6B82A119BBFF15B6377F3761340E4FF4C580D87D636F3193070D61BDAAE2E7A3CFB0CE000C7D47C60CD8E22F08D827AE8965D9E8B76C7726B1F7690DF392DC24D95B6156547EB8D6E7457CBC74AABDA911294BC208C5012151427586811750C23347A7ED3A04C5BD894E89CE4A28CBA2A73E930A1A25E25580F544DDC32FB041218564A19D82487190F60B7D426774F6BA74FA4; expires=Tue, 24-May-2022 03:42:29 GMT; path=/"
+                },
+                {
+                  "key": "X-Powered-By",
+                  "value": "ASP.NET"
+                }
+              ],
+              "cookie": [],
+              "body": "[\n    {\n        \"Atributos\": [],\n        \"CategoriaSugestoes\": null,\n        \"Categorias\": [\n            {\n                \"Atributos\": [\n                    \"Data de Vencimento\",\n                    \"Data de Competência\",\n                    \"Valor\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da60f\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Boletos\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Publicação\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da611\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Contrato de Prestação de Serviço\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Vencimento\",\n                    \"Data de Competência\",\n                    \"Valor\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da610\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Notas de Serviço\"\n            }\n        ],\n        \"Codigo\": \"5cc34169588fe705387da60e\",\n        \"DeadFile\": false,\n        \"Descricao\": \"Administrativo\"\n    },\n    {\n        \"Atributos\": [],\n        \"CategoriaSugestoes\": null,\n        \"Categorias\": [\n            {\n                \"Atributos\": [\n                    \"Data de Competência\",\n                    \"Data de Publicação\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da619\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Demonstrativos\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Publicação\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da618\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Documentos\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Vencimento\",\n                    \"Data de Competência\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da616\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Férias\"\n            },\n            {\n                \"Atributos\": [\n                    \"Colaborador\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5e0dfc24588fe70ea0fee396\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Ficha de Registro\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Vencimento\",\n                    \"Data de Competência\",\n                    \"Valor\",\n                    \"Colaborador\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5d821941588fe70dd017f26b\",\n                \"DeadFile\": false,\n                \"Descricao\": \"GPS\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Vencimento\",\n                    \"Data de Competência\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5d8220ee588fe70dd0180044\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Guia IRRF\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Vencimento\",\n                    \"Data de Competência\",\n                    \"Valor\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da61a\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Guias\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Vencimento\",\n                    \"Data de Competência\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da615\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Recibos\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Vencimento\",\n                    \"Colaborador\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da617\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Rescisões\"\n            }\n        ],\n        \"Codigo\": \"5cc34169588fe705387da614\",\n        \"DeadFile\": false,\n        \"Descricao\": \"Demonstrativo\"\n    },\n    {\n        \"Atributos\": [],\n        \"CategoriaSugestoes\": null,\n        \"Categorias\": [\n            {\n                \"Atributos\": [\n                    \"Data de Vencimento\",\n                    \"Data de Competência\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5e0df15e588fe70ea0febceb\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Balanço\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Publicação\"\n                ],\n                \"CategoriaSugestoes\": [\n                    {\n                        \"Assunto\": \"DRE\",\n                        \"CategoriaId\": \"5de64a35588fe70624947228\",\n                        \"Observacao\": null\n                    }\n                ],\n                \"Categorias\": [],\n                \"Codigo\": \"5de64a35588fe70624947228\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Demonstração de Resultado Exercício\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Competência\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da621\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Demonstrações Contábeis\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Publicação\",\n                    \"Colaborador\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5de67232588fe706249523fc\",\n                \"DeadFile\": false,\n                \"Descricao\": \"DRE\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Competência\"\n                ],\n                \"CategoriaSugestoes\": [\n                    {\n                        \"Assunto\": null,\n                        \"CategoriaId\": \"5cc34169588fe705387da622\",\n                        \"Observacao\": \"teste\"\n                    },\n                    {\n                        \"Assunto\": \"demo kapcon\",\n                        \"CategoriaId\": \"5cc34169588fe705387da622\",\n                        \"Observacao\": null\n                    }\n                ],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da622\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Outros Relatórios\"\n            }\n        ],\n        \"Codigo\": \"5cc34169588fe705387da620\",\n        \"DeadFile\": false,\n        \"Descricao\": \"Departamento Contábil\"\n    },\n    {\n        \"Atributos\": [],\n        \"CategoriaSugestoes\": null,\n        \"Categorias\": [\n            {\n                \"Atributos\": [\n                    \"Data de Vencimento\",\n                    \"Data de Competência\",\n                    \"Valor\",\n                    \"Colaborador\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5d822c2f588fe70dd0181537\",\n                \"DeadFile\": false,\n                \"Descricao\": \"COFINS\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Competência\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da61f\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Demonstrações Tributarios\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Vencimento\",\n                    \"Data de Competência\",\n                    \"Valor\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da61d\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Guias Estaduais\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Vencimento\",\n                    \"Data de Competência\",\n                    \"Valor\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da61c\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Guias Federais\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Vencimento\",\n                    \"Data de Competência\",\n                    \"Valor\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da61e\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Guias Municipais\"\n            }\n        ],\n        \"Codigo\": \"5cc34169588fe705387da61b\",\n        \"DeadFile\": false,\n        \"Descricao\": \"Departamento Tributario\"\n    },\n    {\n        \"Atributos\": [],\n        \"CategoriaSugestoes\": null,\n        \"Categorias\": [\n            {\n                \"Atributos\": [\n                    \"Data de Publicação\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da625\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Circulares\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Publicação\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da626\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Notícias\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Publicação\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da624\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Publicações Legais\"\n            }\n        ],\n        \"Codigo\": \"5cc34169588fe705387da623\",\n        \"DeadFile\": false,\n        \"Descricao\": \"Publicações Legais e Circulares\"\n    },\n    {\n        \"Atributos\": [],\n        \"CategoriaSugestoes\": null,\n        \"Categorias\": [\n            {\n                \"Atributos\": [\n                    \"Data de Vencimento\",\n                    \"Data de Competência\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5ed6b8f7588fe71724af493e\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Balancete\"\n            },\n            {\n                \"Atributos\": [\n                    \"Data de Vencimento\",\n                    \"Data de Competência\"\n                ],\n                \"CategoriaSugestoes\": [],\n                \"Categorias\": [],\n                \"Codigo\": \"5ed6b92f588fe71724af49af\",\n                \"DeadFile\": true,\n                \"Descricao\": \"Balancete - Renato\"\n            },\n            {\n                \"Atributos\": [],\n                \"CategoriaSugestoes\": [\n                    {\n                        \"Assunto\": \"Contrato Social\",\n                        \"CategoriaId\": \"5cc34169588fe705387da613\",\n                        \"Observacao\": null\n                    },\n                    {\n                        \"Assunto\": null,\n                        \"CategoriaId\": \"5cc34169588fe705387da613\",\n                        \"Observacao\": \"Segue contrato social atualizado.\"\n                    }\n                ],\n                \"Categorias\": [],\n                \"Codigo\": \"5cc34169588fe705387da613\",\n                \"DeadFile\": false,\n                \"Descricao\": \"Contrato Social\"\n            }\n        ],\n        \"Codigo\": \"5cc34169588fe705387da612\",\n        \"DeadFile\": false,\n        \"Descricao\": \"Societário\"\n    }\n]"
+            }
+          ]
+        },
+        {
+          "name": "Upload Arquivos",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "ewer",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": "/C:/Users/jean.carlos/Desktop/boleto.pdf"
+              }
+            },
+            "url": {
+              "raw": "{{url}}/api/v1/{{token}}/upload/texte.txt",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "{{token}}",
+                "upload",
+                "texte.txt"
+              ]
+            },
+            "description": "## **Método POST**\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| Url | Domínio do cliente.  <br>Exemplo: treinamento.app.questorpublico.com.br |\n| Token | Chave de acesso do usuário ao Zen disponível no menu: “Minha Conta” > “Chave Acesso”.  <br>Exemplo de Token: d8e725c9da835d85e1f980575c2a9629 |\n| nomeArquivoComExtensao | Nome do Arquivo com Extensão. |\n\n### Parâmetros:\n\n| **Nome** | **Tipo** | **Informações do parâmetro** | **obrigatório** |\n| --- | --- | --- | --- |\n|  | Binary | Arquivo. Formatos Válidos: .pdf, .nhz, .doc, .docx, .xml, .zip, .rar, .ofc, .ofx, .xls, .xlsx, .jpg, .jpeg, .fpa, .rem, .ret, .rtf, .pot, .odp, .potm, .odt, .tab, .html, .csv, .txt, .bmp, .png, .ods, .pfx | Sim |\n\n### Retorno:\n\nID do Arquivo."
+          },
+          "response": [
+            {
+              "name": "Upload Arquivos",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "",
+                      "type": "file",
+                      "src": "/C:/Users/jean.carlos/Desktop/teste.txt"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/upload/texte.txt",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "upload",
+                    "texte.txt"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Server",
+                  "value": "nginx"
+                },
+                {
+                  "key": "Date",
+                  "value": "Wed, 25 May 2022 16:24:15 GMT"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "Content-Length",
+                  "value": "26"
+                },
+                {
+                  "key": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "private"
+                },
+                {
+                  "key": "X-AspNet-Version",
+                  "value": "4.0.30319"
+                },
+                {
+                  "key": "X-Powered-By",
+                  "value": "ASP.NET"
+                }
+              ],
+              "cookie": [],
+              "body": "\"628e58304f284c109c67cf15\""
+            }
+          ]
+        },
+        {
+          "name": "Importar Documentos para o ZEN (sem retorno sucesso)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"CodigoCategoria\": \"5cc34169588fe705387da611\",\r\n    \"CodigoCliente\": \"5d813be8588fe707540bfd9b\",\r\n    \"CodigoArquivo\": \"628cbf2c4f284c0a106bb179\",\r\n    \"Titulo\": \"Titulo teste\",\r\n    \"Observacao\": \"Observacao Teste\",\r\n    \"ChaveMD5\": \"\",\r\n    \"PostedByRobot\": false,\r\n    \"LogPadronizado\": false,\r\n    \"UsuarioDestino\": \"\",\r\n    \"UsuarioDestino[0].Nome\": \"\",\r\n    \"UsuarioDestino[0].Email\": \"\",\r\n    \"Atributo\": {\r\n        \"DataVencimento\":\"\",\r\n        \"DataCompetencia\":\"24/05/2022\",\r\n        \"Colaborador\":\"João da Silva\",\r\n        \"Valor\":\"1200.00\",\r\n        \"DataPublicacao\":\"24/05/2022\",\r\n        \"TipoCalculo\": \"\"\r\n}\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{url}}/api/v1/{{token}}/documentos",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "{{token}}",
+                "documentos"
+              ]
+            },
+            "description": "## **Método POST**\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| Url | Domínio do cliente.  <br>Exemplo: treinamento.app.questorpublico.com.br |\n| Token | Chave de acesso do usuário ao Zen disponível no menu: “Minha Conta” > “Chave Acesso”.  <br>Exemplo de Token: d8e725c9da835d85e1f980575c2a9629 |\n\n### Parâmetros:\n\n| **Nome** | **Tipo** | **Informações do parâmetro** | **obrigatório** |\n| --- | --- | --- | --- |\n| CodigoCategoria | String | Código da Categoria (usar o método [Consultar Categorias](https://documenter.getpostman.com/view/19136635/UyxhonL3#c108c77a-da3b-4425-975c-2332dc499153) - Parâmetro **Codigo** | Sim |\n| CodigoCliente | String | Código do Cliente (usar o método [CRM > Consultar Cliente](https://documenter.getpostman.com/view/19136635/UyxhonL3#c0c94505-a854-45b6-8e17-e252ef497808) para buscar o Código do Cliente) | Sim |\n| CodigoArquivo | String | Código do Arquivo (devolvido ao postar o arquivo pelo método [Upload Arquivos](https://documenter.getpostman.com/view/19136635/UyxhonL3#2566542d-9140-4082-82f0-b59270dc44b8)) | Sim |\n| Titulo | String | Título do arquivo | Não |\n| Observacao | String | Detalhes do documento | Não |\n| ChaveMD5 | String | Hash que será único para o documento. De uso da empresa que estiver postando. O ZEN não usará esse campo. | Não |\n| PostedByRobot | Bool | Enviado pelo Robô QUIU | Não |\n| LogPadronizado | Bool | Modo padrão de geração de log | Não |\n| UsuarioDestino | List | Lista de usuários para destino | Não |\n| UsuarioDestino\\[0\\].Nome | String | Nome do usuário | Não |\n| UsuarioDestino\\[0\\].Email | String | Email do usuário | Não |\n| **Atributo** | **Atributos** | **Informações do documento** | Sim |\n| DataVencimento | String | Data de vencimento do documento | Não |\n| DataCompetencia | String | Data de realização do serviço | Não |\n| Colaborador | String | Nome do colaborador | Não |\n| Valor | String | Valor dos serviços | Não |\n| DataPublicacao | String | Data de publicação do documento | Não |\n| TipoCalculo | String | Tipo de calculo | Não |\n\n### Retorno:\n\nID do Documento"
+          },
+          "response": [
+            {
+              "name": "Importar Documentos para o ZEN (sem retorno sucesso)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n    \"CodigoCategoria\": \"5cc34169588fe705387da611\",\r\n    \"CodigoCliente\": \"5d813be8588fe707540bfd9b\",\r\n    \"CodigoArquivo\": \"628cbf2c4f284c0a106bb179\",\r\n    \"Titulo\": \"Titulo teste\",\r\n    \"Observacao\": \"Observacao Teste\",\r\n    \"ChaveMD5\": \"\",\r\n    \"PostedByRobot\": false,\r\n    \"LogPadronizado\": false,\r\n    \"UsuarioDestino\": \"\",\r\n    \"UsuarioDestino[0].Nome\": \"\",\r\n    \"UsuarioDestino[0].Email\": \"\",\r\n    \"Atributo\": {\r\n        \"DataVencimento\":\"\",\r\n        \"DataCompetencia\":\"24/05/2022\",\r\n        \"Colaborador\":\"João da Silva\",\r\n        \"Valor\":\"1200.00\",\r\n        \"DataPublicacao\":\"24/05/2022\",\r\n        \"TipoCalculo\": \"\"\r\n}\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/documentos",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "documentos"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Server",
+                  "value": "nginx"
+                },
+                {
+                  "key": "Date",
+                  "value": "Wed, 25 May 2022 16:24:24 GMT"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "Content-Length",
+                  "value": "26"
+                },
+                {
+                  "key": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "private"
+                },
+                {
+                  "key": "X-AspNet-Version",
+                  "value": "4.0.30319"
+                },
+                {
+                  "key": "Set-Cookie",
+                  "value": ".APPNAME=9F9351596D30F2BF314DD98B46729BEBB66138D90332F1EDD292E2459DA5501EC3E87995160D7507E6CD70096755DE56C5F8CC0F416A1984F6E54AE29ADB241F3D077BD1F101BFDB2135264E338A9B838AB16E754D1D87AC7C6832ABB01B4650C20F7098DBD73A1E72FEACD3BBE1284D8C0146146487FDD4CB2F5557F6A2A9A8D76F20011EF46C45F0A04B4A80BA30B167897EDEE15B227151A4DF983B9DEBF7; expires=Thu, 26-May-2022 00:24:25 GMT; path=/"
+                },
+                {
+                  "key": "X-Powered-By",
+                  "value": "ASP.NET"
+                }
+              ],
+              "cookie": [],
+              "body": "\"628e58394f284c109c67cf16\""
+            }
+          ]
+        },
+        {
+          "name": "Consultar Documentos",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"DataInicio\": \"2022-01-01\",\r\n    \"DataFinal\": \"2022-12-31\",\r\n    \"IdCategoria\": \"5cc34169588fe705387da619\"\r\n\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{url}}/api/v1/{{token}}/pegardocsedocqnet",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "{{token}}",
+                "pegardocsedocqnet"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cancelar Documentos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/api/v1/{{token}}/cancelardocumento/621772a94f284c147c89a6fd",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "{{token}}",
+                "cancelardocumento",
+                "621772a94f284c147c89a6fd"
+              ]
+            },
+            "description": "## **Método POST**\n\n| **URL** | **Informação da URL** |\n| --- | --- |\n| Url | Domínio do cliente.  <br>Exemplo: treinamento.app.questorpublico.com.br |\n| Token | Chave de acesso do usuário ao Zen disponível no menu: “Minha Conta” > “Chave Acesso”.  <br>Exemplo de Token: d8e725c9da835d85e1f980575c2a9629 |\n| idDocumento | ID do documento a ser cancelado |\n\n### Retorno:\n\n{success = false, message = \"Informe o Id do documento\"}  \n\n{success = false, message = \"Documento não pode ser cancelado.\"}  \n\n{success = true, message = \"Documento cancelado com sucesso.\"}"
+          },
+          "response": []
+        },
+        {
+          "name": "Envio de Documentos via Webhook",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n\"Id\": \"ABC123\",\r\n\"Titulo\": \"titulo teste\",\r\n\"EhPagavel\": true,\r\n\"CategoriaId\": \"61437bdf4f284c0b4020391c\",\r\n\"CategoriaDescricao\": \"Boletos\",\r\n\"DataCriacao\":  \"2023-03-30T15:13:56.6370258-03:00\",\r\n\"Observacao\": \"Observacao testes\",\r\n\"Arquivo\": \"\",\r\n\"Chave\": \"294\",\r\n\"Status\": \"Opened\",\r\n\"CriadoPorUsuarioId\": \"62a771954034d14664f2df3a\",\r\n\"CriadoPorUsuarioNome\": \"ADM\",\r\n\"CriadoPorUsuarioEmail\": \"email@email.com\",\r\n\"Atributos\": [\r\n        {\r\n            \"Nome\": \"DatePublication\",\r\n            \"Valor\": \"23/03/2023 15:13:56\"\r\n        },\r\n        {\r\n            \"Nome\": \"DateExpire\",\r\n            \"Valor\": \"23/03/2023 15:13:56\"\r\n        },\r\n        {\r\n            \"Nome\": \"Value\",\r\n            \"Valor\": \"0,33\"\r\n        },\r\n        {\r\n            \"Nome\": \"MonthCompetence\",\r\n            \"Valor\": \"03\"\r\n        },\r\n        {\r\n            \"Nome\": \"YearCompetence\",\r\n            \"Valor\": \"2023\"\r\n        }\r\n    ],\r\n\"Destinatarios\": \"teste\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "https://{URL de retorno de chamada}",
+              "protocol": "https",
+              "host": [
+                "{URL de retorno de chamada}"
+              ]
+            },
+            "description": "Receba os documentos em sua plataforma assim que eles forem postados no Questor ZEN.\n\n## **Método POST**\n\n| **Campo** | **Descrição** |\n| --- | --- |\n| {URL de retorno de chamada} | Url de recebimento dos documentos. Informar no Questor ZEN, nas Configurações Gerais. |\n\n## **Autenticação**\n\nDeve ser Bearer Token - Informar no Questor ZEN, nas Configurações Gerais.\n\n## **Dados que serão enviados**\n\n| **Campo** | **Tipo** | **Descrição** |\n| --- | --- | --- |\n| Id | string | Id do Documento |\n| Titulo | string | Título do Documento |\n| EhPagavel | bool | Demonstra se o Documento é Tipo Pagável |\n| CategoriaId | string | Id da Categoria |\n| CategoriaDescricao | string | Nome da Categoria |\n| DataCriacao |  | Data da Criação do Documento |\n| Observacao | string | Observações do Documento |\n| Arquivo | File | Arquivo do Documento |\n| Chave | string | Chave Única do Documento |\n| Status | string | Situação do Documento |\n| CriadoPorUsuarioId | string | Id do Usuário que criou o Documento |\n| CriadoPorUsuarioNome | string | Nome do Usuário que criou o Documento |\n| CriadoPorUsuarioEmail | string | Email do Usuário que criou o Documento |\n| Atributos | string | Lista de Atributos. Objeto Atributo com items \\[Nome {string}, Valor {string}\\] |\n| Destinatarios | array | Lista de Destinatários. Objeto Destinatário \\[ClienteNome {string}, Usuarios {List}\\]. O objeto UsuarioDestino tem as propriedades \\[UsuarioNome {string}, UsuarioEmail {string}\\] |"
+          },
+          "response": []
+        }
+      ],
+      "description": "Para ter um documento cadastrado por completo você precisa passar pelos seguintes passos:\n\n1.  Faça o upload do documento utilizando o método [Upload Arquivos](https://documenter.getpostman.com/view/19136635/UyxhonL3#2566542d-9140-4082-82f0-b59270dc44b8) e guarde o ID do arquivo retornado pelo método.\n2.  Pesquise o Código da Categoria do Arquivo utilizando método [Consultar Categorias](https://documenter.getpostman.com/view/19136635/UyxhonL3#c108c77a-da3b-4425-975c-2332dc499153) - Parâmetro `Codigo`.\n3.  Consulte o ID do cliente utilizando o método [Consultar Cliente](https://documenter.getpostman.com/view/19136635/UyxhonL3#c0c94505-a854-45b6-8e17-e252ef497808).\n4.  Utilize um do métodos a seguir e informe os parâmetros coletados nos itens acima: [Importar Documentos para o ZEN (sem retorno sucesso)](https://documenter.getpostman.com/view/19136635/UyxhonL3#6476ce51-e16c-4521-b53e-2abc98d10040) ou [Importar Documentos para o ZEN (com retorno sucesso)](https://documenter.getpostman.com/view/19136635/UyxhonL3#e6c6d350-f3b3-4d2d-bff8-c85bcf0957ae)"
+    },
+    {
+      "name": "Q-Colabore",
+      "item": [
+        {
+          "name": "Consultar Categorias Q-Colabore",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/api/v1/{{token}}/categoriasfpa",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "{{token}}",
+                "categoriasfpa"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upload Arquivos",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/api/v1/{{token}}/upload/texte.txt",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "{{token}}",
+                "upload",
+                "texte.txt"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Importar Documentos Folha",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"CodigoCategoria\": \"609c31e636aac313b4a24bc5\",\r\n    \"CodigoCliente\": \"5d813be8588fe707540bfd9b\",\r\n    \"CodigoArquivo\": \"627c16a54f284c11e8a019c1\",\r\n    \"Titulo\": \"Teste Jean\",\r\n    \"Observacao\": \"teste\",\r\n    \"Atributo\": {\r\n        \"DataVencimento\": \"2022-12-12\",\r\n        \"DataCompetencia\": \"202201\",\r\n        \"Colaborador\":\"Adivilson\",\r\n        \"Valor\":\"1264,63\",\r\n        \"DataPublicacao\":\"2022-05-11\"\r\n},\r\n    \"UsuarioDestino\": \r\n    [\r\n        {\"Nome\":\"Administrador\", \"Email\":\"demonstracaoquestor@questores.com.br\",\"CPF\":\"08191911914\"}\r\n    ]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{url}}/api/v1/{{token}}/documentosfpa",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "{{token}}",
+                "documentosfpa"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "Importar Documentos Folha",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n    \"CodigoCategoria\": \"609c31e636aac313b4a24bc5\",\r\n    \"CodigoCliente\": \"5d813be8588fe707540bfd9b\",\r\n    \"CodigoArquivo\": \"627c16a54f284c11e8a019c1\",\r\n    \"Titulo\": \"Teste Jean\",\r\n    \"Observacao\": \"teste\",\r\n    \"Atributo\": {\r\n        \"DataVencimento\": \"2022-12-12\",\r\n        \"DataCompetencia\": \"202201\",\r\n        \"Colaborador\":\"Adivilson\",\r\n        \"Valor\":\"1264,63\",\r\n        \"DataPublicacao\":\"2022-05-11\"\r\n},\r\n    \"UsuarioDestino\": \r\n    [\r\n        {\"Nome\":\"Administrador\", \"Email\":\"demonstracaoquestor@questores.com.br\",\"CPF\":\"08191911914\"}\r\n    ]\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/documentosfpa",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "documentosfpa"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "plain",
+              "header": [
+                {
+                  "key": "Server",
+                  "value": "nginx"
+                },
+                {
+                  "key": "Date",
+                  "value": "Fri, 05 Aug 2022 18:55:44 GMT"
+                },
+                {
+                  "key": "Content-Length",
+                  "value": "0"
+                },
+                {
+                  "key": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "private"
+                },
+                {
+                  "key": "X-AspNet-Version",
+                  "value": "4.0.30319"
+                },
+                {
+                  "key": "Set-Cookie",
+                  "value": ".APPNAME=A7869CD1EE36A77298037E1A1278C2F5AB82C39E9E07974E2042F33EF42ADF3ECAACFD1302BC7B3A3224335DD125136CCBA4B040F09F1F4932D6F0827A3D19644EF560417F9F09A63B5F9DAEB2F7C82EC865B33A15694EABAF78A6FD9B3D0BB69139DAE0153D5C71C9018CC363A0780BCDA30A2DA6B7A6B79CD257947F002071F329E84B9D490EA201F86145B2F048A4587C871F424EDFF58CCE26AD236EE5AA; expires=Sat, 06-Aug-2022 02:55:45 GMT; path=/"
+                },
+                {
+                  "key": "X-Powered-By",
+                  "value": "ASP.NET"
+                },
+                {
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "https://formulariocontratacao.app.questorpublico.com.br"
+                },
+                {
+                  "key": "Access-Control-Allow-Credentials",
+                  "value": "true"
+                },
+                {
+                  "key": "Access-Control-Allow-Headers",
+                  "value": "Origin, Content-Type, X-Auth-Token"
+                },
+                {
+                  "key": "Access-Control-Allow-Methods",
+                  "value": "GET, POST"
+                }
+              ],
+              "cookie": [],
+              "body": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "CND",
+      "item": [
+        {
+          "name": "Buscar Certidões por Mês e Ano",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"Cnpj\": [1724583000148],\r\n    \"Month\": \"08\",\r\n    \"Year\": \"2022\",\r\n    \"PageNumber\": 1\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{url}}/api/v1/{{token}}/pegarcertidoesmesanocnpj",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "{{token}}",
+                "pegarcertidoesmesanocnpj"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "Buscar Certidões por Mês e Ano",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n    \"Cnpj\": [31240566000114],\r\n    \"Month\": \"07\",\r\n    \"Year\": \"2022\",\r\n    \"PageNumber\": 1\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/pegarcertidoesmesanocnpj",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "pegarcertidoesmesanocnpj"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Server",
+                  "value": "nginx"
+                },
+                {
+                  "key": "Date",
+                  "value": "Fri, 05 Aug 2022 18:52:14 GMT"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "Content-Length",
+                  "value": "1916"
+                },
+                {
+                  "key": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "private"
+                },
+                {
+                  "key": "X-AspNetMvc-Version",
+                  "value": "5.2"
+                },
+                {
+                  "key": "X-AspNet-Version",
+                  "value": "4.0.30319"
+                },
+                {
+                  "key": "X-Powered-By",
+                  "value": "ASP.NET"
+                },
+                {
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "https://formulariocontratacao.app.questorpublico.com.br"
+                },
+                {
+                  "key": "Access-Control-Allow-Credentials",
+                  "value": "true"
+                },
+                {
+                  "key": "Access-Control-Allow-Headers",
+                  "value": "Origin, Content-Type, X-Auth-Token"
+                },
+                {
+                  "key": "Access-Control-Allow-Methods",
+                  "value": "GET, POST"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"pages\": 1,\n    \"certificates\": [\n        {\n            \"Id\": \"62d06a3eac12fe8d304a61a0\",\n            \"ClientContactName\": \"Empresa teste\",\n            \"ClientContactFederalRegistration\": \"31240566000114\",\n            \"ClientContactStateRegistration\": null,\n            \"ClientContactMunicipalRegistration\": null,\n            \"ClientContactPeriodOfValidity\": null,\n            \"CategoryId\": \"5f032b8a588fe70648932ea6\",\n            \"CategoryDescription\": \"São Paulo - Dados Cadastrais\",\n            \"CategoryOwnerDescription\": \"Municipal\",\n            \"ClientId\": \"5dead0fc588fe725c44a8e1b\",\n            \"Protocol\": \"Aguardando conferencia\",\n            \"Dateemission\": \"14/07/2022\",\n            \"Dateexpiration\": \"30/11/2022\",\n            \"Typerequest\": \"Automatico\",\n            \"Situation\": \"3\",\n            \"Status\": \"Falha\",\n            \"Filename\": \"62d06a3eac12fe8d304a619e\",\n            \"Conferred\": \"0\",\n            \"Current\": \"True\"\n        },\n        {\n            \"Id\": \"62d110a5ac12fe6f8496dcc5\",\n            \"ClientContactName\": \"Empresa teste\",\n            \"ClientContactFederalRegistration\": \"31240566000114\",\n            \"ClientContactStateRegistration\": null,\n            \"ClientContactMunicipalRegistration\": null,\n            \"ClientContactPeriodOfValidity\": null,\n            \"CategoryId\": \"5ebae0f0588fe70dd02b14f5\",\n            \"CategoryDescription\": \"e-Cac - Situação Fiscal - sem certificado\",\n            \"CategoryOwnerDescription\": \"Federal\",\n            \"ClientId\": \"5dead0fc588fe725c44a8e1b\",\n            \"Protocol\": \"Aguardando conferencia\",\n            \"Dateemission\": \"15/07/2022\",\n            \"Dateexpiration\": \"16/10/2022\",\n            \"Typerequest\": \"Automatico\",\n            \"Situation\": \"3\",\n            \"Status\": \"Falha\",\n            \"Filename\": \"62d110a5ac12fe6f8496dcc3\",\n            \"Conferred\": \"0\",\n            \"Current\": \"True\"\n        },\n        {\n            \"Id\": \"62e1d896ac12fea2b0eef1db\",\n            \"ClientContactName\": \"Empresa teste\",\n            \"ClientContactFederalRegistration\": \"31240566000114\",\n            \"ClientContactStateRegistration\": null,\n            \"ClientContactMunicipalRegistration\": null,\n            \"ClientContactPeriodOfValidity\": null,\n            \"CategoryId\": \"5d825c45588fe70dd018543f\",\n            \"CategoryDescription\": \"Chapecó\",\n            \"CategoryOwnerDescription\": \"Municipal\",\n            \"ClientId\": \"5dead0fc588fe725c44a8e1b\",\n            \"Protocol\": \"99381 / 2022\",\n            \"Dateemission\": \"28/07/2022\",\n            \"Dateexpiration\": \"26/08/2022\",\n            \"Typerequest\": \"Automatico\",\n            \"Situation\": \"1\",\n            \"Status\": \"Regular\",\n            \"Filename\": \"62e1d896ac12fea2b0eef1d9\",\n            \"Conferred\": \"0\",\n            \"Current\": \"True\"\n        }\n    ]\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "CRM",
+      "item": [
+        {
+          "name": "Clientes",
+          "item": [
+            {
+              "name": "Consultar Grupos de Cliente",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{url}/api/v1/{token}/grupoclientes",
+                  "host": [
+                    "{url}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{token}",
+                    "grupoclientes"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Consultar Cliente",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "3945484863ba059653167467ef762671",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/clientes/83304279000124",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "clientes",
+                    "83304279000124"
+                  ]
+                }
+              },
+              "response": [
+                {
+                  "name": "Consultar Cliente",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{url}}/api/v1/{{token}}/clientes/83304279000124",
+                      "host": [
+                        "{{url}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "{{token}}",
+                        "clientes",
+                        "83304279000124"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Server",
+                      "value": "nginx"
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Fri, 05 Aug 2022 18:18:16 GMT"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "630"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Cache-Control",
+                      "value": "private"
+                    },
+                    {
+                      "key": "X-AspNet-Version",
+                      "value": "4.0.30319"
+                    },
+                    {
+                      "key": "Set-Cookie",
+                      "value": ".APPNAME=8E1BF41C84AB70336D085BC51FBDCF72F4C83E1ABA5A267CA78C7E8114D32A3A996FB429CDA6589F34FD92A05279730F06207911C1A110D29801DE9EBAB67A5D931ABDA00A23BCB40AD81DBEAED222CDEAFB51090F88E68EBF3110F694C8CC1CF616F96498FF096A49DE5F46012A972976100357F48E438FBAD05AF4CA804607E5C04ADA6F52B0440401174AD2E51C5C18E32317124C3D2F1503EA9EDE460039; expires=Sat, 06-Aug-2022 02:18:16 GMT; path=/"
+                    },
+                    {
+                      "key": "X-Powered-By",
+                      "value": "ASP.NET"
+                    },
+                    {
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://formulariocontratacao.app.questorpublico.com.br"
+                    },
+                    {
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Access-Control-Allow-Headers",
+                      "value": "Origin, Content-Type, X-Auth-Token"
+                    },
+                    {
+                      "key": "Access-Control-Allow-Methods",
+                      "value": "GET, POST"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"Bairro\": null,\n    \"CNAE\": null,\n    \"Cep\": null,\n    \"Cidade\": null,\n    \"CodigoCliente\": \"5d813be8588fe707540bfd9b\",\n    \"CompanyId\": \"32\",\n    \"Complemento\": null,\n    \"DataDesativacao\": null,\n    \"DataInicioRegime\": null,\n    \"Desativado\": null,\n    \"DescricaoCNAE\": null,\n    \"Email\": null,\n    \"Estado\": null,\n    \"Groups\": [\n        {\n            \"Name\": \"Grupo Padrão\"\n        },\n        {\n            \"Name\": \"Grupo Teste\"\n        },\n        {\n            \"Name\": \"Clientes\"\n        },\n        {\n            \"Name\": \"Grupo Clientes\"\n        }\n    ],\n    \"InscricaoEstadual\": null,\n    \"InscricaoFederal\": \"83304279000124\",\n    \"InscricaoMunicipal\": null,\n    \"LogPadronizado\": false,\n    \"Logadouro\": null,\n    \"Nome\": \"Empresa Padrão Lucro Real-Matriz\",\n    \"Numero\": 0,\n    \"Organizacao\": null,\n    \"Regime\": 0,\n    \"SincTareffa\": false,\n    \"SubsidiaryId\": \"1\",\n    \"Telefone\": null,\n    \"WebSite\": null\n}"
+                }
+              ]
+            },
+            {
+              "name": "Cadastrar Cliente",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n    \"CodigoCliente\":\"\",  \r\n    \"Nome\":\"\",\r\n    \"InscricaoFederal\":\"\",\r\n    \"InscricaoMunicipal\":\"\",\r\n    \"InscricaoEstadual\":\"\",  \r\n    \"Telefone\":\"\",\r\n    \"Email\":\"\",\r\n    \"Logadouro\":\"\",\r\n    \"Numero\": 0,\r\n    \"Complemento\":\"\",\r\n    \"Bairro\":\"\",\r\n    \"Cidade\":\"\",\r\n    \"Cep\":\"\",\r\n    \"Estado\":\"\",\r\n    \"Organizacao\":\"\",\r\n    \"WebSite\":\"\",\r\n    \"Desativado\": false,\r\n    \"CompanyId\":\"\",\r\n    \"SubsidiaryId\":\"\",\r\n    \"DataDesativacao\":\"\",\r\n    \"SincTareffa\":false,\r\n    \"LogPadronizado\":true\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/clientes",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "clientes"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Editar Cliente",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/clientes/83304279000124",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "clientes",
+                    "83304279000124"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Consultar Contatos",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/buscarcontatos",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "buscarcontatos"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Usuários",
+          "item": [
+            {
+              "name": "Cadastrar Usuário de Cliente",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "URL/api/v1/TOKEN/usercreate",
+                  "host": [
+                    "URL"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "TOKEN",
+                    "usercreate"
+                  ]
+                }
+              },
+              "response": [
+                {
+                  "name": "Cadastrar Usuário de Cliente",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{    \r\n      \"InscricaoFederal\": \" 37.828.166/0001-00\",\r\n      \"Email\": \"teste8@ghmail.com\",  \r\n      \"Name\": \"teste oito\",\r\n      \"Profile\":\"1\",\r\n      \"UserDefaultDepartament\": 1,\r\n      \"NotificarEmail\": false\r\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{url}}/api/v1/{{token}}/usercreate",
+                      "host": [
+                        "{{url}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "{{token}}",
+                        "usercreate"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Server",
+                      "value": "nginx"
+                    },
+                    {
+                      "key": "Date",
+                      "value": "Mon, 26 Sep 2022 18:36:39 GMT"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Content-Length",
+                      "value": "108"
+                    },
+                    {
+                      "key": "Connection",
+                      "value": "keep-alive"
+                    },
+                    {
+                      "key": "Cache-Control",
+                      "value": "private"
+                    },
+                    {
+                      "key": "X-AspNetMvc-Version",
+                      "value": "5.2"
+                    },
+                    {
+                      "key": "X-AspNet-Version",
+                      "value": "4.0.30319"
+                    },
+                    {
+                      "key": "X-Powered-By",
+                      "value": "ASP.NET"
+                    },
+                    {
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://formulariocontratacao.app.questorpublico.com.br"
+                    },
+                    {
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Access-Control-Allow-Headers",
+                      "value": "Origin, Content-Type, X-Auth-Token"
+                    },
+                    {
+                      "key": "Access-Control-Allow-Methods",
+                      "value": "GET, POST"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n    \"Status\": true,\n    \"SynchWithTareffa\": false,\n    \"Message\": \"Usuário do Cliente Cadastrado com Sucesso!\",\n    \"Errors\": []\n}"
+                }
+              ]
+            },
+            {
+              "name": "Consultar Usuários de Cliente",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "https://{url}/api/v1/{token}/usuarioscliente",
+                  "protocol": "https",
+                  "host": [
+                    "{url}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{token}",
+                    "usuarioscliente"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Pegar Token",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n \"emails\" : [\"teste8@ghmail.com\"]\r\n}\r\n",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{url}}/api/v1/{{token}}/pegartokens",
+                  "host": [
+                    "{{url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "{{token}}",
+                    "pegartokens"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Gerais",
+      "item": [
+        {
+          "name": "Download Arquivos*",
+          "request": {
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "value",
+                  "value": "",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                },
+                {
+                  "key": "key",
+                  "value": "",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "fileId",
+                "value": "61ee3254ac12fe3fa882229e",
+                "type": "text",
+                "disabled": true
+              },
+              {
+                "key": "gestaoContabilAccess",
+                "value": "true",
+                "type": "text",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{url}}/api/v1/{{token}}/pegararquivo?fileId=621b3689ac12fe621c45d429",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "{{token}}",
+                "pegararquivo"
+              ],
+              "query": [
+                {
+                  "key": "fileId",
+                  "value": "621b3689ac12fe621c45d429"
+                }
+              ]
+            },
+            "description": "***API liberada das 19:00 às 07:00**"
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          ""
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          ""
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "Metodo",
+      "value": "grupoclientes"
+    }
+  ]
+}
