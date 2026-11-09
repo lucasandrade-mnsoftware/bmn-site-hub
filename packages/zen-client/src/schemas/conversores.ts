@@ -1,4 +1,4 @@
-import { limparCnpj, validarCnpj } from "@zen/shared";
+import { limparCnpj, limparCpf, validarCnpj, validarCpf } from "@zen/shared";
 import { z } from "zod";
 
 /** "True" | "False" -> boolean. Qualquer outro valor dá erro. */
@@ -8,7 +8,7 @@ export const booleanoZen = z.stringbool({
   case: "sensitive",
 });
 
-/** "14/07/2026" -> "2026-07-14". Rejeita datas impossiveis como 30/02/2026 */
+/** "14/07/2026" -> "2026-07-14". Rejeita datas impossíveis, como 30/02/2026. */
 export const dataBr = z
   .string()
   .regex(/^\d{2}\/\d{2}\/\d{4}$/)
@@ -26,3 +26,25 @@ export const cnpjZen = z
   .string()
   .transform(limparCnpj)
   .refine(validarCnpj, { message: "CNPJ inválido" });
+
+/** CPF (11 dígitos) ou CNPJ (14), com ou sem máscara → só os caracteres, validado. */
+export const documentoZen = z
+  .string()
+  .refine((s) => validarCpf(s) || validarCnpj(s), { message: "CPF ou CNPJ inválido" })
+  .transform((s) => (validarCpf(s) ? limparCpf(s) : limparCnpj(s)));
+
+/** "2022-05-02" → "2022-05-02". Só valida; rejeita datas impossíveis, como 2022-02-30. */
+export const dataIso = z.iso.date();
+
+/**
+ * Valor numérico em reais, arredondado para centavos.
+ * O Zen guarda alguns valores em float32 (1040.40 chega como 1040.4000244140625).
+ * Acima de R$ 131.071,99 o float32 já não guarda os centavos, e o arredondamento pode errar 1 centavo.
+ */
+export const valorZen = z.number().transform((v) => Math.round(v * 100) / 100);
+
+/** "2022-01-31" → "31/01/2022", o formato de data que as consultas do Q-Drive esperam. */
+export function dataParaZen(iso: string): string {
+  const data = z.iso.date().parse(iso);
+  return `${data.slice(8, 10)}/${data.slice(5, 7)}/${data.slice(0, 4)}`;
+}
