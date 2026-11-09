@@ -5,9 +5,13 @@ import { ZenError } from "./errors.ts";
 import { type Categoria, categoriasSchema } from "./schemas/categoria.ts";
 import { type Certidao, paginaCertidoesSchema } from "./schemas/certidao.ts";
 import { type Cliente, clienteSchema } from "./schemas/cliente.ts";
+import { paginaQDrive } from "./schemas/pagina-qdrive.ts";
 
 const LIMITE_PAGINAS = 500;
 const MAX_CNPJS_POR_REQUISICAO = 10;
+const ITENS_POR_PAGINA = 100;
+
+type Paginacao = { Take: number; Skip: number };
 
 function validar<T extends z.ZodType>(schema: T, dados: unknown, endpoint: string): z.output<T> {
   const resultado = schema.safeParse(dados);
@@ -76,6 +80,32 @@ export function createZen(config: ZenClientConfig) {
     }
 
     return certidoes;
+  }
+
+  async function buscarTodasAsPaginasQDrive<T extends z.ZodType>(
+    endpoint: string,
+    item: T,
+    montarCorpo: (paginacao: Paginacao) => unknown,
+  ): Promise<z.output<T>[]> {
+    const schema = paginaQDrive(item);
+    const todos: z.output<T>[] = [];
+
+    for (let pagina = 1; ; pagina++) {
+      if (pagina > LIMITE_PAGINAS) {
+        throw new ZenError(
+          `Mais de ${LIMITE_PAGINAS} páginas em ${endpoint}; abortado por segurança.`,
+          { endpoint },
+        );
+      }
+      const corpo = montarCorpo({ Take: ITENS_POR_PAGINA, Skip: todos.length });
+      const resposta = validar(schema, await http.request("POST", endpoint, corpo), endpoint);
+      todos.push(...resposta.items);
+
+      const veioCheia = resposta.items.length >= ITENS_POR_PAGINA;
+      if (resposta.items.length === 0 || !(resposta.metaData.HasNextPage || veioCheia)) {
+        return todos;
+      }
+    }
   }
 
   return {
