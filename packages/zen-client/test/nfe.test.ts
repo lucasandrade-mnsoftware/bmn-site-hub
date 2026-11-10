@@ -43,7 +43,7 @@ describe("nfeSchema", () => {
       id: "6200fc094f284c10749f8bc3",
       chave: "43211297103493000127550000000245851555955421",
       numero: 24585,
-      serie: "0",
+      serie: 0,
       cliente: "97103493000127",
       emitente: { nome: "EMPRESA DEMONSTRACAO QUESTOR", documento: "90996281000177" },
       destinatario: { nome: "EMPRESA DEMONSTRACAO", documento: "97103493000127" },
@@ -83,9 +83,23 @@ describe("nfeSchema", () => {
 
   it("aceita destinatário pessoa física (CPF)", () =>
     assert.equal(
-      nfeSchema.parse({ ...exemplo, CnpjRecipient: "308.880.738-28" }).destinatario.documento,
-      "30888073828",
+      nfeSchema.parse({ ...exemplo, CnpjRecipient: "111.444.777-35" }).destinatario.documento,
+      "11144477735",
     ));
+
+  // Série e número vêm da chave de acesso; Serie e NfeNumber são ignorados.
+  it("série e número saem da chave, não de Serie/NfeNumber", () => {
+    const nota = nfeSchema.parse({ ...exemplo, Serie: "9", NfeNumber: 1 });
+    assert.deepEqual([nota.serie, nota.numero], [0, 24585]);
+  });
+
+  // Type é o tipo para o EMITENTE (tpNF); MovementType é o lado do cliente. Confirmado com nota real.
+  it('ignora Type: Type "1" (saída do emitente) com MovementType "Entrada" → entrada', () =>
+    assert.equal(nfeSchema.parse({ ...exemplo, Type: "1" }).movimento, "entrada"));
+
+  // A doc avisa: cancelada sem o evento de cancelamento vem com File vazio.
+  it('File "" → arquivoId null', () =>
+    assert.equal(nfeSchema.parse({ ...exemplo, File: "", Canceled: "True" }).arquivoId, null));
 
   // A documentação diz "Bool", o exemplo manda "False". Ficamos estritos até o probe confirmar.
   it("recusa Canceled como boolean de verdade", () =>
@@ -96,7 +110,7 @@ describe("nfeSchema", () => {
     ["CNPJ do emitente com DV errado", { CnjpIssuer: "90996281000178" }, "CnjpIssuer"],
     ["valor numérico em vez de texto", { Value: 395.2 }, "Value"],
     ["data de emissão em dd/mm/aaaa", { DateEmission: "03/01/2022" }, "DateEmission"],
-    ["número da nota fracionado", { NfeNumber: 24585.5 }, "NfeNumber"],
+    ["manifestação ausente (null)", { Manifestacao: null }, "Manifestacao"],
   ];
   for (const [motivo, troca, campo] of invalidos) {
     it(`recusa ${motivo}`, () =>

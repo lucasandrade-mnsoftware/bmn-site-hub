@@ -33,6 +33,13 @@ export const documentoZen = z
   .refine((s) => validarCpf(s) || validarCnpj(s), { message: "CPF ou CNPJ inválido" })
   .transform((s) => (validarCpf(s) ? limparCpf(s) : limparCnpj(s)));
 
+/** CPF ou CNPJ que pode faltar (consumidor não identificado, destinatário estrangeiro): "" ou null → null. */
+export const documentoOpcionalZen = z.union([
+  documentoZen,
+  z.literal("").transform(() => null),
+  z.null(),
+]);
+
 /** "2022-05-02" → "2022-05-02". Só valida; rejeita datas impossíveis, como 2022-02-30. */
 export const dataIso = z.iso.date();
 

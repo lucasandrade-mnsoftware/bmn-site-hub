@@ -8,6 +8,7 @@ import {
   dataIso,
   dataParaZen,
   decimalBr,
+  documentoOpcionalZen,
   documentoZen,
   valorZen,
 } from "../src/schemas/conversores.ts";
@@ -89,6 +90,19 @@ describe("documentoZen", () => {
   ];
   for (const [entrada, motivo] of invalidos) {
     it(`recusa ${motivo}`, () => assert.equal(converter(documentoZen, entrada), "ERRO"));
+  }
+});
+
+describe("documentoOpcionalZen", () => {
+  it("documento válido passa como no documentoZen", () =>
+    assert.equal(converter(documentoOpcionalZen, "111.444.777-35"), "11144477735"));
+  it('"" → null', () => assert.equal(converter(documentoOpcionalZen, ""), null));
+  it("null → null", () => assert.equal(converter(documentoOpcionalZen, null), null));
+
+  // Opcional não é "qualquer coisa": documento presente continua sendo validado.
+  for (const v of ["11144477736", "123", " ", undefined]) {
+    it(`recusa ${JSON.stringify(v)}`, () =>
+      assert.equal(converter(documentoOpcionalZen, v), "ERRO"));
   }
 });
 
