@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { booleanoZen, cnpjZen, dataBr } from "./conversores.ts";
+import { booleanoZen, cnpjZen, dataBr } from "../conversores.ts";
 
 const certidaoSchema = z
   .object({

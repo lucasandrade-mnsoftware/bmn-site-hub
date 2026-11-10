@@ -1,11 +1,13 @@
-import { limparCnpj, validarCnpj } from "@zen/shared";
+import { limparCnpj, limparCpf, validarCnpj, validarCpf } from "@zen/shared";
 import type { z } from "zod";
 import { createZenClient, type ZenClientConfig } from "./client.ts";
 import { ZenError } from "./errors.ts";
-import { type Categoria, categoriasSchema } from "./schemas/categoria.ts";
-import { type Certidao, paginaCertidoesSchema } from "./schemas/certidao.ts";
-import { type Cliente, clienteSchema } from "./schemas/cliente.ts";
-import { paginaQDrive } from "./schemas/pagina-qdrive.ts";
+import { type Certidao, paginaCertidoesSchema } from "./schemas/cnd/certidao.ts";
+import { dataParaZen } from "./schemas/conversores.ts";
+import { type Cliente, clienteSchema } from "./schemas/crm/cliente.ts";
+import { type Categoria, categoriasSchema } from "./schemas/edoc/categoria.ts";
+import { type Nfe, nfeSchema } from "./schemas/qdrive/nfe.ts";
+import { paginaQDrive } from "./schemas/qdrive/pagina.ts";
 
 const LIMITE_PAGINAS = 500;
 const MAX_CNPJS_POR_REQUISICAO = 10;
@@ -30,6 +32,17 @@ function validar<T extends z.ZodType>(schema: T, dados: unknown, endpoint: strin
 /** Sem CNPJs, o Zen devolve as certidões de todos os clientes. */
 export type FiltroCertidoes = { cnpjs?: string[]; mes: number; ano: number };
 
+/** Movimento visto pelo cliente: notas que ele recebeu, emitiu, ou ambas. */
+export type FiltroNfe = {
+  documentos: string[]; // CPF ou CNPJ dos clientes, com ou sem máscara
+  emissaoInicio: string; // ISO: "2026-01-01"
+  emissaoFim: string; // ISO: "2026-01-31"
+  movimento?: "entrada" | "saida" | "ambos";
+  operacoes?: string[]; // ids de "Consulta de Operações"
+};
+
+const TIPO_MOVIMENTO = { entrada: 0, saida: 1, ambos: 2 } as const;
+
 /** O endpoint de CND recebe o CNPJ como número (sem zeros à esquerda). */
 function cnpjParaNumero(cnpj: string): number {
   const cnpjLimpo = limparCnpj(cnpj);
@@ -46,6 +59,12 @@ function dividirEmLotes<T>(itens: T[], tamanho: number): T[][] {
     lotes.push(itens.slice(i, i + tamanho));
   }
   return lotes;
+}
+
+function documentoParaZen(documento: string): string {
+  if (validarCpf(documento)) return limparCpf(documento);
+  if (validarCnpj(documento)) return limparCnpj(documento);
+  throw new Error(`CPF ou CNPJ inválido: ${documento}`);
 }
 
 export function createZen(config: ZenClientConfig) {
@@ -142,6 +161,38 @@ export function createZen(config: ZenClientConfig) {
       }
 
       return certidoes;
+    },
+
+    async buscarNfe(filtro: FiltroNfe): Promise<Nfe[]> {
+      const { documentos, emissaoInicio, emissaoFim, movimento = "ambos", operacoes = [] } = filtro;
+
+      const clientes = [...new Set(documentos.map(documentoParaZen))];
+      if (clientes.length === 0) throw new Error("Informe ao menos um CPF ou CNPJ.");
+
+      const inicio = dataParaZen(emissaoInicio);
+      const fim = dataParaZen(emissaoFim);
+      if (emissaoInicio > emissaoFim) throw new Error("A data inicial é posterior à final.");
+
+      const notas: Nfe[] = [];
+      for (const lote of dividirEmLotes(clientes, MAX_CNPJS_POR_REQUISICAO)) {
+        const doLote = await buscarTodasAsPaginasQDrive(
+          "obternfeporfiltro",
+          nfeSchema,
+          (paginacao) => ({
+            search: {
+              Client: lote,
+              DateEmissionStart: inicio,
+              DateEmissionEnd: fim,
+              Type: TIPO_MOVIMENTO[movimento],
+              QDriveOperationDescription: operacoes.join(","),
+              Json: true,
+              ...paginacao,
+            },
+          }),
+        );
+        notas.push(...doLote);
+      }
+      return notas;
     },
   };
 }

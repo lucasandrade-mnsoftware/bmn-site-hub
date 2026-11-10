@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cnpjZen } from "./conversores.ts";
+import { cnpjZen } from "../conversores.ts";
 
 const textoOpcional = z.string().nullable();
 const numeroOpcional = z.number().nullable();
