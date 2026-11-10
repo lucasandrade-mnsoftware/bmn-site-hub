@@ -6,6 +6,8 @@ import { type Certidao, paginaCertidoesSchema } from "./schemas/cnd/certidao.ts"
 import { dataParaZen } from "./schemas/conversores.ts";
 import { type Cliente, clienteSchema } from "./schemas/crm/cliente.ts";
 import { type Categoria, categoriasSchema } from "./schemas/edoc/categoria.ts";
+import { type Cte, cteSchema } from "./schemas/qdrive/cte.ts";
+import { type Nfce, nfceSchema } from "./schemas/qdrive/nfce.ts";
 import { type Nfe, nfeSchema } from "./schemas/qdrive/nfe.ts";
 import { paginaQDrive } from "./schemas/qdrive/pagina.ts";
 
@@ -32,14 +34,22 @@ function validar<T extends z.ZodType>(schema: T, dados: unknown, endpoint: strin
 /** Sem CNPJs, o Zen devolve as certidões de todos os clientes. */
 export type FiltroCertidoes = { cnpjs?: string[]; mes: number; ano: number };
 
-/** Movimento visto pelo cliente: notas que ele recebeu, emitiu, ou ambas. */
-export type FiltroNfe = {
-  documentos: string[]; // CPF ou CNPJ dos clientes, com ou sem máscara
-  emissaoInicio: string; // ISO: "2026-01-01"
-  emissaoFim: string; // ISO: "2026-01-31"
+/** Filtro comum às consultas de documentos fiscais do Q-Drive. */
+export type FiltroDocumentos = {
+  /** CPF ou CNPJ dos clientes, com ou sem máscara. */
+  documentos: string[];
+  /** ISO: "2026-01-01" */
+  emissaoInicio: string;
+  /** ISO: "2026-01-31" */
+  emissaoFim: string;
+  /** Visto pelo cliente: notas que ele recebeu, emitiu, ou ambas. */
   movimento?: "entrada" | "saida" | "ambos";
-  operacoes?: string[]; // ids de "Consulta de Operações"
 };
+
+/** NF-e e NFC-e também filtram por tipo de operação (ids de "Consulta de Operações"). */
+export type FiltroNfe = FiltroDocumentos & { operacoes?: string[] };
+export type FiltroNfce = FiltroNfe;
+export type FiltroCte = FiltroDocumentos;
 
 const TIPO_MOVIMENTO = { entrada: 0, saida: 1, ambos: 2 } as const;
 
@@ -65,6 +75,10 @@ function documentoParaZen(documento: string): string {
   if (validarCpf(documento)) return limparCpf(documento);
   if (validarCnpj(documento)) return limparCnpj(documento);
   throw new Error(`CPF ou CNPJ inválido: ${documento}`);
+}
+
+function operacoesParaZen(filtro: FiltroNfe) {
+  return { QDriveOperationDescription: (filtro.operacoes ?? []).join(",") };
 }
 
 export function createZen(config: ZenClientConfig) {
@@ -127,6 +141,39 @@ export function createZen(config: ZenClientConfig) {
     }
   }
 
+  async function buscarDocumentosQDrive<T extends z.ZodType>(
+    endpoint: string,
+    item: T,
+    filtro: FiltroDocumentos,
+    camposExtras: Record<string, unknown> = {},
+  ): Promise<z.output<T>[]> {
+    const { documentos, emissaoInicio, emissaoFim, movimento = "ambos" } = filtro;
+
+    const clientes = [...new Set(documentos.map(documentoParaZen))];
+    if (clientes.length === 0) throw new Error("Informe ao menos um CPF ou CNPJ.");
+
+    const inicio = dataParaZen(emissaoInicio);
+    const fim = dataParaZen(emissaoFim);
+    if (emissaoInicio > emissaoFim) throw new Error("A data inicial é posterior à final.");
+
+    const resultado: z.output<T>[] = [];
+    for (const lote of dividirEmLotes(clientes, MAX_CNPJS_POR_REQUISICAO)) {
+      const doLote = await buscarTodasAsPaginasQDrive(endpoint, item, (paginacao) => ({
+        search: {
+          Client: lote,
+          DateEmissionStart: inicio,
+          DateEmissionEnd: fim,
+          Type: TIPO_MOVIMENTO[movimento],
+          ...camposExtras,
+          Json: true,
+          ...paginacao,
+        },
+      }));
+      resultado.push(...doLote);
+    }
+    return resultado;
+  }
+
   return {
     async buscarCliente(cnpj: string): Promise<Cliente | null> {
       if (!validarCnpj(cnpj)) throw new Error("CNPJ inválido");
@@ -164,35 +211,25 @@ export function createZen(config: ZenClientConfig) {
     },
 
     async buscarNfe(filtro: FiltroNfe): Promise<Nfe[]> {
-      const { documentos, emissaoInicio, emissaoFim, movimento = "ambos", operacoes = [] } = filtro;
+      return buscarDocumentosQDrive(
+        "obternfeporfiltro",
+        nfeSchema,
+        filtro,
+        operacoesParaZen(filtro),
+      );
+    },
 
-      const clientes = [...new Set(documentos.map(documentoParaZen))];
-      if (clientes.length === 0) throw new Error("Informe ao menos um CPF ou CNPJ.");
+    async buscarNfce(filtro: FiltroNfce): Promise<Nfce[]> {
+      return buscarDocumentosQDrive(
+        "obternfceporfiltro",
+        nfceSchema,
+        filtro,
+        operacoesParaZen(filtro),
+      );
+    },
 
-      const inicio = dataParaZen(emissaoInicio);
-      const fim = dataParaZen(emissaoFim);
-      if (emissaoInicio > emissaoFim) throw new Error("A data inicial é posterior à final.");
-
-      const notas: Nfe[] = [];
-      for (const lote of dividirEmLotes(clientes, MAX_CNPJS_POR_REQUISICAO)) {
-        const doLote = await buscarTodasAsPaginasQDrive(
-          "obternfeporfiltro",
-          nfeSchema,
-          (paginacao) => ({
-            search: {
-              Client: lote,
-              DateEmissionStart: inicio,
-              DateEmissionEnd: fim,
-              Type: TIPO_MOVIMENTO[movimento],
-              QDriveOperationDescription: operacoes.join(","),
-              Json: true,
-              ...paginacao,
-            },
-          }),
-        );
-        notas.push(...doLote);
-      }
-      return notas;
+    async buscarCte(filtro: FiltroCte): Promise<Cte[]> {
+      return buscarDocumentosQDrive("obtercteporfiltro", cteSchema, filtro);
     },
   };
 }
