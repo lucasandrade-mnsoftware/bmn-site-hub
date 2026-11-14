@@ -1,0 +1,26 @@
+# Postgres de desenvolvimento. Subir: docker compose up -d   Parar: docker compose stop
+# A senha vem do .env da raiz (POSTGRES_PASSWORD); o Docker Compose lê esse arquivo sozinho.
+name: zen-dashboard
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zen
+      POSTGRES_DB: zen
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env da raiz}
+    ports:
+      # Só 127.0.0.1: o banco (com dados de clientes) não fica exposto na rede local.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Postgres 18 guarda os dados em subpastas por versão dentro de /var/lib/postgresql.
+      - postgres-dados:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zen -d zen"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-dados:

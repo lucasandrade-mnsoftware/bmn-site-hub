@@ -8,7 +8,14 @@ catalog:
   tsx: ^4.23.15
   "@types/node": ^24.19.2
   "@biomejs/biome": 2.5.15
+  # Versões exatas: drizzle-orm e drizzle-kit precisam andar juntos, e a API ainda muda antes da 1.0.
+  drizzle-orm: 0.45.4
+  drizzle-kit: 0.31.11
+  pg: ^8.23.1
+  "@types/pg": ^8.23.1
 
 allowBuilds:
   sharp: false
   unrs-resolver: false
+  # Vem com o drizzle-kit; o binário já chega pelo pacote opcional @esbuild/<plataforma>.
+  esbuild: false
