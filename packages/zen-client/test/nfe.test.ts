@@ -101,6 +101,12 @@ describe("nfeSchema", () => {
   it('File "" → arquivoId null', () =>
     assert.equal(nfeSchema.parse({ ...exemplo, File: "", Canceled: "True" }).arquivoId, null));
 
+  // Na prática o Zen manda null, não "" (visto no probe com nota real cancelada).
+  it("cancelada sem evento: File null → arquivoId null, cancelada true", () => {
+    const nota = nfeSchema.parse({ ...exemplo, File: null, Canceled: "True" });
+    assert.deepEqual([nota.arquivoId, nota.cancelada], [null, true]);
+  });
+
   // A documentação diz "Bool", o exemplo manda "False". Ficamos estritos até o probe confirmar.
   it("recusa Canceled como boolean de verdade", () =>
     assert.deepEqual(camposRecusados({ ...exemplo, Canceled: false }), ["Canceled"]));

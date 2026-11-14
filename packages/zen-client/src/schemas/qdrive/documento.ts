@@ -21,7 +21,8 @@ export const documentoBaseSchema = z.object({
   DateEntry: dataIso.nullable(),
   Canceled: booleanoZen,
   MovementType: z.enum(["Entrada", "Saída", "Saídas"]),
-  File: z.string(),
+  /** null (ou "") quando a nota foi cancelada sem o evento de cancelamento: não há XML para baixar. */
+  File: z.string().nullable(),
 });
 
 /**

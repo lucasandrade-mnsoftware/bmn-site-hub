@@ -53,14 +53,13 @@ export type FiltroCte = FiltroDocumentos;
 
 const TIPO_MOVIMENTO = { entrada: 0, saida: 1, ambos: 2 } as const;
 
-/** O endpoint de CND recebe o CNPJ como número (sem zeros à esquerda). */
-function cnpjParaNumero(cnpj: string): number {
-  const cnpjLimpo = limparCnpj(cnpj);
-  if (!validarCnpj(cnpjLimpo)) throw new Error(`CNPJ inválido: ${cnpj}`);
-  if (!/^\d{14}$/.test(cnpjLimpo)) {
-    throw new Error(`CNPJ alfanumérico ainda não suportado na consulta de CND: ${cnpj}`);
-  }
-  return Number(cnpjLimpo);
+/**
+ * O endpoint de CND recebe o CNPJ como texto, sem máscara. O exemplo da collection manda
+ * número, mas o Zen real recusa com 400 ("could not be converted to System.String").
+ */
+function cnpjParaZen(cnpj: string): string {
+  if (!validarCnpj(cnpj)) throw new Error(`CNPJ inválido: ${cnpj}`);
+  return limparCnpj(cnpj);
 }
 
 function dividirEmLotes<T>(itens: T[], tamanho: number): T[][] {
@@ -85,7 +84,7 @@ export function createZen(config: ZenClientConfig) {
   const http = createZenClient(config);
 
   async function buscarTodasAsPaginas(
-    cnpjs: number[],
+    cnpjs: string[],
     mes: number,
     ano: number,
   ): Promise<Certidao[]> {
@@ -199,8 +198,8 @@ export function createZen(config: ZenClientConfig) {
       if (!Number.isInteger(mes) || mes < 1 || mes > 12) throw new Error("Mês inválido.");
       if (!Number.isInteger(ano) || ano < 2000 || ano > 9999) throw new Error("Ano inválido.");
 
-      const numeros = [...new Set(cnpjs.map(cnpjParaNumero))];
-      const lotes = numeros.length === 0 ? [[]] : dividirEmLotes(numeros, MAX_CNPJS_POR_REQUISICAO);
+      const limpos = [...new Set(cnpjs.map(cnpjParaZen))];
+      const lotes = limpos.length === 0 ? [[]] : dividirEmLotes(limpos, MAX_CNPJS_POR_REQUISICAO);
 
       const certidoes: Certidao[] = [];
       for (const lote of lotes) {
