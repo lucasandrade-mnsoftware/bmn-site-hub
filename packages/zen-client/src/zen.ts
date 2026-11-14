@@ -31,7 +31,7 @@ function validar<T extends z.ZodType>(schema: T, dados: unknown, endpoint: strin
   });
 }
 
-/** Sem CNPJs, o Zen devolve as certidões de todos os clientes. */
+/** `mes` e `ano` são da EMISSÃO da certidão. Sem CNPJs, o Zen devolve as de todos os clientes. */
 export type FiltroCertidoes = { cnpjs?: string[]; mes: number; ano: number };
 
 /** Filtro comum às consultas de documentos fiscais do Q-Drive. */
