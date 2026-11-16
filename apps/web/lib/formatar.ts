@@ -1,9 +1,8 @@
 /**
- * Formatação para exibição. Equivalentes do @zen/shared, que o web ainda não importa
- * (o tsconfig gerado pelo Next não aceita os imports .ts do shared).
+ * Formatação para exibição. Moeda e documentos vêm do @zen/shared (fonte única, testada);
+ * aqui ficam só os formatos específicos da interface.
  */
-
-const REAIS = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+import { formatarCnpj, formatarCpf, formatarReais } from "@zen/shared";
 
 const REAIS_COMPACTO = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -28,9 +27,8 @@ const MESES_LONGOS = [
   "dezembro",
 ];
 
-export function reais(valor: number): string {
-  return Number.isFinite(valor) ? REAIS.format(valor) : "—";
-}
+/** 1234.5 → "R$ 1.234,50"; não finito → "—". */
+export const reais = formatarReais;
 
 /** 1234567 → "R$ 1,2 mi". Para eixos e indicadores, onde o centavo não importa. */
 export function reaisCompacto(valor: number): string {
@@ -54,13 +52,7 @@ export function mesLongo(anoMes: string): string {
 
 /** CPF (11) ou CNPJ (14, inclusive alfanumérico) com máscara; outro tamanho volta como veio. */
 export function documento(valor: string): string {
-  if (valor.length === 11) {
-    return `${valor.slice(0, 3)}.${valor.slice(3, 6)}.${valor.slice(6, 9)}-${valor.slice(9)}`;
-  }
-  if (valor.length === 14) {
-    return `${valor.slice(0, 2)}.${valor.slice(2, 5)}.${valor.slice(5, 8)}/${valor.slice(8, 12)}-${valor.slice(12)}`;
-  }
-  return valor;
+  return valor.length === 11 ? formatarCpf(valor) : formatarCnpj(valor);
 }
 
 /** "2026-11-14T08:30:00-03:00" → "14/11/2026 às 08:30" (horário como veio, sem converter fuso). */

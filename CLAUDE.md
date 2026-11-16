@@ -45,7 +45,9 @@ Não crie os outros apps/packages sem pedido explícito.
   `pnpm-workspace.yaml` da raiz. Versões de dependências comuns vêm do `catalog:`.
 - TypeScript está no 5.x pelo catálogo. Antes de trocar a versão principal,
   confira as peer dependencies do `apps/web` (Next, typescript-eslint).
-- Não altere o `tsconfig.json` gerado pelo Next em `apps/web`.
+- Não altere o `tsconfig.json` gerado pelo Next em `apps/web`. Única exceção:
+  `allowImportingTsExtensions: true`, necessário para o web importar o
+  `@zen/shared` (que usa imports `.ts`); funciona porque o Next já usa `noEmit`.
 - Formatação e lint com Biome (`biome.json` na raiz; o lint ignora `apps/web`).
   Finais de linha LF (`.gitattributes`).
 - Commits no padrão Conventional Commits, em português.
