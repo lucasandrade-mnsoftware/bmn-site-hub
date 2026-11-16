@@ -42,6 +42,9 @@ const CONSULTAS_PERMITIDAS = new Set([
   "POST obternfceporfiltro",
   "POST obtercteporfiltro",
   "POST operacoesativas",
+  // Sem documentação nem exemplo na collection; nomes de consulta ("Consultar ...").
+  "GET grupoclientes",
+  "POST buscarcontatos",
 ]);
 
 /** "clientes/12345678000195" → "clientes/:cnpj", para comparar com a lista. */
@@ -104,6 +107,8 @@ type Sonda = {
   schema?: z.ZodType;
   /** O que queremos descobrir com ela. */
   pergunta: string;
+  /** Linha extra para o resumo. Deve devolver só contagens, nunca dados de clientes. */
+  resumo?: (resposta: unknown) => string;
 };
 
 /** Corpo de consulta do Q-Drive para o cliente e o período do probe; só uma página. */
@@ -194,6 +199,37 @@ const SONDAS: Sonda[] = [
     endpoint: "operacoesativas",
     pergunta: "Formato da lista de operações (base para o schema do Q5).",
   },
+
+  // --- Etapa 1 do MVP: de onde vem a lista de clientes? ---
+  {
+    nome: "cnd-todos",
+    metodo: "POST",
+    endpoint: "pegarcertidoesmesanocnpj",
+    corpo: { Cnpj: [], ...corpoCnd },
+    schema: paginaCertidoesSchema,
+    pergunta: "Cnpj: [] traz as certidões de todos os clientes. Quantos CNPJs distintos aparecem?",
+    resumo: (resposta) => {
+      const r = resposta as {
+        pages?: unknown;
+        certificates?: { ClientContactFederalRegistration?: unknown }[];
+      };
+      const lista = Array.isArray(r.certificates) ? r.certificates : [];
+      const cnpjs = new Set(lista.map((c) => c.ClientContactFederalRegistration));
+      return `${cnpjs.size} CNPJs distintos em ${lista.length} certidões (página 1 de ${String(r.pages)})`;
+    },
+  },
+  {
+    nome: "grupos-clientes",
+    metodo: "GET",
+    endpoint: "grupoclientes",
+    pergunta: "Sem documentação. Lista os grupos? Traz os clientes de cada grupo?",
+  },
+  {
+    nome: "contatos",
+    metodo: "POST",
+    endpoint: "buscarcontatos",
+    pergunta: "Sem documentação. É a lista de clientes (contatos do CRM)? Quantos itens?",
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -267,7 +303,12 @@ function perfilar(valor: unknown, caminho: string, campo: string, perfil: Perfil
     for (const item of valor) perfilar(item, `${caminho}[]`, campo, perfil);
   } else if (!ehPrimitivo) {
     for (const [chave, filho] of Object.entries(valor as Record<string, unknown>)) {
-      perfilar(filho, caminho ? `${caminho}.${chave}` : chave, chave, perfil);
+      // Objeto indexado por dado ({ "41941664000132": {...} } ou { "PADARIA X LTDA": ... }):
+      // a chave é um dado, não um nome de campo, e não pode ir para o resumo. Nomes de
+      // campo do Zen são identificadores (CnjpClient, metaData); o resto vira <chave>.
+      const nome =
+        /^[A-Za-z_][A-Za-z0-9_]*$/.test(chave) && !/\d{5,}/.test(chave) ? chave : "<chave>";
+      perfilar(filho, caminho ? `${caminho}.${nome}` : nome, nome, perfil);
     }
   }
 }
@@ -362,6 +403,8 @@ for (const sonda of SONDAS) {
       for (const [problema, n] of problemas) console.log(`     ✗ ${problema}  ×${n}`);
     }
   }
+
+  if (sonda.resumo) console.log(`   resumo: ${sonda.resumo(resposta)}`);
 
   const perfil: Perfil = new Map();
   perfilar(resposta, "", "", perfil);

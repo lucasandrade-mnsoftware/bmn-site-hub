@@ -71,7 +71,8 @@ Não crie os outros apps/packages sem pedido explícito.
   um formato inesperado deve falhar, não passar em silêncio.
 - `scripts/probe.ts`: consulta o Zen real e confere os schemas. Só chama as
   consultas de `CONSULTAS_PERMITIDAS` (método + rota); nunca acrescente rotas
-  que gravem (`importar*`, `atualizar*`, `cadastrar`, `nfse` POST, PUT).
+  que gravem (`importar*`, `atualizar*`, `cadastrar`, `nfse` POST, PUT). Método
+  não garante leitura: `GET cancelardocumento/{id}` cancela um documento do eDoc.
 
 Comportamento real da API, confirmado pelo probe (a documentação e os exemplos
 da collection em `docs/` erram em vários pontos):
