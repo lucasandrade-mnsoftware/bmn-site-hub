@@ -44,6 +44,13 @@ export const IconeNota = (p: Props) => (
   </Icone>
 );
 
+export const IconeParcelamento = (p: Props) => (
+  <Icone {...p}>
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M3 10h18M8 3v4M16 3v4M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2" />
+  </Icone>
+);
+
 export const IconeClientes = (p: Props) => (
   <Icone {...p}>
     <path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20" />

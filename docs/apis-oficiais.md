@@ -150,6 +150,89 @@ Plano de transição:
 Nunca continue do `ultNSU` de outro sistema enquanto ele estiver ativo: avançar o
 cursor tira o outro da sequência, e quem passa a levar 656 é ele.
 
+## Como o Questor faz (documentação oficial, consultada em 17/11/2026)
+
+Fonte: `docs.questor.com.br` (Questor Connect até a versão 25.12.1.0 e módulo Q-Drive).
+
+**Q-Drive (nuvem do Zen)**
+- Distribuição oficial com o certificado A1 **da própria empresa**, uma vez por dia
+  a partir da meia-noite. Quem recebe 656 é tentado de novo às 02h, 06h, 10h, 14h,
+  18h e 21h. Avisa: "Clientes que utilizam outros sistemas de captura em paralelo
+  [...] podem ter rejeições".
+- "Documentos emitidos pela própria empresa não estarão disponíveis para consulta."
+- **Saídas:** "é necessário que a tag AUTXML esteja configurada no sistema emissor
+  de notas do cliente", com o CNPJ do escritório. O escritório é cadastrado como
+  empresa no Zen e configurado no Q-Drive.
+- **CT-e:** só quando a empresa é a tomadora.
+- **NFS-e Nacional:** certificado da própria empresa ou da mesma raiz; "Não é
+  permitido utilizar certificado do contador". Recomenda ativar para todas as
+  empresas, inclusive as que só tomam serviço.
+
+**Questor Connect (programa de Windows)**
+- "aplicativo instalado na máquina do cliente", licenciado no CNPJ da contabilidade.
+- Três formas de captura:
+  1. distribuição pelo NSU com o certificado (A1 ou A3), igual ao Q-Drive;
+  2. **pasta do ERP**: lê os XMLs salvos numa pasta e aceita o arquivo se tiver
+     `chNFe` (cobre NF-e, CT-e, CT-e OS, CF-e e **NFC-e**);
+  3. **captura por chave** no site da Receita, com certificado e captcha, que pode
+     ser quebrado por serviço pago (AntiCaptcha/DeathByCaptcha).
+- Saídas pelo portal: "Sim, porém essas notas precisam possuir a tag Autxml [...]
+  o CNPJ preenchido nessa tag não pode ser o mesmo do emissor".
+- Para não haver captura em paralelo, reativar o Q-Drive desativa a empresa no Connect.
+
+Para nós: o `autXML` com o CNPJ da BMN é o mesmo caminho que a Questor documenta
+para as saídas. A NFC-e só aparece no Zen pela pasta do ERP, ou seja, pelo
+computador do cliente. Não vamos copiar a quebra de captcha.
+
+## Parcelamentos: Integra Contador (SERPRO)
+
+Documentação oficial no API Center do SERPRO (páginas de 10/04 a 15/10/2026, lidas em
+17/11/2026). Código em `packages/dfe-client/src/integra.ts` e `parcelamentos.ts`.
+
+- **Cobertura:** só os parcelamentos do Simples Nacional e do MEI: PARCSN, PARCSN-ESP,
+  PERTSN, RELPSN, PARCMEI, PARCMEI-ESP, PERTMEI, RELPMEI (em produção desde 11/11/2024).
+  **Não há PGFN** (Regularize, SISPAR, transação) nem parcelamento da Receita fora do
+  Simples: o catálogo não tem nenhum serviço deles. PARC-PAEX e PARC-SIPADE estão "Em
+  prospecção". Débito do Simples já inscrito em dívida ativa é parcelado na PGFN e não
+  aparece no PARCSN.
+- **Serviços por sistema** (prefixo 16 a 23, na ordem acima): `GERARDAS{p}1` (Emitir),
+  `PARCELASPARAGERAR{p}2`, `PEDIDOSPARC{p}3`, `OBTERPARC{p}4`, `DETPAGTOPARC{p}5`.
+  `versaoSistema` "1.0" em todos. O contribuinte tem que ser CNPJ (tipo 2).
+- **Contrato:** Loja Serpro com o e-CNPJ do escritório → consumer key/secret na Área do
+  Cliente. Cada cliente dá procuração no e-CAC ao escritório; sem ela, 403
+  `AcessoNegado-ICGERENCIADOR-022`. Com isso, o certificado é **só o da BMN**.
+- **Autenticação:** `POST https://autenticacao.sapi.serpro.gov.br/authenticate` com mTLS
+  (o mesmo e-CNPJ do contrato), `Authorization: Basic base64(key:secret)`,
+  `Role-Type: TERCEIROS`, `grant_type=client_credentials`. Volta `access_token` e
+  `jwt_token` (os dois vão em cada chamada) e `expires_in`. Expirou → 401.
+- **Chamada:** `POST https://gateway.apiserpro.serpro.gov.br/integra-contador/v1/Consultar`
+  (ou `/Emitir`), corpo com `contratante`, `autorPedidoDados`, `contribuinte` e
+  `pedidoDados`; `dados` é JSON serializado dentro do JSON.
+- **Cobrança:** não são cobrados 204, 304, 400, 401, 404, 429, 500, 503, 504 nem
+  `/Apoiar` e `/Monitorar`. O preço não está na documentação técnica (ver a loja).
+  Por isso o sync só detalha (OBTERPARC) os parcelamentos ativos.
+- **Limites:** gateway corta em 30 s (504, que não quer dizer que falhou). Existe 429,
+  sem limite publicado.
+- **Situações:** a documentação não lista. Vistas no trial: "Em parcelamento",
+  "Encerrado a Pedido do Contribuinte", "Encerrado Pedido do Contribuinte",
+  "Encerrado por Rescisão". O painel trata como ativo o que não começa com "Encerrado".
+- **Emissão do DAS:** com 7 ou mais parcelas em aberto, a API recusa
+  (`EntradaIncorreta-PARCSN-ER_N015`, HTTP 400) e a guia só sai pelo portal.
+
+Conferido no **trial** (`integra-contador-trial/v1`, token público da documentação, sem
+certificado, contribuinte `00000000000000`), nos 8 sistemas, em 17/11/2026:
+
+- `status` do envelope vem como **texto** ("200"), não Número como diz a documentação;
+- PEDIDOSPARC tem o mesmo formato nos 8; o detalhe muda por sistema (PERTMEI tem
+  `consolidacoesRestanteDivida`, RELPMEI `alteracoesDividas` no plural), mas
+  `demonstrativoPagamentos` é igual em todos;
+- PARCELASPARAGERAR devolve `listaParcelas` (a documentação diz `listaParcela`);
+- o exemplo de OBTERPARC da documentação é JSON inválido; o trial devolve JSON correto;
+- chamadas seguidas no trial deram 429: o client espera entre chamadas.
+
+Ainda não visto em produção: a resposta de PEDIDOSPARC para quem não tem parcelamento
+na modalidade (o client trata `dados` vazio e respostas só com `Aviso-*` como lista vazia).
+
 ## Decisões em aberto
 
 1. **De quem são os certificados?**
@@ -166,6 +249,10 @@ cursor tira o outro da sequência, e quem passa a levar 656 é ele.
    do dashboard.
 4. **Histórico:** as APIs oficiais só dão 90 dias para trás (NF-e/CT-e). O
    histórico anterior teria que vir do Zen ou de importação de XML.
+5. **Parcelamentos da PGFN:** o Integra Contador não tem. O SITFIS (relatório de
+   situação fiscal, em PDF) mostra as inscrições em dívida ativa, mas não as parcelas.
+6. **Integra Contador em produção:** contratar na Loja Serpro, colher as procurações
+   no e-CAC e definir em quais modalidades consultar cada cliente (cada consulta é cobrada).
 
 ## Fontes
 
@@ -181,3 +268,8 @@ cursor tira o outro da sequência, e quem passa a levar 656 é ele.
 - [TOTVS – cronograma da NFS-e Nacional no Recife](https://www.totvs.com/blog/fiscal-clientes/nfs-e-nacional-recife-define-cronograma-para-adocao-obrigatoria/)
 - [Tecnospeed – regras de consumo indevido](https://atendimento.tecnospeed.com.br/hc/pt-br/articles/10794811536791-Distribui%C3%A7%C3%A3o-DFe-Regras-para-a-sincroniza%C3%A7%C3%A3o-de-NFe-e-causas-de-uso-indevido)
 - [Guia de NFC-e modelo 65 (sem DistDFe)](https://dfedigital.com.br/blog/guia-nfc-e-modelo-65)
+- [Integra Contador – documentação (SERPRO)](https://apicenter.estaleiro.serpro.gov.br/documentacao/api-integra-contador/)
+- [Integra Contador – catálogo de serviços](https://apicenter.estaleiro.serpro.gov.br/documentacao/api-integra-contador/pt/catalogo_de_servicos/)
+- [Integra Contador – como autenticar](https://apicenter.estaleiro.serpro.gov.br/documentacao/api-integra-contador/pt/quick_start/)
+- [Integra Contador – códigos de retorno](https://apicenter.estaleiro.serpro.gov.br/documentacao/api-integra-contador/pt/codigos_retorno/)
+- [SERPRO – lançamento do Integra Parcelamento (2024)](https://www.serpro.gov.br/menu/noticias/noticias-2024/integra-parcelamento)

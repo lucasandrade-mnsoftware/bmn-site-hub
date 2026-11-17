@@ -7,6 +7,18 @@ export {
 } from "./comum.ts";
 export { ConsumoIndevidoError, DfeError } from "./erros.ts";
 export {
+  type AmbienteIntegra,
+  type ClienteIntegra,
+  CNPJ_TRIAL_INTEGRA,
+  type ConfigIntegra,
+  criarIntegra,
+  type EndpointIntegra,
+  type MensagemIntegra,
+  type PedidoIntegra,
+  type RespostaIntegra,
+  URL_INTEGRA,
+} from "./integra.ts";
+export {
   type AmbienteAdn,
   criarDistribuicaoNfse,
   type DocumentoNfse,
@@ -21,6 +33,17 @@ export {
   type Nfse,
   raizXml,
 } from "./nfse-xml.ts";
+export {
+  type DetalheParcelamento,
+  emitirDasParcela,
+  listarParcelasParaEmitir,
+  listarPedidosParcelamento,
+  obterParcelamento,
+  type PagamentoParcela,
+  type ParcelaParaEmitir,
+  type PedidoParcelamento,
+  servicoParcelamento,
+} from "./parcelamentos.ts";
 export {
   type AmbienteSefaz,
   type ConsultaDistribuicao,

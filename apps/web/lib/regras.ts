@@ -3,7 +3,7 @@
  * Quando o apps/api existir, estas regras devem ir para apps/api/src/services, e o
  * dashboard passa a receber o estado já calculado.
  */
-import type { Certidao, DocumentoFiscal } from "./tipos";
+import type { Certidao, DocumentoFiscal, ParcelamentoResumo } from "./tipos";
 
 /** A partir de quantos dias para o vencimento a certidão entra em alerta. */
 export const DIAS_ALERTA = 15;
@@ -63,4 +63,23 @@ export function totaisPorMes(notas: DocumentoFiscal[]): TotalMes[] {
     meses.set(mes, total);
   }
   return [...meses.values()].sort((a, b) => a.mes.localeCompare(b.mes));
+}
+
+/** Meses de "2026-09" até "2026-11" (= 2). */
+export function mesesEntre(inicio: string, fim: string): number {
+  const n = (anoMes: string) => Number(anoMes.slice(0, 4)) * 12 + Number(anoMes.slice(5, 7));
+  return n(fim) - n(inicio);
+}
+
+export type RitmoParcelamento = "em-dia" | "atrasado" | "sem-pagamento" | "sem-detalhe";
+
+/**
+ * Leitura rápida dos pagamentos de um parcelamento ativo. A parcela do mês vence no fim
+ * do mês, então pago até o mês anterior está em dia; dois meses ou mais sem pagar é
+ * atraso. É só um indicador visual: a regra de rescisão não é calculada aqui.
+ */
+export function ritmoParcelamento(p: ParcelamentoResumo, mesAtual: string): RitmoParcelamento {
+  if (p.detalhadoEm === null) return "sem-detalhe";
+  if (p.ultimaParcelaPaga === null) return "sem-pagamento";
+  return mesesEntre(p.ultimaParcelaPaga, mesAtual) >= 2 ? "atrasado" : "em-dia";
 }

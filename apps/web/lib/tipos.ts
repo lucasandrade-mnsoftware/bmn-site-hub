@@ -58,5 +58,14 @@ export type Origem = {
   exemplo: boolean;
 };
 
-/** Formato do GET /nfse do apps/api (contrato no @zen/shared). */
-export type { NfseResumo } from "@zen/shared";
+/** Formatos do GET /nfse e do GET /parcelamentos do apps/api (contrato no @zen/shared). */
+export type {
+  DebitoParcelado,
+  NfseResumo,
+  PagamentoParcelaResumo,
+  ParcelamentoDetalhado,
+  ParcelamentoResumo,
+  ParcelamentosDoCliente,
+  ParcelasParaEmitir,
+  RespostaErroIntegra,
+} from "@zen/shared";

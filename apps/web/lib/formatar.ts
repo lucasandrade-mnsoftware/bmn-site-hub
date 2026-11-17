@@ -68,3 +68,14 @@ export function dataLocal(isoComHora: string): string {
 }
 
 export const NOME_MODELO = { nfe: "NF-e", nfce: "NFC-e", cte: "CT-e" } as const;
+
+const MES_RECIFE = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Recife",
+  year: "numeric",
+  month: "2-digit",
+});
+
+/** Mês corrente em Recife, AAAA-MM. Chame no servidor, depois de buscar os dados. */
+export function mesAtualRecife(): string {
+  return MES_RECIFE.format(new Date()).slice(0, 7);
+}

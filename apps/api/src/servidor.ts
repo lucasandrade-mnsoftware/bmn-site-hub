@@ -1,12 +1,15 @@
 import type { Db } from "@zen/db";
+import type { ClienteIntegra } from "@zen/dfe-client";
 import Fastify from "fastify";
 import { rotasNfse } from "./routes/nfse.ts";
+import { rotasParcelamentos } from "./routes/parcelamentos.ts";
 
 /**
  * Monta o servidor sem abrir a porta (os testes usam app.inject).
  * Ainda não há login: a API só escuta em 127.0.0.1 (ver src/index.ts).
+ * `integra` é opcional: sem ele, só as rotas que emitem guia ficam indisponíveis.
  */
-export function criarServidor(db: Db, opcoes: { log?: boolean } = {}) {
+export function criarServidor(db: Db, opcoes: { log?: boolean; integra?: ClienteIntegra } = {}) {
   const app = Fastify({
     // Só método, rota e status no log; nada de corpo (dados de clientes).
     logger: opcoes.log ? { level: "info" } : false,
@@ -14,6 +17,7 @@ export function criarServidor(db: Db, opcoes: { log?: boolean } = {}) {
 
   app.get("/saude", async () => ({ ok: true }));
   rotasNfse(app, db);
+  rotasParcelamentos(app, db, opcoes.integra);
 
   return app;
 }

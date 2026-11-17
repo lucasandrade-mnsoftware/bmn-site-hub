@@ -45,7 +45,8 @@ export function criarAgente(certificado: Certificado): Agent {
   });
 }
 
-export function transporteHttps(agente: Agent): Transporte {
+/** Sem agente, a requisição sai sem certificado (só o trial do Integra Contador aceita). */
+export function transporteHttps(agente?: Agent): Transporte {
   return (req) =>
     new Promise((resolve, reject) => {
       const cabecalhos: Record<string, string | number> = { ...req.cabecalhos };

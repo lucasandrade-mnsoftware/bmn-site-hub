@@ -14,6 +14,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -259,6 +260,52 @@ export const nfseEventos = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Parcelamentos do Simples Nacional e do MEI (Integra Contador)
+// ---------------------------------------------------------------------------
+
+/** idSistema do Integra Contador. Mesma lista de SISTEMAS_PARCELAMENTO no @zen/shared. */
+export const sistemaParcelamento = pgEnum("sistema_parcelamento", [
+  "PARCSN",
+  "PARCSN-ESP",
+  "PERTSN",
+  "RELPSN",
+  "PARCMEI",
+  "PARCMEI-ESP",
+  "PERTMEI",
+  "RELPMEI",
+]);
+
+export const parcelamentos = pgTable(
+  "parcelamentos",
+  {
+    /** CNPJ do cliente (o Integra só aceita pessoa jurídica). */
+    cliente: documento().notNull(),
+    sistema: sistemaParcelamento().notNull(),
+    /** Número do parcelamento dentro da modalidade. */
+    numero: integer().notNull(),
+    dataPedido: date().notNull(),
+    /** Texto da Receita ("Em parcelamento", "Encerrado por Rescisão"...). */
+    situacao: text().notNull(),
+    dataSituacao: date().notNull(),
+
+    // Do detalhe (OBTERPARC). Nulos enquanto não foi consultado: o sync só detalha os
+    // ativos, e o que já foi gravado continua quando o parcelamento é encerrado.
+    parcelasPagas: smallint(),
+    valorPago: numeric({ precision: 15, scale: 2, mode: "number" }),
+    /** AAAA-MM do mês da parcela paga mais recente. */
+    ultimaParcelaPaga: char({ length: 7 }),
+    ultimoPagamento: date(),
+    valorUltimaParcela: numeric({ precision: 15, scale: 2, mode: "number" }),
+    /** `dados` do OBTERPARC como veio: a consolidação muda de formato por modalidade. */
+    detalhe: jsonb(),
+    detalhadoEm: timestamp({ withTimezone: true }),
+
+    sincronizadoEm: sincronizadoEm(),
+  },
+  (t) => [primaryKey({ columns: [t.cliente, t.sistema, t.numero] })],
+);
+
+// ---------------------------------------------------------------------------
 // Tipos das linhas
 // ---------------------------------------------------------------------------
 
@@ -273,3 +320,5 @@ export type NfseLinha = typeof nfse.$inferSelect;
 export type NovaNfse = typeof nfse.$inferInsert;
 export type NfseEventoLinha = typeof nfseEventos.$inferSelect;
 export type NovoNfseEvento = typeof nfseEventos.$inferInsert;
+export type ParcelamentoLinha = typeof parcelamentos.$inferSelect;
+export type NovoParcelamento = typeof parcelamentos.$inferInsert;

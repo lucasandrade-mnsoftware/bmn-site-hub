@@ -2,8 +2,17 @@
  * Gravação no banco. Cada lote é uma transação com os documentos E o cursor: se algo
  * falhar no meio, nem os documentos nem o cursor mudam, e o próximo sync repete o lote.
  */
-import { cursoresDistribuicao, type Db, nfse, nfseEventos } from "@zen/db";
-import { and, eq, getTableColumns, inArray, type SQL, sql } from "drizzle-orm";
+import {
+  clientes,
+  cursoresDistribuicao,
+  type Db,
+  type NovoCliente,
+  type NovoParcelamento,
+  nfse,
+  nfseEventos,
+  parcelamentos,
+} from "@zen/db";
+import { and, eq, getTableColumns, inArray, type SQL, sql, type Table } from "drizzle-orm";
 import type { LoteNfse } from "./nfse.ts";
 
 type Fonte = (typeof cursoresDistribuicao.$inferInsert)["fonte"];
@@ -13,16 +22,18 @@ const snake = (nome: string) => nome.replace(/[A-Z]/g, (l) => `_${l.toLowerCase(
 
 /**
  * `set` do ON CONFLICT DO UPDATE com o valor novo (excluded) de cada coluna, menos as
- * da chave e as listadas em `manter`. sincronizadoEm vira now().
+ * da chave e as listadas em `manter`; com `apenas`, só essas. sincronizadoEm vira now().
  */
 function atualizarComExcluded(
-  tabela: typeof nfse,
+  tabela: Table,
   chave: string[],
   manter: string[] = [],
+  apenas?: string[],
 ): Record<string, SQL> {
   const set: Record<string, SQL> = {};
   for (const nome of Object.keys(getTableColumns(tabela))) {
     if (chave.includes(nome) || manter.includes(nome)) continue;
+    if (apenas && !apenas.includes(nome) && nome !== "sincronizadoEm") continue;
     set[nome] = nome === "sincronizadoEm" ? sql`now()` : sql.raw(`excluded."${snake(nome)}"`);
   }
   return set;
@@ -86,4 +97,59 @@ export async function gravarLoteNfse(
         },
       });
   });
+}
+
+/** Colunas que vêm do PEDIDOSPARC; as demais só mudam quando há detalhe. */
+const COLUNAS_DO_PEDIDO = ["dataPedido", "situacao", "dataSituacao"];
+const CHAVE_PARCELAMENTO = ["cliente", "sistema", "numero"];
+
+/**
+ * Grava os parcelamentos de um cliente numa modalidade, numa transação. Linha sem detalhe
+ * atualiza só o pedido: o detalhe consultado antes (ex.: quando ainda estava ativo) fica.
+ * Parcelamento que sumiu da lista do Integra não é apagado.
+ */
+export async function gravarParcelamentos(db: Db, linhas: NovoParcelamento[]): Promise<void> {
+  const comDetalhe = linhas.filter((l) => l.detalhadoEm);
+  const soPedido = linhas.filter((l) => !l.detalhadoEm);
+  const alvo = [parcelamentos.cliente, parcelamentos.sistema, parcelamentos.numero];
+
+  await db.transaction(async (tx) => {
+    if (comDetalhe.length > 0) {
+      await tx
+        .insert(parcelamentos)
+        .values(comDetalhe)
+        .onConflictDoUpdate({
+          target: alvo,
+          set: atualizarComExcluded(parcelamentos, CHAVE_PARCELAMENTO),
+        });
+    }
+    if (soPedido.length > 0) {
+      await tx
+        .insert(parcelamentos)
+        .values(soPedido)
+        .onConflictDoUpdate({
+          target: alvo,
+          set: atualizarComExcluded(parcelamentos, CHAVE_PARCELAMENTO, [], COLUNAS_DO_PEDIDO),
+        });
+    }
+  });
+}
+
+/** CNPJs da lista que ainda não estão no cadastro de clientes. */
+export async function cnpjsSemCadastro(db: Db, cnpjs: string[]): Promise<string[]> {
+  if (cnpjs.length === 0) return [];
+  const existentes = await db
+    .select({ cnpj: clientes.cnpj })
+    .from(clientes)
+    .where(inArray(clientes.cnpj, cnpjs));
+  const tem = new Set(existentes.map((c) => c.cnpj));
+  return cnpjs.filter((c) => !tem.has(c));
+}
+
+/** Grava ou atualiza o cadastro (vindo do Zen). */
+export async function gravarCliente(db: Db, linha: NovoCliente): Promise<void> {
+  await db
+    .insert(clientes)
+    .values(linha)
+    .onConflictDoUpdate({ target: clientes.cnpj, set: atualizarComExcluded(clientes, ["cnpj"]) });
 }

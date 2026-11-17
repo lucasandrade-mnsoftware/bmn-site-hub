@@ -17,17 +17,17 @@ Não crie os outros apps/packages sem pedido explícito.
 | Workspace              | Papel |
 | ---------------------- | ----- |
 | `apps/ingest`          | Sync agendado com pg-boss + rota de webhook do eDoc. **Único** lugar que conhece o token do Zen. |
-| `apps/api`             | Fastify: REST (`src/routes`), regras de negócio (`src/services`) e servidor MCP (`src/mcp`). Não tem o token do Zen. |
+| `apps/api`             | Fastify: REST (`src/routes`), regras de negócio (`src/services`) e servidor MCP (`src/mcp`). Não tem o token do Zen. Lê do banco; a única chamada externa é ao Integra Contador para emitir a guia (DAS) na hora. |
 | `apps/web`             | Next.js (App Router), só frontend. Busca dados no `apps/api` via Server Components. |
 | `packages/zen-client`  | Chamadas à API do Zen + normalização com zod. |
-| `packages/dfe-client`  | APIs oficiais: distribuição de NF-e e CT-e (SOAP, SEFAZ) e NFS-e (REST, ADN), com mTLS. |
+| `packages/dfe-client`  | APIs oficiais com mTLS: distribuição de NF-e e CT-e (SOAP, SEFAZ), NFS-e (REST, ADN) e parcelamentos do Simples/MEI (Integra Contador, SERPRO). |
 | `packages/db`          | Schema e migrations com Drizzle (Postgres). |
 | `packages/shared`      | Tipos e utilitários puros, sem código de servidor (`types: []`). |
 
 ## Regras de import
 
 - `web` → `shared` (o contrato JSON da API fica em `shared/src/contratos.ts`)
-- `api` → `db`, `shared`
+- `api` → `db`, `dfe-client` (só o Integra Contador, para a guia), `shared`
 - `ingest` → `zen-client`, `dfe-client`, `db`, `shared`
 - `zen-client` → `shared`
 - `dfe-client` → `shared`
@@ -115,6 +115,16 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
 - `src/nfse.ts`: `GET /contribuintes/DFe/{NSU}?lote=true&cnpjConsulta=`. O
   schema é mais solto até o probe confirmar o formato real.
 - NFC-e e CND não têm API oficial de distribuição.
+- `src/integra.ts` + `src/parcelamentos.ts`: Integra Contador. Certificado e
+  contrato são do **escritório** (e-CNPJ da BMN); cada cliente dá procuração no e-CAC.
+  Só Simples Nacional e MEI (8 modalidades); PGFN não existe na API. Consulta respondida
+  é cobrada: o sync lista os pedidos e só detalha os ativos. Schemas estritos nos campos
+  comuns; a consolidação, que muda por modalidade, vai crua para `parcelamentos.detalhe`.
+  O trial (`--trial`) é público, sem certificado, e só responde para `00000000000000`.
+- Guia do parcelamento: o web chama os Route Handlers `/parcelamentos/[cnpj]/parcelas` e
+  `/guia`, que repassam ao `apps/api` (POST, porque é cobrado). A API só chama o Integra se
+  o banco tiver parcelamento ativo do cliente na modalidade; sem as variáveis `INTEGRA_*`,
+  essas rotas respondem 503 e o resto da API funciona.
 - `apps/ingest` (`sync:nfse`): grava cada lote do ADN e o cursor na mesma
   transação; pode rodar de novo à vontade (upsert, cursor nunca recua). Um XML
   que não se lê derruba o lote com o NSU na mensagem. Elementos `xsi:nil="true"`
@@ -132,10 +142,13 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   (NF-e, NFC-e e CT-e juntas, chave primária `cliente` + `chave`), `nfse` (chave
   primária `cliente` + `chave`, com o XML original), `nfse_eventos` (da nota, não do
   cliente; `nfse.cancelada` é recalculada a partir deles) e `cursores_distribuicao`
-  (último NSU por fonte e documento consultado). camelCase no
+  (último NSU por fonte e documento consultado) e `parcelamentos` (chave primária
+  `cliente` + `sistema` + `numero`, detalhe em jsonb). camelCase no
   TypeScript, snake_case no banco (`casing: "snake_case"`).
 - O `db` não importa o `zen-client`; a conversão dos tipos do Zen para linhas
   do banco é papel do `apps/ingest`.
+- O nome das empresas nas telas vem de `clientes` (cadastro do Zen). O
+  `sync:parcelamentos` busca no Zen os CNPJs que faltam; `sync:clientes` atualiza.
 - Mudou o schema? `db:generate` cria uma migration nova em `migrations/`
   (versionada, não editar à mão) e `db:migrate` aplica. Nunca altere uma
   migration já aplicada.
@@ -158,6 +171,9 @@ pnpm --filter @zen/db db:generate --name <nome>  # migration a partir do schema
 pnpm --filter @zen/db db:migrate               # aplica as migrations pendentes
 pnpm --filter @zen/db db:studio                # navegador de tabelas do Drizzle
 pnpm --filter @zen/ingest sync:nfse --cnpj <CNPJ> [--cnpj <outro>]  # ADN → banco
+pnpm --filter @zen/ingest sync:parcelamentos --cnpj <CNPJ> [--sistema PARCSN] # Integra → banco
+pnpm --filter @zen/ingest sync:parcelamentos --trial   # demonstração do SERPRO, sem contrato
+pnpm --filter @zen/ingest sync:clientes --cnpj <CNPJ>   # cadastro (nome) do Zen → clientes
 pnpm --filter @zen/dfe-client probe --servico nfe|cte|nfse --cnpj <CNPJ> [--uf PE] [--ambiente ...] [--nsu N]
 ```
 
