@@ -10,6 +10,7 @@ const ITENS = [
   { href: "/", rotulo: "Visão geral", Icone: IconePainel },
   { href: "/certidoes", rotulo: "Certidões", Icone: IconeCertidao },
   { href: "/notas", rotulo: "Notas fiscais", Icone: IconeNota },
+  { href: "/nfse", rotulo: "NFS-e", Icone: IconeNota },
   { href: "/clientes", rotulo: "Clientes", Icone: IconeClientes },
 ] as const;
 

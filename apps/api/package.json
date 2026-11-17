@@ -1,0 +1,22 @@
+{
+  "name": "@zen/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc && tsc -p test",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "dev": "node --env-file=../../.env --watch src/index.ts",
+    "start": "node --env-file=../../.env src/index.ts"
+  },
+  "dependencies": {
+    "@zen/db": "workspace:*",
+    "@zen/shared": "workspace:*",
+    "drizzle-orm": "catalog:",
+    "fastify": "^5.12.8"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

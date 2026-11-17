@@ -1,14 +1,17 @@
 # zen-dashboard
 
-Monorepo TypeScript (pnpm workspaces) para a BMN Contabilidade. Integra a API REST
-do Questor Zen (CNDs, notas fiscais, eDoc) e expõe os dados num dashboard e num
-servidor MCP para o Claude.
+Monorepo TypeScript (pnpm workspaces) para a BMN Contabilidade. Busca documentos
+fiscais nas APIs oficiais (SEFAZ e ADN da NFS-e) e, por enquanto, no Questor Zen
+(CNDs, NFC-e), e expõe os dados num dashboard e num servidor MCP para o Claude.
+Branch `feat/apis-oficiais`: troca do Zen pelas fontes oficiais; pesquisa e
+decisões em aberto em `docs/apis-oficiais.md`.
 
 Ambiente: Windows, terminal PowerShell, pnpm 12, Node 24.
 
 ## Estrutura
 
-Existem `apps/web`, `packages/shared`, `packages/zen-client` e `packages/db`.
+Existem `apps/web`, `apps/api`, `apps/ingest`, `packages/shared`, `packages/zen-client`, `packages/dfe-client`
+e `packages/db`.
 Não crie os outros apps/packages sem pedido explícito.
 
 | Workspace              | Papel |
@@ -17,15 +20,17 @@ Não crie os outros apps/packages sem pedido explícito.
 | `apps/api`             | Fastify: REST (`src/routes`), regras de negócio (`src/services`) e servidor MCP (`src/mcp`). Não tem o token do Zen. |
 | `apps/web`             | Next.js (App Router), só frontend. Busca dados no `apps/api` via Server Components. |
 | `packages/zen-client`  | Chamadas à API do Zen + normalização com zod. |
+| `packages/dfe-client`  | APIs oficiais: distribuição de NF-e e CT-e (SOAP, SEFAZ) e NFS-e (REST, ADN), com mTLS. |
 | `packages/db`          | Schema e migrations com Drizzle (Postgres). |
 | `packages/shared`      | Tipos e utilitários puros, sem código de servidor (`types: []`). |
 
 ## Regras de import
 
-- `web` → `shared`
+- `web` → `shared` (o contrato JSON da API fica em `shared/src/contratos.ts`)
 - `api` → `db`, `shared`
-- `ingest` → `zen-client`, `db`, `shared`
+- `ingest` → `zen-client`, `dfe-client`, `db`, `shared`
 - `zen-client` → `shared`
+- `dfe-client` → `shared`
 - Packages nunca importam apps; apps nunca importam outros apps.
 
 ## Convenções
@@ -39,6 +44,9 @@ Não crie os outros apps/packages sem pedido explícito.
 - Segredos: o token do Zen fica só no `.env` da raiz e no `apps/ingest`. Ele vai
   no caminho da URL e nunca pode aparecer em log ou mensagem de erro (`ZenError`
   guarda só o endpoint). Nenhum segredo em variável `NEXT_PUBLIC_`.
+- Certificados digitais (`.pfx`) ficam fora do repositório (`*.pfx`/`*.p12` no
+  `.gitignore`); caminho e senha em `CERTIFICADO_PFX`/`CERTIFICADO_SENHA` no `.env`.
+  Senha e certificado nunca vão para log ou mensagem de erro.
 - Existe um único `pnpm-lock.yaml`, na raiz. Não crie lockfiles nem
   `pnpm-workspace.yaml` dentro de apps/packages, e não edite o lockfile à mão.
 - Configurações do pnpm (`allowBuilds`, `catalog` etc.) ficam no
@@ -92,13 +100,39 @@ da collection em `docs/` erram em vários pontos):
 - Erros de digitação nos nomes são do Zen e devem ser mantidos (`CnjpClient`,
   `CnjpIssuer`, `Logadouro`).
 
+## dfe-client
+
+Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
+
+- Tudo exige certificado ICP-Brasil (mTLS). SEFAZ: o certificado precisa ter o
+  mesmo CNPJ base do consultado. ADN: mesma raiz ou procuração.
+- `src/sefaz.ts`: NFeDistribuicaoDFe e CTeDistribuicaoDFe. `sincronizarSefaz`
+  segue o `ultNSU` de cada resposta; ao chegar em `maxNSU` ou receber 137,
+  espera 1 hora. Pular a sequência ou consultar antes dá 656 (bloqueio de 1 h).
+  Só existem os últimos 90 dias, e o NSU não é gerado de forma retroativa.
+- Grave o lote e o `ultNSU` na mesma transação (`aoReceberLote`). Um único
+  cursor por CNPJ: dois sistemas consultando o mesmo CNPJ geram 656.
+- `src/nfse.ts`: `GET /contribuintes/DFe/{NSU}?lote=true&cnpjConsulta=`. O
+  schema é mais solto até o probe confirmar o formato real.
+- NFC-e e CND não têm API oficial de distribuição.
+- `apps/ingest` (`sync:nfse`): grava cada lote do ADN e o cursor na mesma
+  transação; pode rodar de novo à vontade (upsert, cursor nunca recua). Um XML
+  que não se lê derruba o lote com o NSU na mensagem. Elementos `xsi:nil="true"`
+  contam como ausentes (`lerXml`).
+- O ADN guarda histórico (notas de 2023 vieram), ao contrário dos 90 dias da SEFAZ.
+- O probe roda por padrão em homologação/produção restrita. Em produção, anote o
+  `ultNSU` impresso e continue dele.
+
 ## db
 
 - Postgres 18 de desenvolvimento via `compose.yaml` (porta só em 127.0.0.1).
   `POSTGRES_PASSWORD` e `DATABASE_URL` ficam no `.env` da raiz; use `127.0.0.1`
   na URL, não `localhost` (no Windows pode resolver para IPv6).
-- `src/schema.ts`: tabelas `clientes`, `certidoes` e `documentos_fiscais`
-  (NF-e, NFC-e e CT-e juntas, chave primária `cliente` + `chave`). camelCase no
+- `src/schema.ts`: tabelas `clientes`, `certidoes`, `documentos_fiscais`
+  (NF-e, NFC-e e CT-e juntas, chave primária `cliente` + `chave`), `nfse` (chave
+  primária `cliente` + `chave`, com o XML original), `nfse_eventos` (da nota, não do
+  cliente; `nfse.cancelada` é recalculada a partir deles) e `cursores_distribuicao`
+  (último NSU por fonte e documento consultado). camelCase no
   TypeScript, snake_case no banco (`casing: "snake_case"`).
 - O `db` não importa o `zen-client`; a conversão dos tipos do Zen para linhas
   do banco é papel do `apps/ingest`.
@@ -115,6 +149,7 @@ pnpm install                                   # sempre na raiz
 pnpm -r typecheck                              # todos os pacotes
 pnpm -r test                                   # node:test
 pnpm check                                     # Biome (format + lint + imports)
+pnpm --filter @zen/api dev                     # API em 127.0.0.1:3333 (precisa do Postgres)
 pnpm --filter @zen/web dev
 pnpm --filter @zen/web build
 pnpm --filter @zen/zen-client probe --cnpj <CNPJ> --inicio AAAA-MM-DD --fim AAAA-MM-DD
@@ -122,6 +157,8 @@ docker compose up -d --wait                    # sobe o Postgres (Docker Desktop
 pnpm --filter @zen/db db:generate --name <nome>  # migration a partir do schema
 pnpm --filter @zen/db db:migrate               # aplica as migrations pendentes
 pnpm --filter @zen/db db:studio                # navegador de tabelas do Drizzle
+pnpm --filter @zen/ingest sync:nfse --cnpj <CNPJ> [--cnpj <outro>]  # ADN → banco
+pnpm --filter @zen/dfe-client probe --servico nfe|cte|nfse --cnpj <CNPJ> [--uf PE] [--ambiente ...] [--nsu N]
 ```
 
 No `probe`, não use `--` antes dos argumentos (o pnpm repassa o `--` literal).

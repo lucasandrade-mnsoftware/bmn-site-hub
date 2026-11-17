@@ -60,4 +60,11 @@ export function dataHora(isoComHora: string): string {
   return `${data(isoComHora)} às ${isoComHora.slice(11, 16)}`;
 }
 
+const DATA_RECIFE = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Recife" });
+
+/** "2026-11-10T12:14:00.000Z" → "10/11/2026", no horário de Recife (a API manda em UTC). */
+export function dataLocal(isoComHora: string): string {
+  return DATA_RECIFE.format(new Date(isoComHora));
+}
+
 export const NOME_MODELO = { nfe: "NF-e", nfce: "NFC-e", cte: "CT-e" } as const;

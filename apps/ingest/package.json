@@ -1,0 +1,21 @@
+{
+  "name": "@zen/ingest",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc && tsc -p test",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "sync:nfse": "node --env-file=../../.env src/sync-nfse.ts"
+  },
+  "dependencies": {
+    "@zen/db": "workspace:*",
+    "@zen/dfe-client": "workspace:*",
+    "@zen/shared": "workspace:*",
+    "drizzle-orm": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

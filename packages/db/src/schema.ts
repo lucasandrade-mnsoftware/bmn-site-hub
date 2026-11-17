@@ -8,6 +8,7 @@
  */
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   char,
   date,
@@ -17,6 +18,7 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   varchar,
@@ -151,6 +153,112 @@ export const documentosFiscais = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// APIs oficiais: cursor de NSU por fonte e CNPJ consultado
+// ---------------------------------------------------------------------------
+
+export const fonteDistribuicao = pgEnum("fonte_distribuicao", ["nfe", "cte", "nfse"]);
+
+/**
+ * Onde parou a distribuição de cada CNPJ. Só um sistema pode consumir a fila de um CNPJ
+ * na SEFAZ (senão 656), então este cursor é a fonte da verdade: grave-o na mesma
+ * transação dos documentos do lote.
+ */
+export const cursoresDistribuicao = pgTable(
+  "cursores_distribuicao",
+  {
+    fonte: fonteDistribuicao().notNull(),
+    /** CNPJ/CPF informado na consulta (cnpjConsulta no ADN, CNPJ no distDFeInt). */
+    documento: documento().notNull(),
+    ultNsu: bigint({ mode: "number" }).notNull().default(0),
+    /** SEFAZ: antes disso, nova consulta dá 656. Nulo = pode consultar já. */
+    proximaConsultaApos: timestamp({ withTimezone: true }),
+    atualizadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.fonte, t.documento] })],
+);
+
+// ---------------------------------------------------------------------------
+// NFS-e (ADN do Sistema Nacional)
+// ---------------------------------------------------------------------------
+
+/** Papel do cliente na nota: prestador = serviço prestado (saída); tomador = contratado. */
+export const papelNfse = pgEnum("papel_nfse", ["prestador", "tomador", "intermediario"]);
+
+export const nfse = pgTable(
+  "nfse",
+  {
+    /** CPF/CNPJ do cliente do escritório a quem o registro pertence. */
+    cliente: documento().notNull(),
+    chave: char({ length: 50 }).notNull(),
+    papel: papelNfse().notNull(),
+    numero: bigint({ mode: "number" }).notNull(),
+    /** cStat da NFS-e (100 = gerada). */
+    situacao: smallint().notNull(),
+    serieDps: text().notNull(),
+    numeroDps: text().notNull(),
+    dataEmissao: timestamp({ withTimezone: true }).notNull(),
+    dataProcessamento: timestamp({ withTimezone: true }).notNull(),
+    competencia: date().notNull(),
+    prestadorDocumento: documento(),
+    prestadorNome: text(),
+    tomadorDocumento: documento(),
+    tomadorNome: text(),
+    intermediarioDocumento: documento(),
+    intermediarioNome: text(),
+    /** cTribNac (código de tributação nacional, 6 dígitos) e a descrição oficial dele. */
+    codigoServico: char({ length: 6 }).notNull(),
+    descricaoCodigoServico: text().notNull(),
+    descricaoServico: text().notNull(),
+    /** Códigos IBGE. */
+    municipioPrestacao: char({ length: 7 }),
+    municipioIncidencia: char({ length: 7 }),
+    valorServico: numeric({ precision: 15, scale: 2, mode: "number" }).notNull(),
+    valorLiquido: numeric({ precision: 15, scale: 2, mode: "number" }).notNull(),
+    baseCalculo: numeric({ precision: 15, scale: 2, mode: "number" }),
+    aliquota: numeric({ precision: 5, scale: 2, mode: "number" }),
+    valorIss: numeric({ precision: 15, scale: 2, mode: "number" }),
+    valorRetencoes: numeric({ precision: 15, scale: 2, mode: "number" }),
+    /** tributavel | imunidade | exportacao | nao-incidencia */
+    tributacaoIss: text().notNull(),
+    issRetido: boolean().notNull(),
+    /** nao-optante | mei | me-epp (do prestador) */
+    simplesNacional: text().notNull(),
+    /** Recalculada a cada lote a partir de nfse_eventos. */
+    cancelada: boolean().notNull().default(false),
+    nsu: bigint({ mode: "number" }).notNull(),
+    /** XML original, como veio do ADN. */
+    xml: text().notNull(),
+    sincronizadoEm: sincronizadoEm(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.cliente, t.chave] }),
+    index("nfse_cliente_competencia_idx").on(t.cliente, t.competencia),
+    index("nfse_chave_idx").on(t.chave),
+  ],
+);
+
+/** Eventos são da nota, não do cliente: um cancelamento vale para todos os envolvidos. */
+export const nfseEventos = pgTable(
+  "nfse_eventos",
+  {
+    chave: char({ length: 50 }).notNull(),
+    /** Código do evento, ex.: "101101" (cancelamento). */
+    tipo: char({ length: 6 }).notNull(),
+    sequencia: smallint().notNull(),
+    dataEvento: timestamp({ withTimezone: true }).notNull(),
+    dataProcessamento: timestamp({ withTimezone: true }).notNull(),
+    autor: documento(),
+    descricao: text(),
+    motivo: text(),
+    cancela: boolean().notNull(),
+    nsu: bigint({ mode: "number" }).notNull(),
+    xml: text().notNull(),
+    sincronizadoEm: sincronizadoEm(),
+  },
+  (t) => [primaryKey({ columns: [t.chave, t.tipo, t.sequencia] })],
+);
+
+// ---------------------------------------------------------------------------
 // Tipos das linhas
 // ---------------------------------------------------------------------------
 
@@ -160,3 +268,8 @@ export type CertidaoLinha = typeof certidoes.$inferSelect;
 export type NovaCertidao = typeof certidoes.$inferInsert;
 export type DocumentoFiscalLinha = typeof documentosFiscais.$inferSelect;
 export type NovoDocumentoFiscal = typeof documentosFiscais.$inferInsert;
+export type CursorDistribuicaoLinha = typeof cursoresDistribuicao.$inferSelect;
+export type NfseLinha = typeof nfse.$inferSelect;
+export type NovaNfse = typeof nfse.$inferInsert;
+export type NfseEventoLinha = typeof nfseEventos.$inferSelect;
+export type NovoNfseEvento = typeof nfseEventos.$inferInsert;

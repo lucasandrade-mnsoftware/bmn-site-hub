@@ -1,3 +1,4 @@
 export * from "./cnpj.ts";
+export type * from "./contratos.ts";
 export * from "./cpf.ts";
 export * from "./moeda.ts";

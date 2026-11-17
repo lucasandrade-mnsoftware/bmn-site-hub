@@ -1,0 +1,23 @@
+{
+  "name": "@zen/dfe-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc && tsc -p test && tsc -p scripts",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "probe": "node --env-file=../../.env scripts/probe.ts"
+  },
+  "dependencies": {
+    "@zen/shared": "workspace:*",
+    "fast-xml-parser": "^5.12.1",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

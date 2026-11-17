@@ -57,3 +57,6 @@ export type Origem = {
   /** true enquanto o dashboard usa os dados de exemplo, antes da API existir. */
   exemplo: boolean;
 };
+
+/** Formato do GET /nfse do apps/api (contrato no @zen/shared). */
+export type { NfseResumo } from "@zen/shared";
