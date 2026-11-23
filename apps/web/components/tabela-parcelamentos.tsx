@@ -235,7 +235,7 @@ export function TabelaParcelamentos({
                 .at(-1) ?? "",
             )
           : "—"}
-        . "Atrasada" quer dizer dois meses ou mais desde a ultima parcela paga (referencia:{" "}
+        . “Atrasada” quer dizer dois meses ou mais desde a ultima parcela paga (referencia:{" "}
         {mesCurto(mesAtual)}); confira no e-CAC antes de agir.
       </p>
     </>

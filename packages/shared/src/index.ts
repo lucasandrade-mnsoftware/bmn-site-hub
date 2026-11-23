@@ -3,3 +3,4 @@ export type * from "./contratos.ts";
 export * from "./cpf.ts";
 export * from "./moeda.ts";
 export * from "./parcelamento.ts";
+export * from "./simples.ts";

@@ -8,7 +8,8 @@
     "test": "node --test \"test/**/*.test.ts\"",
     "sync:nfse": "node --env-file=../../.env src/sync-nfse.ts",
     "sync:parcelamentos": "node --env-file=../../.env src/sync-parcelamentos.ts",
-    "sync:clientes": "node --env-file=../../.env src/sync-clientes.ts"
+    "sync:clientes": "node --env-file=../../.env src/sync-clientes.ts",
+    "sync:simples": "node --env-file=../../.env src/sync-simples.ts"
   },
   "dependencies": {
     "@zen/db": "workspace:*",

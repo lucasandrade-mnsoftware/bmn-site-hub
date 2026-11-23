@@ -233,6 +233,45 @@ certificado, contribuinte `00000000000000`), nos 8 sistemas, em 17/11/2026:
 Ainda não visto em produção: a resposta de PEDIDOSPARC para quem não tem parcelamento
 na modalidade (o client trata `dados` vazio e respostas só com `Aviso-*` como lista vazia).
 
+## Simples Nacional: PGDAS-D no Integra Contador
+
+Pesquisa de 19/11/2026. Código em `packages/dfe-client/src/pgdasd.ts`.
+
+**O que o painel faz (decisão: consultar e calcular, sem transmitir):**
+
+| Serviço | Endpoint | Uso no painel |
+| ------- | -------- | ------------- |
+| `CONSDECLARACAO13` | Consultar | `sync:simples`: declarações e DAS do ano (1 consulta por cliente e ano) |
+| `CONSULTIMADECREC14` | Consultar | PDF da declaração e do recibo do mês |
+| `CONSEXTRATO16` | Consultar | PDF do extrato de um DAS |
+| `GERARDAS12` | Emitir | PDF do DAS de um mês já declarado (botão por cliente) |
+| `TRANSDECLARACAO11` | Declarar | **só simulação**, com `indicadorTransmissao: false` |
+
+- **Trava contra transmissão:** `ClienteIntegra.simular` recusa, sem chamar a Receita,
+  qualquer pedido que não traga `indicadorTransmissao: false`. A API não aceita esse
+  campo do navegador (é descartado) e sempre monta o pedido com `false`.
+- **Cálculo:** regime de competência; receita por atividade (tabela oficial de 43
+  atividades) e por estabelecimento; folha de salários opcional (obrigatória a partir do
+  período 2026-11, segundo a documentação). Isenções, reduções, valores fixos de
+  ICMS/ISS, regime de caixa e não optante ficam de fora.
+- **Diferenças entre a documentação e o trial:** a raiz da consulta anual vem
+  `anocalendario`; a data do DAS vem `datahoraEmissaoDas` e as datas como texto; a
+  malha vem `""` fora da malha; o GERARDAS devolve `detalhamentoDas`. O código aceita
+  as duas grafias.
+- **O trial ignora `indicadorTransmissao: false`** e devolve uma "transmissão" pronta
+  (com número de declaração). A resposta real da simulação só se confirma em produção.
+  Se a produção devolver número de declaração, a API mostra um aviso em destaque.
+- **Estado do mês no quadro:** pago, sem DAS pago (inclui mês sem imposto), em malha
+  (liberada não conta), atrasada (sem declaração após o dia 20 do mês seguinte, sem
+  ajuste de feriados), a declarar, futuro.
+
+## FGTS Digital
+
+Não há API oficial: o manual do FGTS Digital (v1.60, mai/2026) só tem webservice do
+eSocial, e a guia não passa pelo Integra Contador. As opções são automatizar o portal
+(robô próprio ou o serviço pago da InfoSimples, que exige mandar o certificado e a
+senha a cada chamada) ou controle manual. Decisão: ver depois.
+
 ## Decisões em aberto
 
 1. **De quem são os certificados?**
@@ -255,6 +294,12 @@ na modalidade (o client trata `dados` vazio e respostas só com `Aviso-*` como l
    no e-CAC e definir em quais modalidades consultar cada cliente (cada consulta é cobrada).
 
 ## Fontes
+
+- [Integra Contador – PGDAS-D: gerar DAS](https://apicenter.estaleiro.serpro.gov.br/documentacao/api-integra-contador/pt/solucoes/integra-sn/pgdasd/servicos/gerar_das/)
+- [Integra Contador – PGDAS-D: entregar declaração (entrada)](https://apicenter.estaleiro.serpro.gov.br/documentacao/api-integra-contador/pt/solucoes/integra-sn/pgdasd/servicos/entregar_declaracao_mensal_entrada/)
+- [Integra Contador – PGDAS-D: dados de domínio](https://apicenter.estaleiro.serpro.gov.br/documentacao/api-integra-contador/pt/solucoes/integra-sn/pgdasd/dados_de_dominio/)
+- [Manual de Orientação do FGTS Digital v1.60](https://www.gov.br/trabalho-e-emprego/pt-br/servicos/empregador/fgtsdigital/manual-e-documentacao-tecnica/manual-de-orientacao-do-fgts-digital-versao-1-60-05-05-2026.pdf)
+- [InfoSimples – FGTS / Emissão de Guia Rápida](https://infosimples.com/consultas/fgts-guia-rapida/)
 
 - [NT 2014.002 v1.40 – NFeDistribuicaoDFe (CNPJ alfanumérico)](https://www.reformatributaria.com/wp-content/uploads/2026/07/NT2014.002_v1.40-WsNFeDistribuicaoDFe-CNPJ-alfa.pdf)
 - [Portal da NF-e – NT 2014.002](https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=wLVBlKchUb4%3D)

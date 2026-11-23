@@ -79,3 +79,15 @@ const MES_RECIFE = new Intl.DateTimeFormat("en-CA", {
 export function mesAtualRecife(): string {
   return MES_RECIFE.format(new Date()).slice(0, 7);
 }
+
+const DIA_RECIFE = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Recife",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** Hoje em Recife, AAAA-MM-DD. Chame no servidor, depois de buscar os dados. */
+export function hojeRecife(): string {
+  return DIA_RECIFE.format(new Date());
+}

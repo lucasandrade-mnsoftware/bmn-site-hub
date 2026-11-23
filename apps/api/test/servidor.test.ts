@@ -161,3 +161,92 @@ describe("detalhe guardado do parcelamento", () => {
     assert.deepEqual(lerDebitos(null), []);
   });
 });
+
+describe("api – Simples Nacional (validações, sem banco nem Integra)", () => {
+  const naoChamar = new Proxy({} as ClienteIntegra, {
+    get() {
+      throw new Error("o teste não deveria chamar o Integra");
+    },
+  });
+  const CLIENTE = "41230567000131";
+  const calculo = (estabelecimentos: unknown) => ({
+    periodo: "2026-10",
+    tipoDeclaracao: "original",
+    estabelecimentos,
+  });
+
+  it("GET /simples/:cnpj com CNPJ inválido: 400", async () => {
+    const r = await criarServidor(semBanco).inject({
+      method: "GET",
+      url: "/simples/12345678000100",
+    });
+    assert.equal(r.statusCode, 400);
+  });
+
+  it("GET /simples com ano fora do intervalo: 400", async () => {
+    const r = await criarServidor(semBanco).inject({ method: "GET", url: "/simples?ano=1990" });
+    assert.equal(r.statusCode, 400);
+  });
+
+  it("POSTs sem Integra configurado: 503 sem consultar o banco", async () => {
+    const pedidos = [
+      { url: `/simples/${CLIENTE}/das`, payload: { periodo: "2026-10" } },
+      { url: `/simples/${CLIENTE}/extrato`, payload: { numeroDas: "07202628900000001" } },
+      {
+        url: `/simples/${CLIENTE}/declaracao`,
+        payload: { periodo: "2026-10", documento: "recibo" },
+      },
+      {
+        url: `/simples/${CLIENTE}/calcular`,
+        payload: calculo([{ cnpj: CLIENTE, atividades: [{ idAtividade: 11, valor: 100 }] }]),
+      },
+    ];
+    for (const p of pedidos) {
+      const r = await criarServidor(semBanco).inject({ method: "POST", ...p });
+      assert.equal(r.statusCode, 503, p.url);
+    }
+  });
+
+  it("corpo inválido: 400 antes de tudo", async () => {
+    const app = criarServidor(semBanco, { integra: naoChamar });
+    const casos = [
+      { url: `/simples/${CLIENTE}/das`, payload: { periodo: "2026-13" } },
+      { url: `/simples/${CLIENTE}/extrato`, payload: { numeroDas: "123" } },
+      { url: `/simples/${CLIENTE}/declaracao`, payload: { periodo: "2026-10", documento: "darf" } },
+      {
+        url: `/simples/${CLIENTE}/calcular`,
+        payload: calculo([{ cnpj: CLIENTE, atividades: [{ idAtividade: 44, valor: 1 }] }]),
+      },
+      {
+        url: `/simples/${CLIENTE}/calcular`,
+        payload: calculo([{ cnpj: CLIENTE, atividades: [{ idAtividade: 1, valor: -1 }] }]),
+      },
+    ];
+    for (const c of casos) {
+      const r = await app.inject({ method: "POST", ...c });
+      assert.equal(r.statusCode, 400, `${c.url} ${JSON.stringify(c.payload)}`);
+    }
+  });
+
+  it("calcular com estabelecimento de outra raiz: 400 sem banco nem Integra", async () => {
+    const r = await criarServidor(semBanco, { integra: naoChamar }).inject({
+      method: "POST",
+      url: `/simples/${CLIENTE}/calcular`,
+      payload: calculo([{ cnpj: "52871034000155", atividades: [] }]),
+    });
+    assert.equal(r.statusCode, 400);
+    assert.match(r.json().erro, /mesma raiz/);
+  });
+});
+
+describe("api – cliente de demonstração do Simples", () => {
+  it("botões no cliente do trial: 422 explicando, sem banco nem Integra", async () => {
+    const r = await criarServidor(semBanco).inject({
+      method: "POST",
+      url: "/simples/00000000000000/das",
+      payload: { periodo: "2018-01" },
+    });
+    assert.equal(r.statusCode, 422);
+    assert.match(r.json().erro, /demonstração/);
+  });
+});

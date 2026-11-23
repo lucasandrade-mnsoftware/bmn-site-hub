@@ -5,6 +5,8 @@
   "main": "index.js",
   "private": true,
   "scripts": {
+    "db": "docker compose up -d --wait",
+    "dev": "pnpm db && pnpm --parallel --filter @zen/api --filter @zen/web dev",
     "format": "biome format --write",
     "lint": "biome lint",
     "check": "biome check"

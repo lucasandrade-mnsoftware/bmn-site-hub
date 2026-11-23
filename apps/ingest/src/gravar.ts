@@ -6,11 +6,14 @@ import {
   clientes,
   cursoresDistribuicao,
   type Db,
+  type NovaSimplesOperacao,
   type NovoCliente,
   type NovoParcelamento,
   nfse,
   nfseEventos,
   parcelamentos,
+  simplesConsultas,
+  simplesOperacoes,
 } from "@zen/db";
 import { and, eq, getTableColumns, inArray, type SQL, sql, type Table } from "drizzle-orm";
 import type { LoteNfse } from "./nfse.ts";
@@ -152,4 +155,35 @@ export async function gravarCliente(db: Db, linha: NovoCliente): Promise<void> {
     .insert(clientes)
     .values(linha)
     .onConflictDoUpdate({ target: clientes.cnpj, set: atualizarComExcluded(clientes, ["cnpj"]) });
+}
+
+/**
+ * Grava as declarações e DAS de um cliente num ano, e registra que o ano foi consultado,
+ * numa transação. dasPago e malha mudam com o tempo: o upsert atualiza tudo.
+ * Operação que sumiu da resposta da Receita não é apagada.
+ */
+export async function gravarSimples(
+  db: Db,
+  cliente: string,
+  ano: number,
+  linhas: NovaSimplesOperacao[],
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    if (linhas.length > 0) {
+      await tx
+        .insert(simplesOperacoes)
+        .values(linhas)
+        .onConflictDoUpdate({
+          target: [simplesOperacoes.cliente, simplesOperacoes.declaracao, simplesOperacoes.numero],
+          set: atualizarComExcluded(simplesOperacoes, ["cliente", "declaracao", "numero"]),
+        });
+    }
+    await tx
+      .insert(simplesConsultas)
+      .values({ cliente, ano })
+      .onConflictDoUpdate({
+        target: [simplesConsultas.cliente, simplesConsultas.ano],
+        set: { sincronizadoEm: sql`now()` },
+      });
+  });
 }

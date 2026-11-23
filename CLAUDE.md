@@ -17,17 +17,17 @@ Não crie os outros apps/packages sem pedido explícito.
 | Workspace              | Papel |
 | ---------------------- | ----- |
 | `apps/ingest`          | Sync agendado com pg-boss + rota de webhook do eDoc. **Único** lugar que conhece o token do Zen. |
-| `apps/api`             | Fastify: REST (`src/routes`), regras de negócio (`src/services`) e servidor MCP (`src/mcp`). Não tem o token do Zen. Lê do banco; a única chamada externa é ao Integra Contador para emitir a guia (DAS) na hora. |
+| `apps/api`             | Fastify: REST (`src/routes`), regras de negócio (`src/services`) e servidor MCP (`src/mcp`). Não tem o token do Zen. Lê do banco; a única chamada externa é ao Integra Contador (guias, PDFs e simulação do PGDAS-D), na hora. |
 | `apps/web`             | Next.js (App Router), só frontend. Busca dados no `apps/api` via Server Components. |
 | `packages/zen-client`  | Chamadas à API do Zen + normalização com zod. |
-| `packages/dfe-client`  | APIs oficiais com mTLS: distribuição de NF-e e CT-e (SOAP, SEFAZ), NFS-e (REST, ADN) e parcelamentos do Simples/MEI (Integra Contador, SERPRO). |
+| `packages/dfe-client`  | APIs oficiais com mTLS: distribuição de NF-e e CT-e (SOAP, SEFAZ), NFS-e (REST, ADN), parcelamentos do Simples/MEI e PGDAS-D (Integra Contador, SERPRO). |
 | `packages/db`          | Schema e migrations com Drizzle (Postgres). |
 | `packages/shared`      | Tipos e utilitários puros, sem código de servidor (`types: []`). |
 
 ## Regras de import
 
 - `web` → `shared` (o contrato JSON da API fica em `shared/src/contratos.ts`)
-- `api` → `db`, `dfe-client` (só o Integra Contador, para a guia), `shared`
+- `api` → `db`, `dfe-client` (só o Integra Contador), `shared`
 - `ingest` → `zen-client`, `dfe-client`, `db`, `shared`
 - `zen-client` → `shared`
 - `dfe-client` → `shared`
@@ -121,6 +121,18 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   é cobrada: o sync lista os pedidos e só detalha os ativos. Schemas estritos nos campos
   comuns; a consolidação, que muda por modalidade, vai crua para `parcelamentos.detalhe`.
   O trial (`--trial`) é público, sem certificado, e só responde para `00000000000000`.
+- `src/pgdasd.ts`: PGDAS-D (Simples Nacional) no Integra. Consulta declarações/DAS do
+  ano, PDFs (declaração, recibo, extrato), gera DAS e **simula** o cálculo. O sistema
+  **nunca transmite declaração**: o cálculo usa `ClienteIntegra.simular`, que recusa
+  (sem chamar a Receita) qualquer pedido sem `indicadorTransmissao: false`. O trial
+  devolve respostas fixas (até no cálculo) e usa `00000000000100` para DAS/declaração;
+  campos reais diferem da documentação (`anocalendario`, `datahoraEmissaoDas`,
+  `detalhamentoDas`).
+- Simples no painel: `/simples` (quadro clientes × meses) e `/simples/[cnpj]` (meses,
+  PDFs, calculadora). As rotas POST da API só chamam o Integra depois de conferir no
+  banco (cliente consultado, mês declarado, DAS do cliente). Estado do mês em
+  `shared/src/simples.ts` (`estadoMesSimples`; prazo: dia 20 do mês seguinte).
+- FGTS Digital não tem API oficial (só o portal); fica para depois.
 - Guia do parcelamento: o web chama os Route Handlers `/parcelamentos/[cnpj]/parcelas` e
   `/guia`, que repassam ao `apps/api` (POST, porque é cobrado). A API só chama o Integra se
   o banco tiver parcelamento ativo do cliente na modalidade; sem as variáveis `INTEGRA_*`,
@@ -135,7 +147,8 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
 
 ## db
 
-- Postgres 18 de desenvolvimento via `compose.yaml` (porta só em 127.0.0.1).
+- Postgres 18 de desenvolvimento via `compose.yaml`, na porta **5433** (só em 127.0.0.1;
+  a 5432 fica livre para outros projetos).
   `POSTGRES_PASSWORD` e `DATABASE_URL` ficam no `.env` da raiz; use `127.0.0.1`
   na URL, não `localhost` (no Windows pode resolver para IPv6).
 - `src/schema.ts`: tabelas `clientes`, `certidoes`, `documentos_fiscais`
@@ -143,7 +156,9 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   primária `cliente` + `chave`, com o XML original), `nfse_eventos` (da nota, não do
   cliente; `nfse.cancelada` é recalculada a partir deles) e `cursores_distribuicao`
   (último NSU por fonte e documento consultado) e `parcelamentos` (chave primária
-  `cliente` + `sistema` + `numero`, detalhe em jsonb). camelCase no
+  `cliente` + `sistema` + `numero`, detalhe em jsonb), `simples_operacoes` (declarações
+  e DAS do PGDAS-D, chave `cliente` + `declaracao` + `numero`) e `simples_consultas`
+  (anos já consultados por cliente). camelCase no
   TypeScript, snake_case no banco (`casing: "snake_case"`).
 - O `db` não importa o `zen-client`; a conversão dos tipos do Zen para linhas
   do banco é papel do `apps/ingest`.
@@ -174,6 +189,8 @@ pnpm --filter @zen/ingest sync:nfse --cnpj <CNPJ> [--cnpj <outro>]  # ADN → ba
 pnpm --filter @zen/ingest sync:parcelamentos --cnpj <CNPJ> [--sistema PARCSN] # Integra → banco
 pnpm --filter @zen/ingest sync:parcelamentos --trial   # demonstração do SERPRO, sem contrato
 pnpm --filter @zen/ingest sync:clientes --cnpj <CNPJ>   # cadastro (nome) do Zen → clientes
+pnpm --filter @zen/ingest sync:simples --cnpj <CNPJ> [--ano 2026]  # PGDAS-D → banco (1 consulta/ano)
+pnpm --filter @zen/ingest sync:simples --trial   # demonstração do SERPRO (ano 2018)
 pnpm --filter @zen/dfe-client probe --servico nfe|cte|nfse --cnpj <CNPJ> [--uf PE] [--ambiente ...] [--nsu N]
 ```
 

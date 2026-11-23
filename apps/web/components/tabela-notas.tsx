@@ -14,12 +14,16 @@ type FiltroMovimento = "todos" | DocumentoFiscal["movimento"];
 const POR_PAGINA = 50;
 
 export function TabelaNotas({
-  notas,
+  notas: todas,
   clientes,
+  modelo: modeloFixo,
 }: {
   notas: DocumentoFiscal[];
   clientes: Cliente[];
+  /** Página de um modelo só (ex.: /notas/nfe): filtra e esconde o seletor de modelo. */
+  modelo?: DocumentoFiscal["modelo"];
 }) {
+  const notas = modeloFixo ? todas.filter((n) => n.modelo === modeloFixo) : todas;
   const meses = [...new Set(notas.map((n) => n.dataEmissao.slice(0, 7)))].sort().reverse();
   const nomeCliente = new Map(clientes.map((c) => [c.cnpj, c.nome]));
 
@@ -79,17 +83,19 @@ export function TabelaNotas({
             }}
             opcoes={meses.map((m) => ({ valor: m, rotulo: mesLongo(m) }))}
           />
-          <Selecao
-            rotulo="Modelo"
-            valor={modelo}
-            aoMudar={setModelo}
-            opcoes={[
-              { valor: "todos", rotulo: "Todos os modelos" },
-              { valor: "nfe", rotulo: "NF-e" },
-              { valor: "nfce", rotulo: "NFC-e" },
-              { valor: "cte", rotulo: "CT-e" },
-            ]}
-          />
+          {!modeloFixo && (
+            <Selecao
+              rotulo="Modelo"
+              valor={modelo}
+              aoMudar={setModelo}
+              opcoes={[
+                { valor: "todos", rotulo: "Todos os modelos" },
+                { valor: "nfe", rotulo: "NF-e" },
+                { valor: "nfce", rotulo: "NFC-e" },
+                { valor: "cte", rotulo: "CT-e" },
+              ]}
+            />
+          )}
           <CampoBusca rotulo="Buscar cliente, empresa ou número" valor={busca} aoMudar={setBusca} />
         </div>
       </div>

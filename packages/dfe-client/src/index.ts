@@ -10,6 +10,7 @@ export {
   type AmbienteIntegra,
   type ClienteIntegra,
   CNPJ_TRIAL_INTEGRA,
+  CNPJ_TRIAL_SIMPLES,
   type ConfigIntegra,
   criarIntegra,
   type EndpointIntegra,
@@ -44,6 +45,21 @@ export {
   type PedidoParcelamento,
   servicoParcelamento,
 } from "./parcelamentos.ts";
+export {
+  type CalculoPgdas,
+  calcularPgdas,
+  consultarDeclaracoesPgdas,
+  consultarExtratoDas,
+  consultarUltimaDeclaracaoPgdas,
+  type DasGerado,
+  type DeclaracaoPgdas,
+  gerarDasPgdas,
+  montarSimulacaoPgdas,
+  type OperacaoPgdas,
+  type PedidoCalculoPgdas,
+  type PeriodoPgdas,
+  SERVICOS_PGDASD,
+} from "./pgdasd.ts";
 export {
   type AmbienteSefaz,
   type ConsultaDistribuicao,

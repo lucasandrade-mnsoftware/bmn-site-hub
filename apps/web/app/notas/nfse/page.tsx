@@ -13,7 +13,7 @@ export default function PaginaNfse() {
     <>
       <CabecalhoPagina
         titulo="NFS-e"
-        descricao="Notas de serviço do Sistema Nacional (ADN), sincronizadas no banco do painel."
+        descricao="Notas fiscais de serviço, prestadas e tomadas pelo cliente (Sistema Nacional/ADN)."
       />
       <Cartao>
         {/* Dados do banco a cada acesso: ficam dentro do Suspense (cacheComponents). */}

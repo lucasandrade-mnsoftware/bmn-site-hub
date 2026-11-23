@@ -21,6 +21,8 @@ import type {
   Origem,
   ParcelamentoResumo,
   ParcelamentosDoCliente,
+  QuadroSimples,
+  SimplesDoCliente,
 } from "./tipos";
 
 export async function obterOrigem(): Promise<Origem> {
@@ -54,6 +56,25 @@ export async function listarParcelamentos(): Promise<ParcelamentoResumo[]> {
 export async function parcelamentosDoCliente(cnpj: string): Promise<ParcelamentosDoCliente | null> {
   try {
     return await buscarApi<ParcelamentosDoCliente>(`/parcelamentos/${encodeURIComponent(cnpj)}`);
+  } catch (erro) {
+    if (erro instanceof Error && /respondeu 404/.test(erro.message)) return null;
+    throw erro;
+  }
+}
+
+/** Simples Nacional: quadro do ano (sem ano, o mais recente consultado pelo sync). */
+export async function quadroSimples(ano?: number): Promise<QuadroSimples> {
+  return buscarApi<QuadroSimples>(ano ? `/simples?ano=${ano}` : "/simples");
+}
+
+/** Declarações e DAS de um cliente num ano. null se o cliente (ou o ano) não foi consultado. */
+export async function simplesDoCliente(
+  cnpj: string,
+  ano?: number,
+): Promise<SimplesDoCliente | null> {
+  const caminho = `/simples/${encodeURIComponent(cnpj)}${ano ? `?ano=${ano}` : ""}`;
+  try {
+    return await buscarApi<SimplesDoCliente>(caminho);
   } catch (erro) {
     if (erro instanceof Error && /respondeu 404/.test(erro.message)) return null;
     throw erro;

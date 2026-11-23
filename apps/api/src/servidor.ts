@@ -3,6 +3,7 @@ import type { ClienteIntegra } from "@zen/dfe-client";
 import Fastify from "fastify";
 import { rotasNfse } from "./routes/nfse.ts";
 import { rotasParcelamentos } from "./routes/parcelamentos.ts";
+import { rotasSimples } from "./routes/simples.ts";
 
 /**
  * Monta o servidor sem abrir a porta (os testes usam app.inject).
@@ -18,6 +19,7 @@ export function criarServidor(db: Db, opcoes: { log?: boolean; integra?: Cliente
   app.get("/saude", async () => ({ ok: true }));
   rotasNfse(app, db);
   rotasParcelamentos(app, db, opcoes.integra);
+  rotasSimples(app, db, opcoes.integra);
 
   return app;
 }

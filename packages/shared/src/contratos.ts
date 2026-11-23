@@ -112,3 +112,92 @@ export type ParcelasParaEmitir = {
 };
 
 export type RespostaErroIntegra = { erro: string; codigo?: string };
+
+// ---------------------------------------------------------------------------
+// Simples Nacional (PGDAS-D pelo Integra Contador)
+// ---------------------------------------------------------------------------
+
+/** Uma operação do PGDAS-D num período: declaração (original/retificadora) ou DAS. */
+export type OperacaoSimples = {
+  /** Texto da Receita: "Original", "Retificadora", "Geração de DAS", "DAS Avulso"... */
+  tipo: string;
+  /** true para Original/Retificadora; false para os DAS. */
+  declaracao: boolean;
+  /** Número da declaração ou do DAS (17 dígitos). */
+  numero: string;
+  /** ISO com hora: transmissão (declaração) ou emissão (DAS). */
+  data: string | null;
+  /** Só declaração: situação da malha ("Retida em Malha", "Liberada"...); null = fora da malha. */
+  malha: string | null;
+  /** Só DAS: consta pagamento? null nas declarações. */
+  dasPago: boolean | null;
+};
+
+/** Situação de um mês (período de apuração) de um cliente. */
+export type MesSimples = {
+  /** AAAA-MM */
+  periodo: string;
+  declarada: boolean;
+  retificada: boolean;
+  /** Malha da declaração mais recente; null = fora da malha. */
+  malha: string | null;
+  dasEmitidos: number;
+  /** Algum DAS do mês consta como pago. */
+  pago: boolean;
+};
+
+/** GET /simples?ano=AAAA (sem ano: o mais recente consultado). */
+export type QuadroSimples = {
+  /** null quando nenhum ano foi consultado ainda. */
+  ano: number | null;
+  /** Anos com alguma consulta, mais recentes primeiro. */
+  anos: number[];
+  clientes: SimplesResumo[];
+};
+
+/** Um cliente no quadro do ano, com os meses que têm alguma operação. */
+export type SimplesResumo = {
+  cliente: string;
+  clienteNome: string | null;
+  ano: number;
+  meses: MesSimples[];
+  /** ISO com hora: quando o sync consultou esse ano. */
+  sincronizadoEm: string;
+};
+
+/** GET /simples/:cnpj?ano=AAAA */
+export type SimplesDoCliente = {
+  cliente: string;
+  clienteNome: string | null;
+  ano: number;
+  /** Anos deste cliente já consultados pelo sync, mais recentes primeiro. */
+  anosSincronizados: number[];
+  sincronizadoEm: string;
+  /** Mais recentes primeiro. */
+  periodos: { mes: MesSimples; operacoes: OperacaoSimples[] }[];
+};
+
+/**
+ * POST /simples/:cnpj/calcular: simulação do PGDAS-D (a declaração NÃO é transmitida).
+ * Regime de competência. As receitas interna e externa saem das atividades.
+ */
+export type PedidoCalculoSimples = {
+  /** AAAA-MM */
+  periodo: string;
+  tipoDeclaracao: "original" | "retificadora";
+  estabelecimentos: {
+    cnpj: string;
+    /** Vazio = estabelecimento sem receita no mês. */
+    atividades: { idAtividade: number; valor: number }[];
+  }[];
+  /** Folha de salários por mês (obrigatória a partir do período 2026-11). */
+  folhasSalario?: { periodo: string; valor: number }[];
+};
+
+export type CalculoSimples = {
+  periodo: string;
+  valores: { codigoTributo: number; tributo: string; valor: number }[];
+  total: number;
+  /** Avisos da Receita (ex.: entrega fora do prazo gera multa). */
+  avisos: string[];
+};

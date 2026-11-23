@@ -306,6 +306,51 @@ export const parcelamentos = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Simples Nacional: declarações e DAS do PGDAS-D (Integra Contador)
+// ---------------------------------------------------------------------------
+
+/** Cada declaração (original/retificadora) e cada DAS gerado, como a Receita lista por mês. */
+export const simplesOperacoes = pgTable(
+  "simples_operacoes",
+  {
+    cliente: documento().notNull(),
+    /** true = declaração; false = DAS. Os números das duas séries são independentes. */
+    declaracao: boolean().notNull(),
+    /** Número da declaração ou do DAS (17 dígitos). */
+    numero: char({ length: 17 }).notNull(),
+    /** AAAA-MM: período de apuração. */
+    periodo: char({ length: 7 }).notNull(),
+    /** Texto da Receita: "Original", "Retificadora", "Geração de DAS", "DAS Avulso"... */
+    tipo: text().notNull(),
+    /** Transmissão (declaração) ou emissão (DAS). */
+    data: timestamp({ withTimezone: true }).notNull(),
+    /** Só declaração: situação da malha; nulo fora da malha. */
+    malha: text(),
+    /** Só DAS: consta pagamento? Muda com o tempo: o sync atualiza. */
+    dasPago: boolean(),
+    sincronizadoEm: sincronizadoEm(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.cliente, t.declaracao, t.numero] }),
+    index("simples_operacoes_cliente_periodo_idx").on(t.cliente, t.periodo),
+  ],
+);
+
+/**
+ * Quais anos de cada cliente o sync já consultou, e quando. Separa "não consultado" de
+ * "consultado e sem declarações" (que não deixa linha em simples_operacoes).
+ */
+export const simplesConsultas = pgTable(
+  "simples_consultas",
+  {
+    cliente: documento().notNull(),
+    ano: smallint().notNull(),
+    sincronizadoEm: sincronizadoEm(),
+  },
+  (t) => [primaryKey({ columns: [t.cliente, t.ano] })],
+);
+
+// ---------------------------------------------------------------------------
 // Tipos das linhas
 // ---------------------------------------------------------------------------
 
@@ -322,3 +367,5 @@ export type NfseEventoLinha = typeof nfseEventos.$inferSelect;
 export type NovoNfseEvento = typeof nfseEventos.$inferInsert;
 export type ParcelamentoLinha = typeof parcelamentos.$inferSelect;
 export type NovoParcelamento = typeof parcelamentos.$inferInsert;
+export type SimplesOperacaoLinha = typeof simplesOperacoes.$inferSelect;
+export type NovaSimplesOperacao = typeof simplesOperacoes.$inferInsert;

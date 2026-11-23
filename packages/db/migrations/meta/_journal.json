@@ -22,6 +22,13 @@
       "when": 1794923266866,
       "tag": "0002_parcelamentos",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795098743785,
+      "tag": "0003_simples",
+      "breakpoints": true
     }
   ]
 }

@@ -40,6 +40,14 @@ export const TOKEN_TRIAL_INTEGRA = "06aef429-a981-3ec5-a1f8-71d38d86481e";
 /** No trial, contratante, autor e contribuinte são sempre este número. */
 export const CNPJ_TRIAL_INTEGRA = "00000000000000";
 
+/**
+ * Segundo número do trial: os cenários do PGDAS-D que geram DAS e declaram usam este
+ * (nos três papéis). Qualquer outro número vira CNPJ_TRIAL_INTEGRA no trial.
+ */
+export const CNPJ_TRIAL_SIMPLES = "00000000000100";
+
+const NUMEROS_TRIAL = new Set([CNPJ_TRIAL_INTEGRA, CNPJ_TRIAL_SIMPLES]);
+
 const SERVICO = "Integra Contador";
 
 export type ConfigIntegra = {
@@ -75,13 +83,18 @@ export type RespostaIntegra = {
   dados: unknown;
 };
 
-export type EndpointIntegra = "Consultar" | "Emitir";
+export type EndpointIntegra = "Consultar" | "Emitir" | "Declarar";
 
 export type ClienteIntegra = {
   ambiente: AmbienteIntegra;
   consultar(contribuinte: string, pedido: PedidoIntegra): Promise<RespostaIntegra>;
   /** Gera documento de arrecadação (cobrado como as consultas). */
   emitir(contribuinte: string, pedido: PedidoIntegra): Promise<RespostaIntegra>;
+  /**
+   * Endpoint Declarar, SÓ para simular: recusa (sem chamar a Receita) qualquer pedido
+   * que não traga `indicadorTransmissao: false`. Este sistema não transmite declarações.
+   */
+  simular(contribuinte: string, pedido: PedidoIntegra): Promise<RespostaIntegra>;
 };
 
 const tokenSchema = z.object({
@@ -214,12 +227,15 @@ export function criarIntegra(config: ConfigIntegra): ClienteIntegra {
     numero: string,
     pedido: PedidoIntegra,
   ): Promise<RespostaIntegra> {
-    const contribuinte = trial ? CNPJ_TRIAL_INTEGRA : limparCnpj(numero);
+    const numeroTrial = NUMEROS_TRIAL.has(numero) ? numero : CNPJ_TRIAL_INTEGRA;
+    const contribuinte = trial ? numeroTrial : limparCnpj(numero);
     if (!trial && !validarCnpj(contribuinte)) throw new Error("CNPJ do contribuinte inválido.");
+    // No trial, os três papéis usam o mesmo número do cenário.
+    const quemPede = trial ? numeroTrial : contratante;
 
     const corpo = JSON.stringify({
-      contratante: { numero: contratante, tipo: 2 },
-      autorPedidoDados: { numero: contratante, tipo: 2 },
+      contratante: { numero: quemPede, tipo: 2 },
+      autorPedidoDados: { numero: quemPede, tipo: 2 },
       contribuinte: { numero: contribuinte, tipo: 2 },
       pedidoDados: {
         idSistema: pedido.idSistema,
@@ -313,5 +329,14 @@ export function criarIntegra(config: ConfigIntegra): ClienteIntegra {
     consultar: (numero, pedido) => chamar("Consultar", numero, pedido),
     // Repetir uma emissão após 504 não duplica nada: o DAS é só gerado de novo.
     emitir: (numero, pedido) => chamar("Emitir", numero, pedido),
+    simular: async (numero, pedido) => {
+      // Trava: sem indicadorTransmissao === false, nem chega a sair daqui.
+      if (pedido.dados?.indicadorTransmissao !== false) {
+        throw new Error(
+          "Este sistema não transmite declarações: envie indicadorTransmissao: false.",
+        );
+      }
+      return chamar("Declarar", numero, pedido);
+    },
   };
 }

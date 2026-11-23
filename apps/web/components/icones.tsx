@@ -44,6 +44,13 @@ export const IconeNota = (p: Props) => (
   </Icone>
 );
 
+export const IconeSimples = (p: Props) => (
+  <Icone {...p}>
+    <rect x="5" y="3" width="14" height="18" rx="2" />
+    <path d="M8.5 7h7M8.5 11h1M11.5 11h1M14.5 11h1M8.5 14h1M11.5 14h1M14.5 14h1M8.5 17h1M11.5 17h4" />
+  </Icone>
+);
+
 export const IconeParcelamento = (p: Props) => (
   <Icone {...p}>
     <rect x="3" y="5" width="18" height="16" rx="2" />
@@ -97,6 +104,13 @@ export const IconeBusca = (p: Props) => (
   <Icone {...p}>
     <circle cx="11" cy="11" r="7" />
     <path d="m20 20-3.5-3.5" />
+  </Icone>
+);
+
+/** Chevron para baixo (abrir/fechar grupos). */
+export const IconeChevron = (p: Props) => (
+  <Icone {...p}>
+    <path d="m6 9 6 6 6-6" />
   </Icone>
 );
 
