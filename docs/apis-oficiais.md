@@ -289,8 +289,8 @@ Pesquisa de 19/11/2026. Código em `packages/dfe-client/src/pgdasd.ts`.
   (com número de declaração). A resposta real da simulação só se confirma em produção.
   Se a produção devolver número de declaração, a API mostra um aviso em destaque.
 - **Estado do mês no quadro:** pago, sem DAS pago (inclui mês sem imposto), em malha
-  (liberada não conta), atrasada (sem declaração após o dia 20 do mês seguinte, sem
-  ajuste de feriados), a declarar, futuro.
+  (liberada não conta), atrasada (sem declaração após o dia 20 do mês seguinte, ou o próximo
+  dia útil: fins de semana e feriados nacionais), a declarar, futuro.
 
 ## Certidões (CND): pesquisa de 23/11/2026
 

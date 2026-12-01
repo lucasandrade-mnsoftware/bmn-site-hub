@@ -21,8 +21,11 @@ import type {
   ClienteLista,
   Colaborador,
   DocumentoFiscal,
-  NfseResumo,
+  FaturamentoNotas,
+  NotaResumo,
   Origem,
+  PainelNfse,
+  PainelNotas,
   PainelTarefas,
   ParcelamentoResumo,
   ParcelamentosDoCliente,
@@ -48,9 +51,17 @@ export async function listarNotas(): Promise<DocumentoFiscal[]> {
   return NOTAS_EXEMPLO;
 }
 
-/** NFS-e reais, do banco (via apps/api). Mais recentes primeiro. */
-export async function listarNfse(): Promise<NfseResumo[]> {
-  return buscarApi<NfseResumo[]>("/nfse");
+/** NF-e, NFC-e ou CT-e de um mês (sem mês: o mais recente com notas), do banco via apps/api. */
+export async function painelNotas(
+  modelo: NotaResumo["modelo"],
+  mes?: string,
+): Promise<PainelNotas> {
+  return buscarApi<PainelNotas>(`/notas?modelo=${modelo}${mes ? `&mes=${mes}` : ""}`);
+}
+
+/** NFS-e de um mês (sem mês: o mais recente com notas), do banco via apps/api. */
+export async function painelNfse(mes?: string): Promise<PainelNfse> {
+  return buscarApi<PainelNfse>(mes ? `/nfse?mes=${mes}` : "/nfse");
 }
 
 /** Parcelamentos do Simples Nacional e do MEI (Integra Contador), do banco. Ativos primeiro. */
@@ -85,6 +96,11 @@ export async function simplesDoCliente(
     if (erro instanceof Error && /respondeu 404/.test(erro.message)) return null;
     throw erro;
   }
+}
+
+/** Faturamento pelas notas de saída, 12 meses até `ate` (AAAA-MM). */
+export async function faturamentoSimples(cnpj: string, ate: string): Promise<FaturamentoNotas> {
+  return buscarApi<FaturamentoNotas>(`/simples/${encodeURIComponent(cnpj)}/faturamento?ate=${ate}`);
 }
 
 /** Tarefas da competência (sem competência: a mais recente com tarefas). */

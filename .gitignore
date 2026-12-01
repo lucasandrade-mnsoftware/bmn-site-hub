@@ -8,4 +8,5 @@ probe-output/
 # Certificados digitais nunca entram no repositório
 *.pfx
 *.p12
-cerificado-digital
+cerificado-digital/
+graphify-out/

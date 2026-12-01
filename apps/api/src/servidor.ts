@@ -3,6 +3,7 @@ import type { ClienteIntegra } from "@zen/dfe-client";
 import Fastify from "fastify";
 import { rotasClientes } from "./routes/clientes.ts";
 import { rotasNfse } from "./routes/nfse.ts";
+import { rotasNotas } from "./routes/notas.ts";
 import { rotasParcelamentos } from "./routes/parcelamentos.ts";
 import { rotasSimples } from "./routes/simples.ts";
 import { rotasTarefas } from "./routes/tarefas.ts";
@@ -25,6 +26,7 @@ export function criarServidor(
 
   app.get("/saude", async () => ({ ok: true }));
   rotasNfse(app, db);
+  rotasNotas(app, db);
   rotasParcelamentos(app, db, opcoes.integra);
   rotasSimples(app, db, opcoes.integra);
   rotasTarefas(app, db);

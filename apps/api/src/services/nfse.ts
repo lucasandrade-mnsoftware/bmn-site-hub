@@ -1,39 +1,59 @@
-import { type Db, nfse } from "@zen/db";
-import type { NfseResumo } from "@zen/shared";
-import { desc, eq, sql } from "drizzle-orm";
+/**
+ * NFS-e gravadas pelo sync:notas (Q-Drive do Zen, tabela nfse_zen), um mês por vez.
+ * As tabelas nfse/nfse_eventos são do ADN, que está parado.
+ */
+import { clientes, type Db, nfseZen } from "@zen/db";
+import type { PainelNfse } from "@zen/shared";
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { limitesDoMes } from "./notas.ts";
 
-export type FiltroNfse = { cliente?: string };
+export type FiltroNfse = {
+  /** AAAA-MM; sem ele, o mês mais recente com notas. */
+  mes?: string;
+  cliente?: string;
+};
 
-/** NFS-e mais recentes primeiro, sem o XML (que fica só no banco). */
-export async function listarNfse(db: Db, filtro: FiltroNfse = {}): Promise<NfseResumo[]> {
-  const linhas = await db
+export async function painelNfse(db: Db, filtro: FiltroNfse = {}): Promise<PainelNfse> {
+  const base = filtro.cliente ? eq(nfseZen.cliente, filtro.cliente) : undefined;
+
+  const mesSql = sql<string>`to_char(${nfseZen.dataEmissao}, 'YYYY-MM')`;
+  const meses = await db
+    .select({ mes: mesSql, quantidade: sql<number>`count(*)::int` })
+    .from(nfseZen)
+    .where(base)
+    .groupBy(mesSql)
+    .orderBy(desc(mesSql));
+
+  const mes = filtro.mes ?? meses[0]?.mes ?? null;
+  if (!mes) return { mes: null, meses, notas: [] };
+
+  const [inicio, fim] = limitesDoMes(mes);
+  const notas = await db
     .select({
-      cliente: nfse.cliente,
-      // O nome do cliente vem da parte da nota que é ele.
-      clienteNome: sql<string | null>`case ${nfse.papel}
-        when 'prestador' then ${nfse.prestadorNome}
-        when 'tomador' then ${nfse.tomadorNome}
-        else ${nfse.intermediarioNome} end`,
-      chave: nfse.chave,
-      papel: nfse.papel,
-      numero: nfse.numero,
-      competencia: nfse.competencia,
-      dataEmissao: nfse.dataEmissao,
-      prestadorNome: nfse.prestadorNome,
-      prestadorDocumento: nfse.prestadorDocumento,
-      tomadorNome: nfse.tomadorNome,
-      tomadorDocumento: nfse.tomadorDocumento,
-      codigoServico: nfse.codigoServico,
-      descricaoServico: nfse.descricaoServico,
-      valorServico: nfse.valorServico,
-      valorLiquido: nfse.valorLiquido,
-      valorIss: nfse.valorIss,
-      issRetido: nfse.issRetido,
-      cancelada: nfse.cancelada,
+      cliente: nfseZen.cliente,
+      clienteNome: clientes.nome,
+      zenId: nfseZen.zenId,
+      numero: nfseZen.numero,
+      papel: nfseZen.papel,
+      prestadorNome: nfseZen.prestadorNome,
+      prestadorDocumento: nfseZen.prestadorDocumento,
+      tomadorNome: nfseZen.tomadorNome,
+      tomadorDocumento: nfseZen.tomadorDocumento,
+      dataEmissao: nfseZen.dataEmissao,
+      competencia: nfseZen.competencia,
+      valorLiquido: nfseZen.valorLiquido,
+      municipio: nfseZen.municipio,
+      cancelada: nfseZen.cancelada,
     })
-    .from(nfse)
-    .where(filtro.cliente ? eq(nfse.cliente, filtro.cliente) : undefined)
-    .orderBy(desc(nfse.dataEmissao));
+    .from(nfseZen)
+    .leftJoin(clientes, eq(clientes.cnpj, nfseZen.cliente))
+    .where(and(base, gte(nfseZen.dataEmissao, inicio), lt(nfseZen.dataEmissao, fim)))
+    .orderBy(desc(nfseZen.dataEmissao), desc(nfseZen.numero));
 
-  return linhas.map((l) => ({ ...l, dataEmissao: l.dataEmissao.toISOString() }));
+  // O ADN tinha intermediário; o Zen só diz prestador ou tomador.
+  return {
+    mes,
+    meses,
+    notas: notas.map((n) => ({ ...n, papel: n.papel === "prestador" ? "prestador" : "tomador" })),
+  };
 }

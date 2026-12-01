@@ -319,6 +319,41 @@ export const nfseEventos = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// NFS-e do Q-Drive (Zen). As tabelas nfse/nfse_eventos acima são do ADN (parado).
+// ---------------------------------------------------------------------------
+
+/** NFS-e vinda do Zen. Sem chave de acesso: o registro é o Id do Zen, por cliente. */
+export const nfseZen = pgTable(
+  "nfse_zen",
+  {
+    /** CPF/CNPJ do cliente do escritório consultado. */
+    cliente: documento().notNull(),
+    /** Id do registro no Zen. */
+    zenId: text().notNull(),
+    numero: text().notNull(),
+    /** prestador = o cliente prestou (saída); tomador = contratou (entrada). */
+    papel: papelNfse().notNull(),
+    prestadorNome: text().notNull(),
+    prestadorDocumento: documento().notNull(),
+    tomadorNome: text(),
+    tomadorDocumento: documento(),
+    dataEmissao: date().notNull(),
+    competencia: date().notNull(),
+    valorLiquido: numeric({ precision: 15, scale: 2, mode: "number" }).notNull(),
+    municipio: text(),
+    xmlPadraoId: text(),
+    xmlOriginalId: text(),
+    pdfId: text(),
+    cancelada: boolean().notNull(),
+    sincronizadoEm: sincronizadoEm(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.cliente, t.zenId] }),
+    index("nfse_zen_cliente_emissao_idx").on(t.cliente, t.dataEmissao),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // Parcelamentos do Simples Nacional e do MEI (Integra Contador)
 // ---------------------------------------------------------------------------
 
@@ -521,6 +556,8 @@ export type NovoDocumentoFiscal = typeof documentosFiscais.$inferInsert;
 export type CursorDistribuicaoLinha = typeof cursoresDistribuicao.$inferSelect;
 export type NfseLinha = typeof nfse.$inferSelect;
 export type NovaNfse = typeof nfse.$inferInsert;
+export type NfseZenLinha = typeof nfseZen.$inferSelect;
+export type NovaNfseZen = typeof nfseZen.$inferInsert;
 export type NfseEventoLinha = typeof nfseEventos.$inferSelect;
 export type NovoNfseEvento = typeof nfseEventos.$inferInsert;
 export type ParcelamentoLinha = typeof parcelamentos.$inferSelect;

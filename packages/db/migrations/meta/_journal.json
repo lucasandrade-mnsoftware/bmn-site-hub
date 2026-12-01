@@ -43,6 +43,13 @@
       "when": 1795607685889,
       "tag": "0005_cadastro_clientes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796129712981,
+      "tag": "0006_nfse_zen",
+      "breakpoints": true
     }
   ]
 }

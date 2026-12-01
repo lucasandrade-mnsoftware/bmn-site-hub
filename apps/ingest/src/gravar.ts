@@ -6,11 +6,15 @@ import {
   clientes,
   cursoresDistribuicao,
   type Db,
+  documentosFiscais,
+  type NovaNfseZen,
   type NovaSimplesOperacao,
   type NovoCliente,
+  type NovoDocumentoFiscal,
   type NovoParcelamento,
   nfse,
   nfseEventos,
+  nfseZen,
   parcelamentos,
   simplesConsultas,
   simplesOperacoes,
@@ -147,6 +151,48 @@ export async function cnpjsSemCadastro(db: Db, cnpjs: string[]): Promise<string[
     .where(inArray(clientes.cnpj, cnpjs));
   const tem = new Set(existentes.map((c) => c.cnpj));
   return cnpjs.filter((c) => !tem.has(c));
+}
+
+/** Linhas por INSERT: ~27 colunas × 500 fica longe do limite de 65 535 parâmetros. */
+const TAMANHO_INSERT = 500;
+
+/**
+ * Grava NF-e, NFC-e e CT-e vindas do Zen numa transação. O Zen é a fonte das notas: o
+ * upsert atualiza tudo (cancelamento e manifestação mudam com o tempo). Nota que sumiu
+ * do Zen não é apagada.
+ */
+export async function gravarDocumentosFiscais(
+  db: Db,
+  linhas: NovoDocumentoFiscal[],
+): Promise<void> {
+  if (linhas.length === 0) return;
+  await db.transaction(async (tx) => {
+    for (let i = 0; i < linhas.length; i += TAMANHO_INSERT) {
+      await tx
+        .insert(documentosFiscais)
+        .values(linhas.slice(i, i + TAMANHO_INSERT))
+        .onConflictDoUpdate({
+          target: [documentosFiscais.cliente, documentosFiscais.chave],
+          set: atualizarComExcluded(documentosFiscais, ["cliente", "chave"]),
+        });
+    }
+  });
+}
+
+/** NFS-e do Zen de um cliente num período, numa transação. Upsert que atualiza tudo. */
+export async function gravarNfseZen(db: Db, linhas: NovaNfseZen[]): Promise<void> {
+  if (linhas.length === 0) return;
+  await db.transaction(async (tx) => {
+    for (let i = 0; i < linhas.length; i += TAMANHO_INSERT) {
+      await tx
+        .insert(nfseZen)
+        .values(linhas.slice(i, i + TAMANHO_INSERT))
+        .onConflictDoUpdate({
+          target: [nfseZen.cliente, nfseZen.zenId],
+          set: atualizarComExcluded(nfseZen, ["cliente", "zenId"]),
+        });
+    }
+  });
 }
 
 /** Colunas que são do Zen: o sync sempre sobrescreve. */

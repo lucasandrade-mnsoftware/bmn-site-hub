@@ -4,6 +4,7 @@
  * página de 25/02/2026, consultada em 19/11/2026.
  */
 import type { MesSimples } from "./contratos.ts";
+import { proximoDiaUtil } from "./feriados.ts";
 
 /** Códigos de tributo do PGDAS-D. */
 export const TRIBUTOS_SIMPLES: Record<number, string> = {
@@ -204,14 +205,16 @@ export type EstadoMesSimples =
   | "futuro";
 
 /**
- * Prazo do PGDAS-D: dia 20 do mês seguinte ao período (AAAA-MM-DD). Não considera
- * feriados nem fim de semana: serve para destacar o que está atrasado, não para cálculo legal.
+ * Prazo do PGDAS-D/DAS (AAAA-MM-DD): dia 20 do mês seguinte ao período; sem expediente
+ * bancário nesse dia, vai para o próximo dia útil (Manual do PGMEI, Receita Federal).
+ * Considera fim de semana e feriados nacionais (`feriados.ts`), não os municipais.
+ * Usamos o mesmo prazo para a declaração e o pagamento.
  */
 export function prazoDeclaracaoSimples(periodo: string): string {
   const ano = Number(periodo.slice(0, 4));
   const mes = Number(periodo.slice(5, 7));
   const [a, m] = mes === 12 ? [ano + 1, 1] : [ano, mes + 1];
-  return `${a}-${String(m).padStart(2, "0")}-20`;
+  return proximoDiaUtil(`${a}-${String(m).padStart(2, "0")}-20`);
 }
 
 /**
@@ -231,4 +234,72 @@ export function estadoMesSimples(
   if (mes?.declarada) return mes.pago ? "pago" : "sem-pagamento";
   if (periodo >= hoje.slice(0, 7)) return "futuro";
   return hoje > prazoDeclaracaoSimples(periodo) ? "atrasada" : "a-declarar";
+}
+
+/**
+ * Limites do Simples Nacional sobre a receita bruta do ano-calendário (RBA), pela LC
+ * 123/2006 com a redação da LC 155/2016 (valores vigentes desde 2018):
+ * - art. 3º, II: limite de R$ 4,8 milhões para ficar no Simples (EPP);
+ * - arts. 19 e 20: sublimite de R$ 3,6 milhões para ICMS e ISS; acima dele, esses dois
+ *   passam a ser recolhidos fora do DAS.
+ * Empresa em início de atividade tem limites proporcionais aos meses: não tratado aqui.
+ */
+export const SUBLIMITE_SIMPLES = 3_600_000;
+export const LIMITE_SIMPLES = 4_800_000;
+
+/** Situação de pagamento de um mês, para o resumo do cliente (cards e rosca). */
+export type SituacaoPagamentoSimples =
+  | "pago"
+  | "pendente"
+  | "das-vencido"
+  | "sem-declaracao"
+  | "malha";
+
+/**
+ * Agrupa o estado do mês, separando problema de pagamento de problema de declaração:
+ * - pago: declarado e com DAS pago;
+ * - pendente: ainda dentro do prazo (declarado sem pagar, ou a declarar);
+ * - das-vencido: declarado, prazo vencido e sem DAS pago (inclui mês sem imposto devido,
+ *   que não gera DAS, e DAS pago dentro de parcelamento, que o PGDAS-D não marca);
+ * - sem-declaracao: prazo vencido sem declaração;
+ * - malha: declaração retida em malha.
+ * Mês futuro não entra (null).
+ */
+export function situacaoPagamentoSimples(
+  estado: EstadoMesSimples,
+  periodo: string,
+  hoje: string,
+): SituacaoPagamentoSimples | null {
+  switch (estado) {
+    case "pago":
+      return "pago";
+    case "malha":
+      return "malha";
+    case "atrasada":
+      return "sem-declaracao";
+    case "a-declarar":
+      return "pendente";
+    case "sem-pagamento":
+      return hoje > prazoDeclaracaoSimples(periodo) ? "das-vencido" : "pendente";
+    case "futuro":
+      return null;
+  }
+}
+
+/** Mês anterior a AAAA-MM. */
+export function mesAnteriorSimples(mes: string): string {
+  const n = Number(mes.slice(0, 4)) * 12 + Number(mes.slice(5, 7)) - 2;
+  return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, "0")}`;
+}
+
+/**
+ * Próximo vencimento do PGDAS-D/DAS a partir de hoje (AAAA-MM-DD): o do mês passado se
+ * o prazo dele (dia 20 ou o dia útil seguinte) ainda não passou; senão, o do mês atual.
+ */
+export function proximoVencimentoSimples(hoje: string): { periodo: string; vencimento: string } {
+  const anterior = mesAnteriorSimples(hoje.slice(0, 7));
+  const prazo = prazoDeclaracaoSimples(anterior);
+  if (hoje <= prazo) return { periodo: anterior, vencimento: prazo };
+  const atual = hoje.slice(0, 7);
+  return { periodo: atual, vencimento: prazoDeclaracaoSimples(atual) };
 }

@@ -15,6 +15,7 @@
     "@zen/shared": "workspace:*",
     "drizzle-orm": "catalog:",
     "fastify": "^5.12.8",
+    "pg-boss": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

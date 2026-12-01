@@ -1,28 +1,33 @@
 import type { Db } from "@zen/db";
 import { limparCnpj, validarCnpj, validarCpf } from "@zen/shared";
 import type { FastifyInstance } from "fastify";
-import { listarNfse } from "../services/nfse.ts";
+import { painelNfse } from "../services/nfse.ts";
 
+/** NFS-e (Q-Drive do Zen), um mês por vez. */
 export function rotasNfse(app: FastifyInstance, db: Db) {
-  app.get<{ Querystring: { cliente?: string } }>(
+  app.get<{ Querystring: { mes?: string; cliente?: string } }>(
     "/nfse",
     {
       schema: {
         querystring: {
           type: "object",
-          properties: { cliente: { type: "string", maxLength: 18 } },
+          properties: {
+            mes: { type: "string", pattern: "^\\d{4}-(0[1-9]|1[0-2])$" },
+            cliente: { type: "string", maxLength: 18 },
+          },
         },
       },
     },
     async (req, res) => {
-      if (req.query.cliente === undefined) return listarNfse(db);
+      const { mes } = req.query;
+      if (req.query.cliente === undefined) return painelNfse(db, { mes });
 
       // limparCnpj tira . / -, o que também serve para a máscara do CPF.
       const cliente = limparCnpj(req.query.cliente);
       if (!validarCnpj(cliente) && !validarCpf(cliente)) {
         return res.code(400).send({ erro: "cliente deve ser um CPF ou CNPJ válido" });
       }
-      return listarNfse(db, { cliente });
+      return painelNfse(db, { mes, cliente });
     },
   );
 }

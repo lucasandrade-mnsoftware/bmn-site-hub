@@ -8,8 +8,10 @@ import {
   estadoMesSimples,
   nomeTributoSimples,
   prazoDeclaracaoSimples,
+  proximoVencimentoSimples,
   receitasPorMercado,
   resumirMesSimples,
+  situacaoPagamentoSimples,
 } from "../src/simples.ts";
 
 describe("tabelas do PGDAS-D", () => {
@@ -119,8 +121,61 @@ describe("estadoMesSimples", () => {
   it("sem declaração: atrasada depois do prazo, a declarar antes, futuro no mês corrente", () => {
     assert.equal(estadoMesSimples(undefined, "2026-09", HOJE), "atrasada");
     assert.equal(estadoMesSimples(undefined, "2026-10", HOJE), "a-declarar");
-    assert.equal(estadoMesSimples(undefined, "2026-10", "2026-11-21"), "atrasada");
+    // 20/11/2026 é feriado (sexta): o prazo de outubro vai para segunda, 23/11.
+    assert.equal(estadoMesSimples(undefined, "2026-10", "2026-11-21"), "a-declarar");
+    assert.equal(estadoMesSimples(undefined, "2026-10", "2026-11-24"), "atrasada");
     assert.equal(estadoMesSimples(undefined, "2026-11", HOJE), "futuro");
     assert.equal(estadoMesSimples(undefined, "2026-12", HOJE), "futuro");
+  });
+});
+
+describe("situacaoPagamentoSimples", () => {
+  const hoje = "2026-12-01";
+  it("agrupa os estados do mês", () => {
+    assert.equal(situacaoPagamentoSimples("pago", "2026-10", hoje), "pago");
+    assert.equal(situacaoPagamentoSimples("malha", "2026-10", hoje), "malha");
+    assert.equal(situacaoPagamentoSimples("atrasada", "2026-09", hoje), "sem-declaracao");
+    assert.equal(situacaoPagamentoSimples("a-declarar", "2026-11", hoje), "pendente");
+    assert.equal(situacaoPagamentoSimples("futuro", "2026-12", hoje), null);
+  });
+
+  it("declarado sem DAS pago: pendente até o vencimento, depois DAS vencido", () => {
+    assert.equal(situacaoPagamentoSimples("sem-pagamento", "2026-11", hoje), "pendente");
+    assert.equal(situacaoPagamentoSimples("sem-pagamento", "2026-09", hoje), "das-vencido");
+    // 20/11/2026 é feriado: o DAS de outubro vence em 23/11.
+    assert.equal(situacaoPagamentoSimples("sem-pagamento", "2026-10", "2026-11-21"), "pendente");
+    assert.equal(situacaoPagamentoSimples("sem-pagamento", "2026-10", "2026-11-24"), "das-vencido");
+  });
+});
+
+describe("proximoVencimentoSimples", () => {
+  it("até o vencimento: o do mês passado; depois: o do mês atual", () => {
+    // 20/12/2026 é domingo: vence segunda, 21/12.
+    assert.deepEqual(proximoVencimentoSimples("2026-12-01"), {
+      periodo: "2026-11",
+      vencimento: "2026-12-21",
+    });
+    assert.deepEqual(proximoVencimentoSimples("2026-12-21"), {
+      periodo: "2026-11",
+      vencimento: "2026-12-21",
+    });
+    assert.deepEqual(proximoVencimentoSimples("2026-12-22"), {
+      periodo: "2026-12",
+      vencimento: "2027-01-20",
+    });
+  });
+
+  it("feriado: 20/11/2026 vira 23/11", () => {
+    assert.deepEqual(proximoVencimentoSimples("2026-11-21"), {
+      periodo: "2026-10",
+      vencimento: "2026-11-23",
+    });
+  });
+
+  it("vira o ano", () => {
+    assert.deepEqual(proximoVencimentoSimples("2027-01-05"), {
+      periodo: "2026-12",
+      vencimento: "2027-01-20",
+    });
   });
 });

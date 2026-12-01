@@ -6,31 +6,69 @@ import type { Regime } from "./clientes.ts";
 import type { SistemaParcelamento } from "./parcelamento.ts";
 import type { BaixaAutomatica, Departamento, Recorrencia, StatusTarefa } from "./tarefas.ts";
 
-/** GET /nfse: uma NFS-e vista por um cliente do escritório (sem o XML). */
+/** NF-e, NFC-e ou CT-e vista por um cliente do escritório (vinda do Q-Drive do Zen). */
+export type NotaResumo = {
+  /** CPF/CNPJ do cliente do escritório a quem o registro pertence. */
+  cliente: string;
+  /** Do cadastro de clientes; nulo se o cliente não estiver cadastrado. */
+  clienteNome: string | null;
+  chave: string;
+  modelo: "nfe" | "nfce" | "cte";
+  serie: number;
+  numero: number;
+  emitenteNome: string;
+  emitenteDocumento: string;
+  destinatarioNome: string | null;
+  destinatarioDocumento: string | null;
+  valor: number;
+  /** AAAA-MM-DD */
+  dataEmissao: string;
+  cancelada: boolean;
+  movimento: "entrada" | "saida";
+  /** Nulo quando a nota foi cancelada sem o evento de cancelamento (sem XML). */
+  arquivoId: string | null;
+};
+
+/** GET /notas?modelo=&mes=: as notas de um mês e os meses que têm notas. */
+export type PainelNotas = {
+  modelo: NotaResumo["modelo"];
+  /** AAAA-MM mostrado; nulo se ainda não há nenhuma nota desse modelo. */
+  mes: string | null;
+  /** Meses com notas, do mais recente ao mais antigo. */
+  meses: { mes: string; quantidade: number }[];
+  notas: NotaResumo[];
+};
+
+/** Uma NFS-e vista por um cliente do escritório (vinda do Q-Drive do Zen). */
 export type NfseResumo = {
   /** CPF/CNPJ do cliente do escritório a quem o registro pertence. */
   cliente: string;
-  /** Nome do cliente tirado da própria nota (o cadastro de clientes ainda não é sincronizado). */
+  /** Do cadastro de clientes; nulo se o cliente não estiver cadastrado. */
   clienteNome: string | null;
-  chave: string;
-  /** prestador = serviço que o cliente prestou (saída); tomador = serviço que contratou (entrada). */
-  papel: "prestador" | "tomador" | "intermediario";
-  numero: number;
-  /** AAAA-MM-DD */
-  competencia: string;
-  /** ISO com hora. */
-  dataEmissao: string;
-  prestadorNome: string | null;
-  prestadorDocumento: string | null;
+  /** Id do registro no Zen (a NFS-e do Zen não tem chave de acesso). */
+  zenId: string;
+  numero: string;
+  /** prestador = serviço que o cliente prestou (saída); tomador = que contratou (entrada). */
+  papel: "prestador" | "tomador";
+  prestadorNome: string;
+  prestadorDocumento: string;
   tomadorNome: string | null;
   tomadorDocumento: string | null;
-  codigoServico: string;
-  descricaoServico: string;
-  valorServico: number;
+  /** AAAA-MM-DD */
+  dataEmissao: string;
+  /** AAAA-MM-DD */
+  competencia: string;
   valorLiquido: number;
-  valorIss: number | null;
-  issRetido: boolean;
+  municipio: string | null;
   cancelada: boolean;
+};
+
+/** GET /nfse?mes=: as NFS-e de um mês (pela emissão) e os meses que têm notas. */
+export type PainelNfse = {
+  /** AAAA-MM mostrado; nulo se ainda não há nenhuma NFS-e. */
+  mes: string | null;
+  meses: { mes: string; quantidade: number }[];
+  notas: NfseResumo[];
 };
 
 /** GET /parcelamentos: um parcelamento de um cliente (Integra Contador), sem o detalhe bruto. */
@@ -177,6 +215,31 @@ export type SimplesDoCliente = {
   sincronizadoEm: string;
   /** Mais recentes primeiro. */
   periodos: { mes: MesSimples; operacoes: OperacaoSimples[] }[];
+};
+
+/** Faturamento de um mês pelas notas de saída do cliente (sem canceladas). */
+export type FaturamentoNotasMes = {
+  /** AAAA-MM (pela data de emissão). */
+  mes: string;
+  nfe: number;
+  nfce: number;
+  /** NFS-e prestadas. */
+  nfse: number;
+  total: number;
+  quantidade: number;
+};
+
+/**
+ * GET /simples/:cnpj/faturamento?ate=AAAA-MM: os 12 meses até `ate`, do mais antigo ao
+ * mais recente (mês sem nota vem zerado). É uma estimativa pelas notas no Zen: não
+ * desconta devoluções e não é a receita declarada no PGDAS-D.
+ */
+export type FaturamentoNotas = {
+  cliente: string;
+  ate: string;
+  meses: FaturamentoNotasMes[];
+  /** Saídas do ano-calendário de `ate` até `ate` (estimativa da RBA). */
+  acumuladoAno: number;
 };
 
 /**

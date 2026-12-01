@@ -6,6 +6,7 @@ export type { Categoria } from "./schemas/edoc/categoria.ts";
 export type { Cte } from "./schemas/qdrive/cte.ts";
 export type { Nfce } from "./schemas/qdrive/nfce.ts";
 export type { Nfe } from "./schemas/qdrive/nfe.ts";
+export type { NfseZen } from "./schemas/qdrive/nfse.ts";
 export {
   createZen,
   type FiltroCertidoes,
@@ -13,4 +14,5 @@ export {
   type FiltroDocumentos,
   type FiltroNfce,
   type FiltroNfe,
+  type FiltroNfse,
 } from "./zen.ts";

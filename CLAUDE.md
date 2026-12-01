@@ -73,7 +73,7 @@ Não crie os outros apps/packages sem pedido explícito.
 - `src/client.ts`: HTTP com token em closure, timeout, novas tentativas com
   backoff (só erros temporários) e intervalo mínimo entre requisições.
 - `src/zen.ts`: `createZen(config)` com as buscas (`buscarCliente`,
-  `listarCategorias`, `buscarCertidoes`, `buscarNfe`, `buscarNfce`, `buscarCte`).
+  `listarCategorias`, `buscarCertidoes`, `buscarNfe`, `buscarNfce`, `buscarCte`, `buscarNfse`).
 - `src/schemas/`: um subdiretório por módulo do Zen (`cnd`, `crm`, `edoc`,
   `qdrive`) e `conversores.ts`, comum a todos. Schemas são estritos de propósito:
   um formato inesperado deve falhar, não passar em silêncio.
@@ -95,6 +95,10 @@ da collection em `docs/` erram em vários pontos):
   do cliente (0 entrada, 1 saída, 2 ambos); o `Type` da resposta é o lado do
   emitente, por isso o schema usa `MovementType`. Série e número saem da chave
   de acesso. `File` vem `null` em nota cancelada sem evento.
+- NFS-e (`POST nfse/filter`, probe de 01/12/2026): corpo **sem** `{ search }`, datas da
+  requisição em dd/mm/aaaa e da resposta em ISO. O `Type` da resposta é do lado do
+  **cliente consultado** (1 prestou, 0 tomou), ao contrário da NF-e: por isso a consulta é
+  um cliente por vez. Sem chave de acesso (registro = `Id` do Zen); `LiquidValue` em float.
 - Booleanos chegam como "True"/"False"; valores como "1.234,56"; datas de
   resposta do Q-Drive em ISO e da CND em dd/mm/aaaa; campos vazios como `null`.
 - Erros de digitação nos nomes são do Zen e devem ser mantidos (`CnjpClient`,
@@ -131,7 +135,10 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
 - Simples no painel: `/simples` (quadro clientes × meses) e `/simples/[cnpj]` (meses,
   PDFs, calculadora). As rotas POST da API só chamam o Integra depois de conferir no
   banco (cliente consultado, mês declarado, DAS do cliente). Estado do mês em
-  `shared/src/simples.ts` (`estadoMesSimples`; prazo: dia 20 do mês seguinte).
+  `shared/src/simples.ts` (`estadoMesSimples`; prazo: dia 20 do mês seguinte ou o próximo dia
+  útil, com feriados nacionais de `shared/src/feriados.ts`). Na página do cliente, a situação
+  separa pago, pendente (no prazo), DAS vencido, sem declaração e malha; o faturamento vem da
+  soma das notas de saída (`GET /simples/:cnpj/faturamento`), ainda sem a receita declarada.
 - FGTS Digital não tem API oficial (só o portal); fica para depois.
 - Tarefas (agenda do escritório, no estilo do Tareffa): `/tarefas` e `/tarefas/configurar`.
   Regras puras em `shared/src/tarefas.ts` (prazo = dia X, N meses após a competência,
@@ -149,6 +156,13 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   transação; pode rodar de novo à vontade (upsert, cursor nunca recua). Um XML
   que não se lê derruba o lote com o NSU na mensagem. Elementos `xsi:nil="true"`
   contam como ausentes (`lerXml`).
+- `apps/ingest` (`sync:notas`): NF-e, NFC-e e CT-e do Q-Drive (Zen) para `documentos_fiscais` e
+  NFS-e para `nfse_zen`,
+  mês a mês. Sem `--cnpj`, usa os clientes ativos do cadastro; sem datas, do dia 1 do mês
+  passado até hoje. Upsert que atualiza tudo (o Zen é a fonte das notas); nada é apagado.
+  No painel: `/notas/nfe`, `/notas/nfce` e `/notas/cte` leem `GET /notas?modelo=&mes=`; `/notas/nfse`
+  lê `GET /nfse?mes=` (prestadas/tomadas). Sempre um mês por
+  vez, mês no endereço; sem mês, o mais recente com notas). Nome do cliente vem de `clientes`.
 - O ADN guarda histórico (notas de 2023 vieram), ao contrário dos 90 dias da SEFAZ.
 - O probe roda por padrão em homologação/produção restrita. Em produção, anote o
   `ultNSU` impresso e continue dele.
@@ -168,7 +182,8 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   e DAS do PGDAS-D, chave `cliente` + `declaracao` + `numero`) e `simples_consultas`
   (anos já consultados por cliente), `colaboradores`, `servicos` (catálogo, código único),
   `cliente_servicos` (atribuição + responsável) e `tarefas` (única por cliente + serviço +
-  competência; checklist em jsonb). camelCase no
+  competência; checklist em jsonb), `nfse_zen` (NFS-e do Zen, chave `cliente` + `zen_id`; as
+  tabelas `nfse`/`nfse_eventos` são do ADN, parado e sem dados). camelCase no
   TypeScript, snake_case no banco (`casing: "snake_case"`).
 - O `db` não importa o `zen-client`; a conversão dos tipos do Zen para linhas
   do banco é papel do `apps/ingest`.
@@ -208,9 +223,21 @@ pnpm --filter @zen/ingest sync:nfse --cnpj <CNPJ> [--cnpj <outro>]  # ADN → ba
 pnpm --filter @zen/ingest sync:parcelamentos --cnpj <CNPJ> [--sistema PARCSN] # Integra → banco
 pnpm --filter @zen/ingest sync:parcelamentos --trial   # demonstração do SERPRO, sem contrato
 pnpm --filter @zen/ingest sync:clientes --cnpj <CNPJ>   # Zen → clientes (só preenche campos vazios)
+pnpm --filter @zen/ingest sync:notas [--cnpj <CNPJ>] [--inicio AAAA-MM-DD] [--fim ...] [--modelo nfe|nfce|cte|nfse]  # Q-Drive → banco
 pnpm --filter @zen/ingest sync:simples --cnpj <CNPJ> [--ano 2026]  # PGDAS-D → banco (1 consulta/ano)
 pnpm --filter @zen/ingest sync:simples --trial   # demonstração do SERPRO (ano 2018)
 pnpm --filter @zen/dfe-client probe --servico nfe|cte|nfse --cnpj <CNPJ> [--uf PE] [--ambiente ...] [--nsu N]
 ```
 
 No `probe`, não use `--` antes dos argumentos (o pnpm repassa o `--` literal).
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.

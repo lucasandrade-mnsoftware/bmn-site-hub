@@ -8,6 +8,7 @@ import {
   validarCnpj,
 } from "@zen/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
+import { faturamentoNotas } from "../services/faturamento.ts";
 import {
   anosSincronizados,
   calcular,
@@ -73,6 +74,29 @@ export function rotasSimples(app: FastifyInstance, db: Db, integra?: ClienteInte
         });
       }
       return dados;
+    },
+  );
+
+  // Faturamento pelas notas (banco, sem Integra): 12 meses até `ate` (padrão: mês atual).
+  app.get<{ Params: ParamsCliente; Querystring: { ate?: string } }>(
+    "/simples/:cnpj/faturamento",
+    {
+      schema: {
+        params: paramsCliente,
+        querystring: { type: "object", properties: { ate: { type: "string", pattern: PERIODO } } },
+      },
+    },
+    async (req, res) => {
+      const cliente = limparCnpj(req.params.cnpj);
+      if (!validarCnpj(cliente) && cliente !== CNPJ_TRIAL_INTEGRA) {
+        return erro(res, 400, { erro: "CNPJ inválido" });
+      }
+      const ate =
+        req.query.ate ??
+        new Intl.DateTimeFormat("en-CA", { timeZone: "America/Recife" })
+          .format(new Date())
+          .slice(0, 7);
+      return faturamentoNotas(db, cliente, ate);
     },
   );
 

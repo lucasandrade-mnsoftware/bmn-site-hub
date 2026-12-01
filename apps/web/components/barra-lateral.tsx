@@ -36,6 +36,7 @@ const ITENS: (ItemLink | Grupo)[] = [
     filhos: [
       { href: "/notas/nfse", rotulo: "NFS-e" },
       { href: "/notas/nfe", rotulo: "NF-e" },
+      { href: "/notas/nfce", rotulo: "NFC-e" },
       { href: "/notas/cte", rotulo: "CT-e" },
     ],
   },
