@@ -107,6 +107,13 @@ export const IconeBusca = (p: Props) => (
   </Icone>
 );
 
+export const IconeTarefas = (p: Props) => (
+  <Icone {...p}>
+    <rect x="4" y="3" width="16" height="18" rx="2" />
+    <path d="m8 9 1.5 1.5L12 8M8 15l1.5 1.5L12 14M14.5 9.5H17M14.5 15.5H17" />
+  </Icone>
+);
+
 /** Chevron para baixo (abrir/fechar grupos). */
 export const IconeChevron = (p: Props) => (
   <Icone {...p}>

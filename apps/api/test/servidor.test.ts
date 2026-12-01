@@ -250,3 +250,68 @@ describe("api – cliente de demonstração do Simples", () => {
     assert.match(r.json().erro, /demonstração/);
   });
 });
+
+describe("api – tarefas (validações, sem banco)", () => {
+  const casos: { method: "GET" | "POST" | "PATCH" | "PUT"; url: string; payload?: object }[] = [
+    { method: "GET", url: "/tarefas?competencia=2026-13" },
+    { method: "POST", url: "/tarefas/gerar", payload: { competencia: "2026-1" } },
+    { method: "PATCH", url: "/tarefas/1", payload: { status: "feita" } },
+    { method: "PATCH", url: "/tarefas/abc", payload: { status: "concluida" } },
+    { method: "POST", url: "/equipe", payload: { nome: "Ana", departamento: "vendas" } },
+    { method: "POST", url: "/equipe", payload: { departamento: "fiscal" } },
+    {
+      method: "POST",
+      url: "/servicos",
+      payload: {
+        codigo: "X",
+        nome: "X",
+        departamento: "fiscal",
+        recorrencia: "semanal",
+        mesesAposCompetencia: 1,
+        diaPrazo: 20,
+        checklist: [],
+        baixaAutomatica: null,
+      },
+    },
+    {
+      method: "POST",
+      url: "/servicos",
+      payload: {
+        codigo: "X",
+        nome: "X",
+        departamento: "fiscal",
+        recorrencia: "mensal",
+        mesesAposCompetencia: 1,
+        diaPrazo: 32,
+        checklist: [],
+        baixaAutomatica: null,
+      },
+    },
+    {
+      method: "PUT",
+      url: "/atribuicoes",
+      payload: { cliente: "12345678000100", servicoId: 1, responsavelId: null, ativo: true },
+    },
+  ];
+
+  it("corpo, parâmetro ou valor inválido: 400 sem consultar o banco", async () => {
+    for (const c of casos) {
+      const r = await criarServidor(semBanco).inject(c);
+      assert.equal(r.statusCode, 400, `${c.method} ${c.url} ${JSON.stringify(c.payload ?? {})}`);
+    }
+  });
+});
+
+describe("lerChecklist", () => {
+  it("lê o jsonb guardado e ignora o que não reconhece", async () => {
+    const { lerChecklist } = await import("../src/services/tarefas.ts");
+    assert.deepEqual(
+      lerChecklist([{ texto: "Transmitir", feito: true }, { texto: "Enviar" }, "lixo", null]),
+      [
+        { texto: "Transmitir", feito: true },
+        { texto: "Enviar", feito: false },
+      ],
+    );
+    assert.deepEqual(lerChecklist(null), []);
+  });
+});

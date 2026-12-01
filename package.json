@@ -6,7 +6,9 @@
   "private": true,
   "scripts": {
     "db": "docker compose up -d --wait",
-    "dev": "pnpm db && pnpm --parallel --filter @zen/api --filter @zen/web dev",
+    "migrate": "pnpm --filter @zen/db db:migrate",
+    "dev": "pnpm db && pnpm migrate && pnpm --parallel --filter @zen/api --filter @zen/web dev",
+    "build": "pnpm db && pnpm migrate && pnpm --filter @zen/web build",
     "format": "biome format --write",
     "lint": "biome lint",
     "check": "biome check"

@@ -60,11 +60,21 @@ export type Origem = {
 
 /** Formatos das rotas do apps/api (contrato no @zen/shared). */
 export type {
+  AlteracaoTarefa,
+  Atribuicao,
   CalculoSimples,
+  ClienteCadastro,
+  ClienteLista,
+  ClienteResumo,
+  Colaborador,
+  ConsultaCnpj,
+  DadosCliente,
   DebitoParcelado,
+  ItemChecklist as ItemChecklistT,
   MesSimples,
   NfseResumo,
   PagamentoParcelaResumo,
+  PainelTarefas,
   ParcelamentoDetalhado,
   ParcelamentoResumo,
   ParcelamentosDoCliente,
@@ -72,6 +82,9 @@ export type {
   PedidoCalculoSimples,
   QuadroSimples,
   RespostaErroIntegra,
+  ResultadoGeracaoTarefas,
+  ServicoCatalogo,
   SimplesDoCliente,
   SimplesResumo,
+  Tarefa,
 } from "@zen/shared";

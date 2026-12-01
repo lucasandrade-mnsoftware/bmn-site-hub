@@ -149,12 +149,24 @@ export async function cnpjsSemCadastro(db: Db, cnpjs: string[]): Promise<string[
   return cnpjs.filter((c) => !tem.has(c));
 }
 
-/** Grava ou atualiza o cadastro (vindo do Zen). */
+/** Colunas que são do Zen: o sync sempre sobrescreve. */
+const COLUNAS_DO_ZEN = new Set(["codigo", "regime", "grupos"]);
+
+/**
+ * Grava ou atualiza o cadastro vindo do Zen. O painel manda: nas colunas que o usuário
+ * edita, o Zen só preenche o que está vazio (coalesce). Código, regime e grupos do Zen
+ * são sempre atualizados.
+ */
 export async function gravarCliente(db: Db, linha: NovoCliente): Promise<void> {
-  await db
-    .insert(clientes)
-    .values(linha)
-    .onConflictDoUpdate({ target: clientes.cnpj, set: atualizarComExcluded(clientes, ["cnpj"]) });
+  const set: Record<string, SQL> = { sincronizadoEm: sql`now()` };
+  for (const [nome, valor] of Object.entries(linha)) {
+    if (nome === "cnpj" || valor === undefined) continue;
+    const col = snake(nome);
+    set[nome] = COLUNAS_DO_ZEN.has(nome)
+      ? sql.raw(`excluded."${col}"`)
+      : sql.raw(`coalesce("clientes"."${col}", excluded."${col}")`);
+  }
+  await db.insert(clientes).values(linha).onConflictDoUpdate({ target: clientes.cnpj, set });
 }
 
 /**

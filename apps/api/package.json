@@ -14,7 +14,8 @@
     "@zen/dfe-client": "workspace:*",
     "@zen/shared": "workspace:*",
     "drizzle-orm": "catalog:",
-    "fastify": "^5.12.8"
+    "fastify": "^5.12.8",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

@@ -13,6 +13,7 @@ import {
   IconePainel,
   IconeParcelamento,
   IconeSimples,
+  IconeTarefas,
 } from "./icones";
 
 type Icone = ComponentType<SVGProps<SVGSVGElement>>;
@@ -26,6 +27,7 @@ type Grupo = {
 
 const ITENS: (ItemLink | Grupo)[] = [
   { href: "/", rotulo: "Visão geral", Icone: IconePainel },
+  { href: "/tarefas", rotulo: "Tarefas", Icone: IconeTarefas },
   { href: "/certidoes", rotulo: "Certidões", Icone: IconeCertidao },
   {
     rotulo: "Notas",

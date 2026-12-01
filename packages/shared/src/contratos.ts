@@ -2,7 +2,9 @@
  * Contrato entre o apps/api e o apps/web: o formato JSON que cada rota devolve.
  * Só tipos, sem código. Datas em texto ISO (o JSON não tem Date).
  */
+import type { Regime } from "./clientes.ts";
 import type { SistemaParcelamento } from "./parcelamento.ts";
+import type { BaixaAutomatica, Departamento, Recorrencia, StatusTarefa } from "./tarefas.ts";
 
 /** GET /nfse: uma NFS-e vista por um cliente do escritório (sem o XML). */
 export type NfseResumo = {
@@ -200,4 +202,200 @@ export type CalculoSimples = {
   total: number;
   /** Avisos da Receita (ex.: entrega fora do prazo gera multa). */
   avisos: string[];
+};
+
+// ---------------------------------------------------------------------------
+// Tarefas do escritório (agenda de serviços e obrigações)
+// ---------------------------------------------------------------------------
+
+/** GET /equipe */
+export type Colaborador = {
+  id: number;
+  nome: string;
+  email: string | null;
+  departamento: Departamento;
+  ativo: boolean;
+};
+
+/** GET /servicos: um serviço ou obrigação do catálogo. */
+export type ServicoCatalogo = {
+  id: number;
+  codigo: string;
+  nome: string;
+  departamento: Departamento;
+  recorrencia: Recorrencia;
+  /** Meses depois da competência em que vence (0 = no mesmo mês). */
+  mesesAposCompetencia: number;
+  /** Dia do vencimento (dia maior que o mês = último dia). */
+  diaPrazo: number;
+  /** Só anual: mês da competência que gera a tarefa. */
+  mesCompetenciaAnual: number | null;
+  /** Passo a passo copiado para cada tarefa gerada. */
+  checklist: string[];
+  baixaAutomatica: BaixaAutomatica | null;
+  ativo: boolean;
+};
+
+/** GET /clientes: cadastro mínimo para escolher clientes nas telas. */
+export type ClienteResumo = {
+  cnpj: string;
+  nome: string;
+  cidade: string | null;
+  estado: string | null;
+};
+
+/** GET /atribuicoes: o cliente tem o serviço, com um responsável. */
+export type Atribuicao = {
+  cliente: string;
+  clienteNome: string | null;
+  servicoId: number;
+  responsavelId: number | null;
+  ativo: boolean;
+};
+
+export type ItemChecklist = { texto: string; feito: boolean };
+
+/** Uma tarefa: um serviço de um cliente numa competência. */
+export type Tarefa = {
+  id: number;
+  cliente: string;
+  clienteNome: string | null;
+  servicoId: number;
+  servicoNome: string;
+  departamento: Departamento;
+  /** AAAA-MM */
+  competencia: string;
+  /** AAAA-MM-DD */
+  prazo: string;
+  responsavelId: number | null;
+  responsavelNome: string | null;
+  status: StatusTarefa;
+  checklist: ItemChecklist[];
+  observacao: string | null;
+  /** ISO com hora. */
+  concluidaEm: string | null;
+  /** Nome de quem concluiu, ou a origem da baixa automática. */
+  concluidaPor: string | null;
+  /** Se o serviço tem baixa automática (e qual). */
+  baixaAutomatica: BaixaAutomatica | null;
+};
+
+/** GET /tarefas?competencia=AAAA-MM */
+export type PainelTarefas = {
+  competencia: string;
+  /** Competências que já têm tarefas, mais recentes primeiro. */
+  competencias: string[];
+  tarefas: Tarefa[];
+};
+
+/** POST /tarefas/gerar */
+export type ResultadoGeracaoTarefas = {
+  competencia: string;
+  criadas: number;
+  /** Concluídas agora pela baixa automática. */
+  baixadas: number;
+};
+
+/** PATCH /tarefas/:id (só os campos enviados mudam). */
+export type AlteracaoTarefa = {
+  status?: StatusTarefa;
+  responsavelId?: number | null;
+  checklist?: ItemChecklist[];
+  observacao?: string | null;
+  /** Quem está alterando (nome); vira concluidaPor ao concluir. Até haver login. */
+  autor?: string;
+};
+
+// ---------------------------------------------------------------------------
+// Cadastro de clientes
+// ---------------------------------------------------------------------------
+
+/** GET /clientes: linha da lista (compatível com ClienteResumo). */
+export type ClienteLista = ClienteResumo & {
+  nomeFantasia: string | null;
+  regimeTributario: Regime | null;
+  ativo: boolean;
+  procuracaoEcac: boolean;
+  autXml: boolean;
+  /** Veio do Zen (tem código) ou foi cadastrado no painel. */
+  doZen: boolean;
+};
+
+/** Campos que o painel edita. Datas em AAAA-MM-DD; nulo = não informado. */
+export type DadosCliente = {
+  nome: string;
+  nomeFantasia: string | null;
+  inscricaoEstadual: string | null;
+  inscricaoMunicipal: string | null;
+  email: string | null;
+  telefone: string | null;
+  logradouro: string | null;
+  numero: string | null;
+  complemento: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  estado: string | null;
+  cep: string | null;
+  municipioIbge: string | null;
+  situacaoCadastral: string | null;
+  dataAbertura: string | null;
+  cnae: string | null;
+  cnaeDescricao: string | null;
+  regimeTributario: Regime | null;
+  temFuncionarios: boolean | null;
+  contribuinteIcms: boolean | null;
+  contribuinteIss: boolean | null;
+  procuracaoEcac: boolean;
+  procuracaoEcacValidade: string | null;
+  procuracaoAdn: boolean;
+  autXml: boolean;
+  certificadoValidade: string | null;
+  ativo: boolean;
+  dataEntrada: string | null;
+  dataSaida: string | null;
+  responsavelFiscalId: number | null;
+  responsavelPessoalId: number | null;
+  responsavelContabilId: number | null;
+  emailEnvio: string | null;
+  whatsappEnvio: string | null;
+  observacoes: string | null;
+};
+
+/** GET /clientes/:cnpj */
+export type ClienteCadastro = DadosCliente & {
+  cnpj: string;
+  /** Código no Zen; nulo se cadastrado no painel. */
+  codigoZen: string | null;
+  /** ISO com hora: última consulta à Receita gravada. */
+  receitaConsultadaEm: string | null;
+};
+
+/**
+ * GET /receita/cnpj/:cnpj: dados públicos para preencher o formulário (nada é gravado).
+ * A fonte é trocável (hoje BrasilAPI; depois SERPRO).
+ */
+export type ConsultaCnpj = Pick<
+  DadosCliente,
+  | "nome"
+  | "nomeFantasia"
+  | "email"
+  | "telefone"
+  | "logradouro"
+  | "numero"
+  | "complemento"
+  | "bairro"
+  | "cidade"
+  | "estado"
+  | "cep"
+  | "municipioIbge"
+  | "situacaoCadastral"
+  | "dataAbertura"
+  | "cnae"
+  | "cnaeDescricao"
+> & {
+  cnpj: string;
+  regimeSugerido: Regime | null;
+  /** Por que esse regime foi sugerido. */
+  motivoRegime: string | null;
+  fonte: string;
 };

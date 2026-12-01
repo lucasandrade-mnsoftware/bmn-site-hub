@@ -122,6 +122,33 @@ NFC-e não passa pelo NFeDistribuicaoDFe. As opções reais são:
 
 Por isso a NFC-e ficou fora do `dfe-client`.
 
+### Como o Zen captura NFC-e (documentação oficial, consultada em 23/11/2026)
+
+Só o **Novo Zen** captura NFC-e, e só pelo "DF-e Estadual" (portal ou webservice de cada
+SEFAZ). Página "DFe Estadual" e uma página por estado em
+`docs.questor.com.br/pt-br/Produtos/Questor_NovoZen/q-drive/dfe-novozen/`:
+
+| UF | Método (como a Questor descreve) | Credencial |
+| -- | -------------------------------- | ---------- |
+| DF | Raspagem do site (Agência Net) | certificado da empresa ou com procuração |
+| GO | Raspagem do site | usuário e senha do contador |
+| RJ | Raspagem do site (Fisco Fácil, extração assíncrona, 10 dias de atraso) | certificado do contador com procuração na SEFAZ-RJ, ou da empresa |
+| RS | **Webservice oficial** "Download XML para Contabilistas", por NSU | e-CPF do contador autorizado no e-CAC RS |
+| SC | **Webservice oficial** `DistribuicaoNfceDownload.asmx` (`nfceDownloadContab`), por NSU | certificado do contabilista, vínculo no S@T e procuração no DTEC |
+| SP | **Webservice** da SEFAZ-SP, por NSU | e-CNPJ da própria empresa |
+
+- **Pernambuco não está na lista**: o Zen não captura NFC-e de PE pela SEFAZ.
+- Para volume alto, a própria Questor recomenda o **Questor Connect** lendo a pasta do
+  sistema de caixa do cliente; e há importação manual de XML (até 20 mil por vez no Novo Zen).
+- **SEFAZ-PE:** o download existe só no portal e-Fisco (Tributário → Notas Fiscais →
+  Documentos Fiscais Eletrônicos → Download de NFC-e), com certificado da empresa ou do
+  contador (e-CPF) cadastrado. Não achamos webservice. Automatizar seria raspagem do
+  portal, como o Zen faz em DF, GO e RJ.
+- Na mesma documentação do Novo Zen, a captura de **NFS-e Nacional aceita certificado de
+  terceiro com procuração eletrônica** ("Solicite que a empresa cadastre a procuração
+  eletrônica para o serviço da NFS-e ao titular do certificado"), e o CT-e nacional
+  aceita "certificado por procuração/outorga (vinculado à contabilidade)".
+
 ## Convivência com o Zen (Q-Drive)
 
 Confirmado em produção em 16/11/2026:
@@ -265,12 +292,54 @@ Pesquisa de 19/11/2026. Código em `packages/dfe-client/src/pgdasd.ts`.
   (liberada não conta), atrasada (sem declaração após o dia 20 do mês seguinte, sem
   ajuste de feriados), a declarar, futuro.
 
+## Certidões (CND): pesquisa de 23/11/2026
+
+| Certidão | API oficial? | Observação |
+| -------- | ------------ | ---------- |
+| **Federal (RFB/PGFN)** | **Sim: Consulta CND (SERPRO)** | Produto separado do Integra Contador, na Loja SERPRO, para empresas de qualquer porte; chaves próprias. Devolve a certidão válida mais recente (status 1) ou emite uma nova (status 2, 180 dias de validade), com o PDF em base64. Status 3/4: não emitida (pendência ou situação cadastral). Status 7 + `Chave`: em processamento, consultar de novo. Só 200 e 201 são cobrados. Não exige procuração (a certidão é pública). Preço por faixa de volume (contrato público de 2024: de R$ 0,84 a R$ 0,24 por consulta). Tem ambiente de demonstração gratuito. |
+| Federal: situação fiscal | Sim: SITFIS (Integra Contador) | Relatório de pendências RFB/PGFN, não é a certidão. Exige procuração. |
+| FGTS (CRF, Caixa) | Não encontrada | Consulta pública com captcha; o manual da Caixa v19 cita um serviço no Conectividade Social (não verificado). |
+| Trabalhista (CNDT, TST) | Não encontrada | Emissão gratuita no site do TST. |
+| Estadual (SEFAZ-PE) | Não encontrada | Emissão online no e-Fisco / PE.GOV. |
+| Municipal (Recife) | Não encontrada | Emissão online no Recife em Dia. |
+
+Para as que não têm API, existem intermediários pagos que automatizam os sites
+(InfoSimples tem CRF/FGTS, CNDT, SEFAZ-PE e Prefeitura do Recife; outros: DirectD,
+FiscalAPI, Netrin, Sintegrapi). É o mesmo modelo do Zen ("Automático" = robô).
+O próprio SERPRO publicou que acesso robotizado a dados públicos é arriscado.
+
 ## FGTS Digital
 
 Não há API oficial: o manual do FGTS Digital (v1.60, mai/2026) só tem webservice do
 eSocial, e a guia não passa pelo Integra Contador. As opções são automatizar o portal
 (robô próprio ou o serviço pago da InfoSimples, que exige mandar o certificado e a
 senha a cada chamada) ou controle manual. Decisão: ver depois.
+
+## Tarefas do escritório (inspirado no Tareffa)
+
+O Tareffa (Ottimizza, parceiro oficial da Questor) gera os serviços de cada cliente no mês,
+com agenda por colaborador, checklist, dashboard, baixa automática (um robô lê as guias em
+PDF geradas pelo Questor numa pasta, identifica empresa e guia, dá baixa e envia ao
+cliente) e envio por WhatsApp/e-mail com rastreio de download.
+
+No painel (etapa 1, nov/2026): catálogo de serviços com prazo e checklist, equipe,
+atribuição cliente × serviço com responsável, geração mensal, agenda com filtros e
+indicadores, e baixa automática pela Receita (PGDAS-D declarado, DAS pago). Próximas
+etapas: leitura das guias em PDF (como o robô do Tareffa), envio ao cliente e login.
+
+## Cadastro de clientes: consulta de CNPJ
+
+O cadastro é do painel; o Zen só completa campos vazios. Ao digitar o CNPJ, o painel busca
+os dados públicos (razão social, fantasia, endereço, CNAE, situação, abertura, opção pelo
+Simples/MEI e forma de tributação por ano) e preenche o formulário, que continua editável.
+
+- Hoje: BrasilAPI (`https://brasilapi.com.br/api/cnpj/v1/{cnpj}`), gratuita, sem chave,
+  espelho dos dados abertos da Receita (atualização mensal; pode atrasar). 404 = CNPJ
+  inexistente. Só o CNPJ sai do painel.
+- Depois: Consulta CNPJ do SERPRO (contratada, por consulta), como outra `FonteCnpj`.
+- O regime é sugestão: Simples/MEI pela opção vigente; senão a forma de tributação do ano
+  mais recente, que costuma vir com atraso (confira antes de salvar).
+- Inscrições estadual e municipal não vêm da Receita: digitação (ou Zen).
 
 ## Decisões em aberto
 
@@ -294,6 +363,11 @@ senha a cada chamada) ou controle manual. Decisão: ver depois.
    no e-CAC e definir em quais modalidades consultar cada cliente (cada consulta é cobrada).
 
 ## Fontes
+
+- [SERPRO – API Consulta CND (documentação)](https://apicenter.estaleiro.serpro.gov.br/documentacao/consulta-cnd/)
+- [SERPRO – Consulta CND: tipos retornados](https://apicenter.estaleiro.serpro.gov.br/documentacao/consulta-cnd/pt/tipos_retornados/)
+- [Loja SERPRO – Consulta CND](https://www.loja.serpro.gov.br/consultacnd)
+- [Contrato público com preços da Consulta CND (2024)](https://www.fomento.pr.gov.br/sites/default/arquivos_restritos/files/documento/2024-09/Inexigibilidade_02_24_Contrato_12_24_Consulta_CND_SERPRO.pdf)
 
 - [Integra Contador – PGDAS-D: gerar DAS](https://apicenter.estaleiro.serpro.gov.br/documentacao/api-integra-contador/pt/solucoes/integra-sn/pgdasd/servicos/gerar_das/)
 - [Integra Contador – PGDAS-D: entregar declaração (entrada)](https://apicenter.estaleiro.serpro.gov.br/documentacao/api-integra-contador/pt/solucoes/integra-sn/pgdasd/servicos/entregar_declaracao_mensal_entrada/)

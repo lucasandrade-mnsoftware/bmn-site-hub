@@ -17,7 +17,7 @@ Não crie os outros apps/packages sem pedido explícito.
 | Workspace              | Papel |
 | ---------------------- | ----- |
 | `apps/ingest`          | Sync agendado com pg-boss + rota de webhook do eDoc. **Único** lugar que conhece o token do Zen. |
-| `apps/api`             | Fastify: REST (`src/routes`), regras de negócio (`src/services`) e servidor MCP (`src/mcp`). Não tem o token do Zen. Lê do banco; a única chamada externa é ao Integra Contador (guias, PDFs e simulação do PGDAS-D), na hora. |
+| `apps/api`             | Fastify: REST (`src/routes`), regras de negócio (`src/services`) e servidor MCP (`src/mcp`). Não tem o token do Zen. Lê do banco; chamadas externas, na hora: Integra Contador (guias, PDFs e simulação do PGDAS-D) e consulta pública de CNPJ (BrasilAPI) para o cadastro. |
 | `apps/web`             | Next.js (App Router), só frontend. Busca dados no `apps/api` via Server Components. |
 | `packages/zen-client`  | Chamadas à API do Zen + normalização com zod. |
 | `packages/dfe-client`  | APIs oficiais com mTLS: distribuição de NF-e e CT-e (SOAP, SEFAZ), NFS-e (REST, ADN), parcelamentos do Simples/MEI e PGDAS-D (Integra Contador, SERPRO). |
@@ -133,6 +133,14 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   banco (cliente consultado, mês declarado, DAS do cliente). Estado do mês em
   `shared/src/simples.ts` (`estadoMesSimples`; prazo: dia 20 do mês seguinte).
 - FGTS Digital não tem API oficial (só o portal); fica para depois.
+- Tarefas (agenda do escritório, no estilo do Tareffa): `/tarefas` e `/tarefas/configurar`.
+  Regras puras em `shared/src/tarefas.ts` (prazo = dia X, N meses após a competência,
+  sem ajuste de feriado; trimestral nos meses 3/6/9/12; anual no mês configurado).
+  `POST /tarefas/gerar` cria as tarefas da competência (idempotente) e aplica a baixa
+  automática pelos dados do PGDAS-D (`simples_operacoes`). Sem login: "Estou como" fica no
+  navegador e vai como `autor`. O web chama a API pelo repasse `/painel-api/[...caminho]`,
+  que só aceita tarefas, equipe, servicos, atribuicoes, clientes e receita. Cliente inativo
+  não recebe tarefas novas.
 - Guia do parcelamento: o web chama os Route Handlers `/parcelamentos/[cnpj]/parcelas` e
   `/guia`, que repassam ao `apps/api` (POST, porque é cobrado). A API só chama o Integra se
   o banco tiver parcelamento ativo do cliente na modalidade; sem as variáveis `INTEGRA_*`,
@@ -158,12 +166,20 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   (último NSU por fonte e documento consultado) e `parcelamentos` (chave primária
   `cliente` + `sistema` + `numero`, detalhe em jsonb), `simples_operacoes` (declarações
   e DAS do PGDAS-D, chave `cliente` + `declaracao` + `numero`) e `simples_consultas`
-  (anos já consultados por cliente). camelCase no
+  (anos já consultados por cliente), `colaboradores`, `servicos` (catálogo, código único),
+  `cliente_servicos` (atribuição + responsável) e `tarefas` (única por cliente + serviço +
+  competência; checklist em jsonb). camelCase no
   TypeScript, snake_case no banco (`casing: "snake_case"`).
 - O `db` não importa o `zen-client`; a conversão dos tipos do Zen para linhas
   do banco é papel do `apps/ingest`.
-- O nome das empresas nas telas vem de `clientes` (cadastro do Zen). O
-  `sync:parcelamentos` busca no Zen os CNPJs que faltam; `sync:clientes` atualiza.
+- Cadastro de clientes (`/clientes`, `/clientes/novo`, `/clientes/[cnpj]`): **o painel manda**.
+  O `sync:clientes` (`gravarCliente`) só preenche campos vazios (coalesce); `codigo`,
+  `regime` e `grupos` são do Zen e sempre atualizados. O nome das empresas nas telas vem
+  de `clientes`; o `sync:parcelamentos` busca no Zen os CNPJs que faltam.
+- `GET /receita/cnpj/:cnpj` preenche o formulário e **não grava**. A fonte fica atrás de
+  `FonteCnpj` (`apps/api/src/services/receita-cnpj.ts`): hoje BrasilAPI (gratuita, dados
+  abertos da Receita); a Consulta CNPJ do SERPRO entra como outra implementação. O regime é
+  só sugestão (`sugerirRegime` em `shared/src/clientes.ts`); quem confirma é o usuário.
 - Mudou o schema? `db:generate` cria uma migration nova em `migrations/`
   (versionada, não editar à mão) e `db:migrate` aplica. Nunca altere uma
   migration já aplicada.
@@ -174,6 +190,9 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
 
 ```powershell
 pnpm install                                   # sempre na raiz
+pnpm dev                                       # Postgres + migrations pendentes + api e web
+pnpm build                                     # Postgres + migrations pendentes + build do web
+pnpm migrate                                   # só aplica as migrations pendentes
 pnpm -r typecheck                              # todos os pacotes
 pnpm -r test                                   # node:test
 pnpm check                                     # Biome (format + lint + imports)
@@ -188,7 +207,7 @@ pnpm --filter @zen/db db:studio                # navegador de tabelas do Drizzle
 pnpm --filter @zen/ingest sync:nfse --cnpj <CNPJ> [--cnpj <outro>]  # ADN → banco
 pnpm --filter @zen/ingest sync:parcelamentos --cnpj <CNPJ> [--sistema PARCSN] # Integra → banco
 pnpm --filter @zen/ingest sync:parcelamentos --trial   # demonstração do SERPRO, sem contrato
-pnpm --filter @zen/ingest sync:clientes --cnpj <CNPJ>   # cadastro (nome) do Zen → clientes
+pnpm --filter @zen/ingest sync:clientes --cnpj <CNPJ>   # Zen → clientes (só preenche campos vazios)
 pnpm --filter @zen/ingest sync:simples --cnpj <CNPJ> [--ano 2026]  # PGDAS-D → banco (1 consulta/ano)
 pnpm --filter @zen/ingest sync:simples --trial   # demonstração do SERPRO (ano 2018)
 pnpm --filter @zen/dfe-client probe --servico nfe|cte|nfse --cnpj <CNPJ> [--uf PE] [--ambiente ...] [--nsu N]

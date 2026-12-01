@@ -14,14 +14,20 @@ import {
   ORIGEM_EXEMPLO,
 } from "./dados-exemplo";
 import type {
+  Atribuicao,
   Certidao,
   Cliente,
+  ClienteCadastro,
+  ClienteLista,
+  Colaborador,
   DocumentoFiscal,
   NfseResumo,
   Origem,
+  PainelTarefas,
   ParcelamentoResumo,
   ParcelamentosDoCliente,
   QuadroSimples,
+  ServicoCatalogo,
   SimplesDoCliente,
 } from "./tipos";
 
@@ -79,4 +85,36 @@ export async function simplesDoCliente(
     if (erro instanceof Error && /respondeu 404/.test(erro.message)) return null;
     throw erro;
   }
+}
+
+/** Tarefas da competência (sem competência: a mais recente com tarefas). */
+export async function painelTarefas(competencia?: string): Promise<PainelTarefas> {
+  return buscarApi<PainelTarefas>(competencia ? `/tarefas?competencia=${competencia}` : "/tarefas");
+}
+
+export async function listarEquipe(): Promise<Colaborador[]> {
+  return buscarApi<Colaborador[]>("/equipe");
+}
+
+export async function listarServicos(): Promise<ServicoCatalogo[]> {
+  return buscarApi<ServicoCatalogo[]>("/servicos");
+}
+
+/** Cadastro real de clientes (painel; o Zen só completa o que está vazio). Ativos primeiro. */
+export async function listarClientesCadastrados(): Promise<ClienteLista[]> {
+  return buscarApi<ClienteLista[]>("/clientes");
+}
+
+/** Ficha completa de um cliente. null se não estiver no cadastro. */
+export async function obterCliente(cnpj: string): Promise<ClienteCadastro | null> {
+  try {
+    return await buscarApi<ClienteCadastro>(`/clientes/${encodeURIComponent(cnpj)}`);
+  } catch (erro) {
+    if (erro instanceof Error && /respondeu (404|400)/.test(erro.message)) return null;
+    throw erro;
+  }
+}
+
+export async function listarAtribuicoes(): Promise<Atribuicao[]> {
+  return buscarApi<Atribuicao[]>("/atribuicoes");
 }

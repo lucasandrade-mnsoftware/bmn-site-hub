@@ -1,6 +1,7 @@
 /**
  * Cadastro de clientes do Zen (CRM) → linhas de `clientes`. Só conversão.
- * É daí que vem o nome da empresa nas telas: o Integra e a SEFAZ não devolvem razão social.
+ * Completa o cadastro do painel: o painel manda, e o Zen só preenche campos vazios
+ * (ver gravarCliente).
  */
 import type { NovoCliente } from "@zen/db";
 import type { Cliente } from "@zen/zen-client";
@@ -15,7 +16,7 @@ export function clienteParaLinha(c: Cliente): NovoCliente {
     email: c.email,
     telefone: c.telefone,
     logradouro: c.endereco.logradouro,
-    numero: c.endereco.numero,
+    numero: c.endereco.numero === null ? null : String(c.endereco.numero),
     complemento: c.endereco.complemento,
     bairro: c.endereco.bairro,
     cidade: c.endereco.cidade,

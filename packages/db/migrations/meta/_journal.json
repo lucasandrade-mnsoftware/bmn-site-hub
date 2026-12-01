@@ -29,6 +29,20 @@
       "when": 1795098743785,
       "tag": "0003_simples",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795523769685,
+      "tag": "0004_tarefas",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795607685889,
+      "tag": "0005_cadastro_clientes",
+      "breakpoints": true
     }
   ]
 }

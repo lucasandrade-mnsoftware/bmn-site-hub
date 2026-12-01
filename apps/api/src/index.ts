@@ -1,12 +1,14 @@
 /**
- * API do dashboard. Lê do banco; a única chamada externa é ao Integra Contador, para
- * listar as parcelas em aberto e emitir a guia (DAS) na hora. Não conhece o token do Zen.
+ * API do dashboard. Lê do banco; chamadas externas: o Integra Contador (parcelas, guias,
+ * PGDAS-D) e a consulta pública de CNPJ (BrasilAPI) que preenche o cadastro de clientes.
+ * Não conhece o token do Zen.
  *
  *   pnpm --filter @zen/api dev     # recarrega ao salvar
  */
 import { readFile } from "node:fs/promises";
 import { createDb } from "@zen/db";
 import { type ClienteIntegra, criarAgente, criarIntegra, transporteHttps } from "@zen/dfe-client";
+import { fonteBrasilApi } from "./services/receita-cnpj.ts";
 import { criarServidor } from "./servidor.ts";
 
 const env = process.env;
@@ -51,7 +53,11 @@ async function montarIntegra(): Promise<{ integra: ClienteIntegra; fechar: () =>
 
 const { db, fechar } = createDb(DATABASE_URL);
 const integra = await montarIntegra();
-const app = criarServidor(db, { log: true, integra: integra?.integra });
+const app = criarServidor(db, {
+  log: true,
+  integra: integra?.integra,
+  fonteCnpj: fonteBrasilApi(),
+});
 app.addHook("onClose", async () => {
   integra?.fechar();
   await fechar();

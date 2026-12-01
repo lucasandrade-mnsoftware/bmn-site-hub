@@ -19,9 +19,11 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  serial,
   smallint,
   text,
   timestamp,
+  uniqueIndex,
   varchar,
 } from "drizzle-orm/pg-core";
 
@@ -38,24 +40,81 @@ const sincronizadoEm = () => timestamp({ withTimezone: true }).notNull().default
 // CRM
 // ---------------------------------------------------------------------------
 
+/** MEI, Simples, Lucro Presumido, Lucro Real ou outro (imune, isenta, arbitrado...). */
+export const regimeTributario = pgEnum("regime_tributario", [
+  "mei",
+  "simples",
+  "presumido",
+  "real",
+  "outro",
+]);
+
+/**
+ * Cadastro de clientes do escritório. O painel manda: Zen (sync:clientes) e Receita
+ * (consulta do CNPJ) só preenchem campos vazios, nunca sobrescrevem o que foi editado.
+ * Nulo em sim/não = ainda não informado.
+ */
 export const clientes = pgTable("clientes", {
   cnpj: documento().primaryKey(),
-  codigo: text().notNull(),
+  /** Código do cliente no Zen; nulo para quem foi cadastrado direto no painel. */
+  codigo: text(),
+  /** Razão social. */
   nome: text().notNull(),
+  nomeFantasia: text(),
   inscricaoEstadual: text(),
   inscricaoMunicipal: text(),
   email: text(),
   telefone: text(),
   logradouro: text(),
-  numero: integer(),
+  /** Texto: a Receita manda "SN". */
+  numero: text(),
   complemento: text(),
   bairro: text(),
   cidade: text(),
   estado: text(),
   cep: text(),
+  /** Código IBGE do município (7 dígitos): NFS-e e regras municipais. */
+  municipioIbge: char({ length: 7 }),
   /** Código de regime do Zen; o significado ainda não foi confirmado (0 visto no probe). */
   regime: integer(),
   grupos: text().array().notNull().default(sql`'{}'::text[]`),
+
+  // Receita (consulta pública do CNPJ)
+  situacaoCadastral: text(),
+  dataAbertura: date(),
+  cnae: text(),
+  cnaeDescricao: text(),
+  /** Quando os dados da Receita foram consultados pela última vez. */
+  receitaConsultadaEm: timestamp({ withTimezone: true }),
+
+  // Tributação
+  regimeTributario: regimeTributario(),
+  temFuncionarios: boolean(),
+  contribuinteIcms: boolean(),
+  contribuinteIss: boolean(),
+
+  // Acessos da BMN aos dados do cliente
+  procuracaoEcac: boolean().notNull().default(false),
+  procuracaoEcacValidade: date(),
+  procuracaoAdn: boolean().notNull().default(false),
+  /** O emissor do cliente põe o CNPJ da BMN no autXML das notas de saída. */
+  autXml: boolean().notNull().default(false),
+  /** Validade do certificado A1 do cliente, se o escritório guarda um. */
+  certificadoValidade: date(),
+
+  // Escritório
+  ativo: boolean().notNull().default(true),
+  dataEntrada: date(),
+  dataSaida: date(),
+  responsavelFiscalId: integer().references(() => colaboradores.id),
+  responsavelPessoalId: integer().references(() => colaboradores.id),
+  responsavelContabilId: integer().references(() => colaboradores.id),
+
+  // Contatos para envio de guias e documentos
+  emailEnvio: text(),
+  whatsappEnvio: text(),
+  observacoes: text(),
+
   sincronizadoEm: sincronizadoEm(),
 });
 
@@ -351,6 +410,105 @@ export const simplesConsultas = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Tarefas do escritório: equipe, catálogo de serviços, atribuições e tarefas
+// (regras de prazo e recorrência em @zen/shared, tarefas.ts)
+// ---------------------------------------------------------------------------
+
+export const departamento = pgEnum("departamento", [
+  "fiscal",
+  "pessoal",
+  "contabil",
+  "societario",
+  "outro",
+]);
+export const recorrencia = pgEnum("recorrencia", ["mensal", "trimestral", "anual"]);
+export const statusTarefa = pgEnum("status_tarefa", [
+  "pendente",
+  "em_andamento",
+  "concluida",
+  "dispensada",
+]);
+export const baixaAutomatica = pgEnum("baixa_automatica", ["pgdas_declarado", "das_pago"]);
+
+/** Quem recebe as tarefas. Sem login por enquanto: o e-mail ligará à conta depois. */
+export const colaboradores = pgTable("colaboradores", {
+  id: serial().primaryKey(),
+  nome: text().notNull(),
+  email: text(),
+  departamento: departamento().notNull(),
+  ativo: boolean().notNull().default(true),
+  criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Catálogo de serviços e obrigações (PGDAS-D, DCTFWeb, folha...). */
+export const servicos = pgTable(
+  "servicos",
+  {
+    id: serial().primaryKey(),
+    /** Identificador estável (ex.: "PGDASD"); o catálogo padrão usa esses códigos. */
+    codigo: text().notNull(),
+    nome: text().notNull(),
+    departamento: departamento().notNull(),
+    recorrencia: recorrencia().notNull(),
+    mesesAposCompetencia: smallint().notNull(),
+    diaPrazo: smallint().notNull(),
+    /** Só anual: mês da competência que gera a tarefa. */
+    mesCompetenciaAnual: smallint(),
+    checklist: text().array().notNull().default(sql`'{}'::text[]`),
+    baixaAutomatica: baixaAutomatica(),
+    ativo: boolean().notNull().default(true),
+  },
+  (t) => [uniqueIndex("servicos_codigo_idx").on(t.codigo)],
+);
+
+/** Qual cliente tem qual serviço, e quem cuida dele. */
+export const clienteServicos = pgTable(
+  "cliente_servicos",
+  {
+    cliente: documento().notNull(),
+    servicoId: integer()
+      .notNull()
+      .references(() => servicos.id),
+    responsavelId: integer().references(() => colaboradores.id),
+    ativo: boolean().notNull().default(true),
+  },
+  (t) => [primaryKey({ columns: [t.cliente, t.servicoId] })],
+);
+
+/** Um serviço de um cliente numa competência. Gerada pelo POST /tarefas/gerar. */
+export const tarefas = pgTable(
+  "tarefas",
+  {
+    id: serial().primaryKey(),
+    cliente: documento().notNull(),
+    servicoId: integer()
+      .notNull()
+      .references(() => servicos.id),
+    /** AAAA-MM */
+    competencia: char({ length: 7 }).notNull(),
+    prazo: date().notNull(),
+    responsavelId: integer().references(() => colaboradores.id),
+    status: statusTarefa().notNull().default("pendente"),
+    /** [{ texto, feito }], copiado do catálogo na geração. */
+    checklist: jsonb().notNull().default(sql`'[]'::jsonb`),
+    observacao: text(),
+    concluidaEm: timestamp({ withTimezone: true }),
+    /** Nome de quem concluiu ou "Automática: …". */
+    concluidaPor: text(),
+    criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    atualizadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("tarefas_cliente_servico_competencia_idx").on(
+      t.cliente,
+      t.servicoId,
+      t.competencia,
+    ),
+    index("tarefas_competencia_idx").on(t.competencia),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // Tipos das linhas
 // ---------------------------------------------------------------------------
 
@@ -369,3 +527,6 @@ export type ParcelamentoLinha = typeof parcelamentos.$inferSelect;
 export type NovoParcelamento = typeof parcelamentos.$inferInsert;
 export type SimplesOperacaoLinha = typeof simplesOperacoes.$inferSelect;
 export type NovaSimplesOperacao = typeof simplesOperacoes.$inferInsert;
+export type ColaboradorLinha = typeof colaboradores.$inferSelect;
+export type ServicoLinha = typeof servicos.$inferSelect;
+export type TarefaLinha = typeof tarefas.$inferSelect;
