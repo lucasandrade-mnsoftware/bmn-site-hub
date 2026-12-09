@@ -613,6 +613,43 @@ export const enviosGuia = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Login do painel: usuários e sessões
+// ---------------------------------------------------------------------------
+
+/** Usuário do painel. A senha fica só como hash scrypt (formato em apps/api/src/services/senha.ts). */
+export const usuarios = pgTable(
+  "usuarios",
+  {
+    id: serial().primaryKey(),
+    /** Sempre em minúsculas. */
+    email: text().notNull(),
+    nome: text().notNull(),
+    senhaHash: text().notNull(),
+    ativo: boolean().notNull().default(true),
+    criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    ultimoLogin: timestamp({ withTimezone: true }),
+  },
+  (t) => [uniqueIndex("usuarios_email_idx").on(t.email)],
+);
+
+/**
+ * Sessão de login. O navegador guarda o token; aqui fica só o SHA-256 dele, para um
+ * vazamento do banco não dar acesso a ninguém.
+ */
+export const sessoes = pgTable(
+  "sessoes",
+  {
+    tokenHash: char({ length: 64 }).primaryKey(),
+    usuarioId: integer()
+      .notNull()
+      .references(() => usuarios.id, { onDelete: "cascade" }),
+    criadaEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    expiraEm: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index("sessoes_usuario_idx").on(t.usuarioId)],
+);
+
+// ---------------------------------------------------------------------------
 // Tipos das linhas
 // ---------------------------------------------------------------------------
 
@@ -637,4 +674,5 @@ export type ColaboradorLinha = typeof colaboradores.$inferSelect;
 export type ServicoLinha = typeof servicos.$inferSelect;
 export type SincronizacaoLinha = typeof sincronizacoes.$inferSelect;
 export type EnvioGuiaLinha = typeof enviosGuia.$inferSelect;
+export type UsuarioLinha = typeof usuarios.$inferSelect;
 export type TarefaLinha = typeof tarefas.$inferSelect;

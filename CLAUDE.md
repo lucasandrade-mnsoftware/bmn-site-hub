@@ -144,8 +144,8 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   Regras puras em `shared/src/tarefas.ts` (prazo = dia X, N meses após a competência,
   sem ajuste de feriado; trimestral nos meses 3/6/9/12; anual no mês configurado).
   `POST /tarefas/gerar` cria as tarefas da competência (idempotente) e aplica a baixa
-  automática pelos dados do PGDAS-D (`simples_operacoes`). Sem login: "Estou como" fica no
-  navegador e vai como `autor`. O web chama a API pelo repasse `/painel-api/[...caminho]`,
+  automática pelos dados do PGDAS-D (`simples_operacoes`). "Estou como" ainda fica no
+  navegador e vai como `autor` (o login existe, mas não está ligado às tarefas). O web chama a API pelo repasse `/painel-api/[...caminho]`,
   que só aceita tarefas, equipe, servicos, atribuicoes, clientes e receita. Cliente inativo
   não recebe tarefas novas.
 - Guia do parcelamento: o web chama os Route Handlers `/parcelamentos/[cnpj]/parcelas` e
@@ -183,7 +183,7 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   (anos já consultados por cliente), `colaboradores`, `servicos` (catálogo, código único),
   `cliente_servicos` (atribuição + responsável) e `tarefas` (única por cliente + serviço +
   competência; checklist em jsonb), `envios_guia` (envio mensal da guia de parcelamento),
-  `sincronizacoes` (pedidos de sync de cliente com o Zen),
+  `usuarios`/`sessoes` (login), `sincronizacoes` (pedidos de sync de cliente com o Zen),
   `nfse_zen` (NFS-e do Zen, chave `cliente` + `zen_id`; as
   tabelas `nfse`/`nfse_eventos` são do ADN, parado e sem dados). camelCase no
   TypeScript, snake_case no banco (`casing: "snake_case"`).
@@ -210,6 +210,14 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   `ENVIO_GUIAS_MODO=real`, tudo vai para `EVOLUTION_NUMERO_ENSAIO`. Contato do cliente: campo
   "WhatsApp para envio" do cadastro. Variáveis: `EVOLUTION_URL`, `EVOLUTION_INSTANCIA`,
   `EVOLUTION_TOKEN` (nunca em log), além das `INTEGRA_*`.
+- **Login**: tabelas `usuarios` (senha só como hash scrypt, `apps/api/src/services/senha.ts`) e
+  `sessoes` (só o SHA-256 do token; 12 h). A API exige `Authorization: Bearer` em toda rota menos
+  `/saude` e `/auth/entrar` (`criarServidor({ sessao })`; os testes montam sem). O web guarda o
+  token no cookie httpOnly `bmn_sessao` (`/login`, `/login/entrar`, `/sair`), repassa em
+  `buscarApi`/`repassarApi` e volta para `/login` no 401; `proxy.ts` só faz a checagem otimista.
+  Páginas que capturam erro da API chamam `unstable_rethrow` para o redirecionamento passar.
+  Usuários: `pnpm --filter @zen/api usuario:criar|usuario:senha|usuario:desativar` (senha pedida
+  na hora, nunca em argumento). Senha nunca vai para código, log ou repositório.
 - `GET /receita/cnpj/:cnpj` preenche o formulário e **não grava**. A fonte fica atrás de
   `FonteCnpj` (`apps/api/src/services/receita-cnpj.ts`): hoje BrasilAPI (gratuita, dados
   abertos da Receita); a Consulta CNPJ do SERPRO entra como outra implementação. O regime é
@@ -231,6 +239,7 @@ pnpm -r typecheck                              # todos os pacotes
 pnpm -r test                                   # node:test
 pnpm check                                     # Biome (format + lint + imports)
 pnpm --filter @zen/api dev                     # API em 127.0.0.1:3333 (precisa do Postgres)
+pnpm --filter @zen/api usuario:criar --email <email> --nome "<nome>"  # usuário do painel (pede a senha)
 pnpm --filter @zen/web dev
 pnpm --filter @zen/web build
 pnpm --filter @zen/zen-client probe --cnpj <CNPJ> --inicio AAAA-MM-DD --fim AAAA-MM-DD

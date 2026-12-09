@@ -84,6 +84,15 @@ export function BarraLateral() {
         </Suspense>
       </nav>
 
+      <form action="/sair" method="post" className="px-3 pb-3 lg:px-3 lg:pb-0">
+        <button
+          type="submit"
+          className="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+        >
+          Sair
+        </button>
+      </form>
+
       <p className="hidden px-6 py-6 text-xs leading-relaxed text-white/50 lg:block">
         Clareza fiscal para decidir.
         <br />

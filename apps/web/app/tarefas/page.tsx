@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { AgendaTarefas } from "@/components/agenda-tarefas";
@@ -45,7 +46,11 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/tarefas">[
   const competencia = competenciaDe((await searchParams).competencia);
   const resultado = await Promise.all([painelTarefas(competencia), listarEquipe()]).then(
     ([painel, equipe]) => ({ painel, equipe }),
-    (erro: unknown) => ({ erro }),
+    (erro: unknown) => {
+      // Deixa passar o redirecionamento para /login (sessão vencida).
+      unstable_rethrow(erro);
+      return { erro };
+    },
   );
 
   if ("erro" in resultado) {

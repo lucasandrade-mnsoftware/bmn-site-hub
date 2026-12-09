@@ -1,0 +1,16 @@
+# Nada de segredo, certificado ou dado de cliente na imagem.
+.env
+.env.*
+*.pfx
+*.p12
+cerificado-digital/
+probe-output/
+**/probe-output/
+graphify-out/
+.claude/
+.vscode/
+.git/
+**/node_modules/
+**/.next/
+**/scripts-tmp/
+docs/

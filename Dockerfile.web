@@ -1,0 +1,11 @@
+# Painel (Next.js). Único serviço exposto à internet; fala com a API pela rede interna
+# (variável API_URL, ex.: http://bmn-dashboard_api:3333).
+FROM node:24-slim
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+RUN corepack enable
+WORKDIR /app
+COPY . .
+RUN pnpm install --frozen-lockfile
+RUN pnpm --filter @zen/web build
+EXPOSE 3000
+CMD ["pnpm", "--filter", "@zen/web", "start"]

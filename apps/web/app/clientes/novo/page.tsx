@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { FormCliente } from "@/components/form-cliente";
@@ -36,7 +37,11 @@ export default function PaginaNovoCliente() {
 async function Conteudo() {
   const resultado = await listarEquipe().then(
     (equipe) => ({ equipe }),
-    (erro: unknown) => ({ erro }),
+    (erro: unknown) => {
+      // Deixa passar o redirecionamento para /login (sessão vencida).
+      unstable_rethrow(erro);
+      return { erro };
+    },
   );
   if ("erro" in resultado) {
     const { erro } = resultado;

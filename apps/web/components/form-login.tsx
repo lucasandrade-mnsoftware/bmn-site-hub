@@ -1,0 +1,83 @@
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+
+const campo =
+  "w-full rounded-lg border border-linha bg-white px-3 py-2.5 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
+
+export function FormLogin() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [entrando, setEntrando] = useState(false);
+
+  // Só volta para caminhos internos (evita redirecionar para outro site).
+  const para = params.get("para");
+  const destino = para?.startsWith("/") && !para.startsWith("//") ? para : "/";
+
+  async function entrar(e: React.FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    setEntrando(true);
+    try {
+      const r = await fetch("/login/entrar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, senha }),
+      });
+      if (!r.ok) {
+        const d = (await r.json().catch(() => null)) as { erro?: string } | null;
+        setErro(d?.erro ?? "Não foi possível entrar.");
+        return;
+      }
+      router.replace(destino);
+      router.refresh();
+    } catch {
+      setErro("Sem conexão com o painel.");
+    } finally {
+      setEntrando(false);
+    }
+  }
+
+  return (
+    <form onSubmit={entrar} className="mt-6 space-y-4">
+      <label className="block">
+        <span className="mb-1 block text-xs font-medium text-suave">E-mail</span>
+        <input
+          type="email"
+          autoComplete="username"
+          required
+          className={campo}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+      </label>
+      <label className="block">
+        <span className="mb-1 block text-xs font-medium text-suave">Senha</span>
+        <input
+          type="password"
+          autoComplete="current-password"
+          required
+          className={campo}
+          value={senha}
+          onChange={(e) => setSenha(e.target.value)}
+        />
+      </label>
+      {erro && (
+        <p role="alert" className="text-sm text-critico">
+          {erro}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={entrando}
+        className="w-full rounded-full bg-turquesa px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-oceano-claro disabled:opacity-60"
+      >
+        {entrando ? "Entrando…" : "Entrar"}
+      </button>
+    </form>
+  );
+}

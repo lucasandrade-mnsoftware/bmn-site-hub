@@ -1,7 +1,7 @@
 import { NOME_REGIME } from "@zen/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { CartaoSincronizacao } from "@/components/cartao-sincronizacao";
@@ -38,10 +38,17 @@ async function Conteudo({ params }: Pick<Props, "params">) {
     obterCliente(cnpj),
     listarEquipe(),
     // Sem o status não é motivo para falhar a página inteira.
-    sincronizacaoCliente(cnpj).catch(() => null),
+    sincronizacaoCliente(cnpj).catch((e: unknown) => {
+      unstable_rethrow(e);
+      return null;
+    }),
   ]).then(
     ([cliente, equipe, sincronizacao]) => ({ cliente, equipe, sincronizacao }),
-    (erro: unknown) => ({ erro }),
+    (erro: unknown) => {
+      // Deixa passar o redirecionamento para /login (sessão vencida).
+      unstable_rethrow(erro);
+      return { erro };
+    },
   );
   if ("erro" in resultado) {
     const { erro } = resultado;

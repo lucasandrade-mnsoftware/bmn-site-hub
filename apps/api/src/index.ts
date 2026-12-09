@@ -9,12 +9,15 @@
 import { readFile } from "node:fs/promises";
 import { createDb } from "@zen/db";
 import { type ClienteIntegra, criarAgente, criarIntegra, transporteHttps } from "@zen/dfe-client";
+import { validadorDeSessao } from "./services/autenticacao.ts";
 import { criarFilaPgBoss } from "./services/fila.ts";
 import { fonteBrasilApi } from "./services/receita-cnpj.ts";
 import { criarServidor } from "./servidor.ts";
 
 const env = process.env;
-const { DATABASE_URL, API_PORT = "3333" } = env;
+// Local: só 127.0.0.1. No container (Dockerfile), API_HOST=0.0.0.0 para a rede interna do
+// Easypanel; a API NÃO deve ser publicada na internet (só o web é).
+const { DATABASE_URL, API_PORT = "3333", API_HOST = "127.0.0.1" } = env;
 if (!DATABASE_URL) {
   console.error("Defina DATABASE_URL no .env.");
   process.exit(1);
@@ -65,6 +68,8 @@ const app = criarServidor(db, {
   integra: integra?.integra,
   fonteCnpj: fonteBrasilApi(),
   fila: fila?.fila,
+  // Login obrigatório em toda rota (menos /saude e /auth/entrar).
+  sessao: validadorDeSessao(db),
 });
 app.addHook("onClose", async () => {
   integra?.fechar();
@@ -72,8 +77,8 @@ app.addHook("onClose", async () => {
   await fechar();
 });
 
-// Só na máquina local enquanto não houver login.
-await app.listen({ host: "127.0.0.1", port: Number(API_PORT) });
+// Local: 127.0.0.1. No container: API_HOST=0.0.0.0, só na rede interna (login obrigatório).
+await app.listen({ host: API_HOST, port: Number(API_PORT) });
 
 for (const sinal of ["SIGINT", "SIGTERM"] as const) {
   process.once(sinal, () => void app.close().then(() => process.exit(0)));
