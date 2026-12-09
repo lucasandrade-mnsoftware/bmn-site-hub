@@ -239,8 +239,8 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   A SEFAZ/ADN (probe, sync:nfse) e os CLIs sync:simples/parcelamentos ainda leem o certificado do ambiente. Também dá para enviar no
   cadastro de cliente novo (opcional, enviado logo depois de criar) e na ficha do cliente (`GET /certificados?cliente=`).
 - `GET /receita/cnpj/:cnpj` preenche o formulário e **não grava**. A fonte fica atrás de
-  `FonteCnpj` (`apps/api/src/services/receita-cnpj.ts`): hoje BrasilAPI (gratuita, dados
-  abertos da Receita); a Consulta CNPJ do SERPRO entra como outra implementação. O regime é
+  `FonteCnpj` (`apps/api/src/services/receita-cnpj.ts`): hoje BrasilAPI com a Minha Receita (mesma base e formato) de reserva, porque a BrasilAPI
+  responde 403 ao IP da VPS (`fonteComReserva`); dados abertos da Receita; a Consulta CNPJ do SERPRO entra como outra implementação. O regime é
   só sugestão (`sugerirRegime` em `shared/src/clientes.ts`); quem confirma é o usuário.
 - Mudou o schema? `db:generate` cria uma migration nova em `migrations/`
   (versionada, não editar à mão) e `db:migrate` aplica. Nunca altere uma

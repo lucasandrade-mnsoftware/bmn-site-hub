@@ -152,3 +152,28 @@ describe("sincronização com o Zen (validações, sem banco)", () => {
     assert.equal(r.statusCode, 503);
   });
 });
+
+describe("fonteComReserva", () => {
+  it("indisponível na primeira: usa a reserva; 'não encontrado' não passa para a próxima", async () => {
+    const { FonteCnpjIndisponivel, fonteComReserva } = await import(
+      "../src/services/receita-cnpj.ts"
+    );
+    const recusa = async () => {
+      throw new FonteCnpjIndisponivel("BrasilAPI respondeu 403.");
+    };
+    const reserva = async () => deBrasilApi(brasilApi, "Minha Receita");
+    const c = await fonteComReserva(recusa, reserva)("11222333000181");
+    assert.match(c?.fonte ?? "", /Minha Receita/);
+
+    let chamou = false;
+    const naoAcha = async () => null;
+    const outra = async () => {
+      chamou = true;
+      return null;
+    };
+    assert.equal(await fonteComReserva(naoAcha, outra)("11222333000181"), null);
+    assert.equal(chamou, false);
+
+    await assert.rejects(fonteComReserva(recusa, recusa)("11222333000181"), /403/);
+  });
+});

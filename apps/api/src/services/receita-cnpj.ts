@@ -51,7 +51,7 @@ function juntarLogradouro(tipo: string | null, nome: string | null): string | nu
   return `${tipo} ${nome}`;
 }
 
-export function deBrasilApi(dado: unknown): ConsultaCnpj {
+export function deBrasilApi(dado: unknown, nomeFonte = "BrasilAPI"): ConsultaCnpj {
   const d = brasilApiSchema.parse(dado);
   const regime = sugerirRegime({
     mei: d.opcao_pelo_mei === true,
@@ -81,31 +81,72 @@ export function deBrasilApi(dado: unknown): ConsultaCnpj {
     cnaeDescricao: d.cnae_fiscal_descricao,
     regimeSugerido: regime.regime,
     motivoRegime: regime.motivo,
-    fonte: "BrasilAPI (dados abertos da Receita)",
+    fonte: `${nomeFonte} (dados abertos da Receita)`,
   };
 }
 
-/** Consulta na BrasilAPI. Só o CNPJ sai daqui (dado público). */
-export function fonteBrasilApi(opcoes: { timeoutMs?: number } = {}): FonteCnpj {
-  const { timeoutMs = 15_000 } = opcoes;
+/**
+ * Consulta uma API pública no formato da BrasilAPI (dados abertos da Receita). Só o CNPJ
+ * sai daqui (dado público). A Minha Receita é a base da própria BrasilAPI: mesmo formato.
+ */
+function fonteNoFormatoBrasilApi(
+  nome: string,
+  url: (cnpj: string) => string,
+  timeoutMs: number,
+): FonteCnpj {
   return async (cnpj) => {
     let r: Response;
     try {
-      r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`, {
-        headers: { Accept: "application/json" },
+      r = await fetch(url(cnpj), {
+        headers: { Accept: "application/json", "User-Agent": "painel-bmn/1.0" },
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (erro) {
-      throw new FonteCnpjIndisponivel("BrasilAPI fora do ar ou lenta.", { cause: erro });
+      throw new FonteCnpjIndisponivel(`${nome} fora do ar ou lenta.`, { cause: erro });
     }
     if (r.status === 404) return null;
-    if (!r.ok) throw new FonteCnpjIndisponivel(`BrasilAPI respondeu ${r.status}.`);
+    if (!r.ok) throw new FonteCnpjIndisponivel(`${nome} respondeu ${r.status}.`);
     try {
-      return deBrasilApi(await r.json());
+      return deBrasilApi(await r.json(), nome);
     } catch (erro) {
-      throw new FonteCnpjIndisponivel("BrasilAPI respondeu em formato inesperado.", {
+      throw new FonteCnpjIndisponivel(`${nome} respondeu em formato inesperado.`, {
         cause: erro,
       });
     }
+  };
+}
+
+export function fonteBrasilApi(opcoes: { timeoutMs?: number } = {}): FonteCnpj {
+  return fonteNoFormatoBrasilApi(
+    "BrasilAPI",
+    (c) => `https://brasilapi.com.br/api/cnpj/v1/${c}`,
+    opcoes.timeoutMs ?? 15_000,
+  );
+}
+
+export function fonteMinhaReceita(opcoes: { timeoutMs?: number } = {}): FonteCnpj {
+  return fonteNoFormatoBrasilApi(
+    "Minha Receita",
+    (c) => `https://minhareceita.org/${c}`,
+    opcoes.timeoutMs ?? 15_000,
+  );
+}
+
+/**
+ * Tenta as fontes em ordem: a próxima só entra se a anterior estiver indisponível (ex.: a
+ * BrasilAPI responde 403 para IPs de datacenter). "Não encontrado" (null) vale como resposta.
+ */
+export function fonteComReserva(...fontes: FonteCnpj[]): FonteCnpj {
+  return async (cnpj) => {
+    const motivos: string[] = [];
+    for (const fonte of fontes) {
+      try {
+        return await fonte(cnpj);
+      } catch (e) {
+        if (!(e instanceof FonteCnpjIndisponivel)) throw e;
+        motivos.push(e.message);
+      }
+    }
+    throw new FonteCnpjIndisponivel(motivos.join(" "));
   };
 }

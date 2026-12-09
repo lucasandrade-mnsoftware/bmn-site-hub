@@ -15,7 +15,7 @@ import {
 } from "@zen/dfe-client";
 import { validadorDeSessao } from "./services/autenticacao.ts";
 import { criarFilaPgBoss } from "./services/fila.ts";
-import { fonteBrasilApi } from "./services/receita-cnpj.ts";
+import { fonteBrasilApi, fonteComReserva, fonteMinhaReceita } from "./services/receita-cnpj.ts";
 import { criarServidor } from "./servidor.ts";
 
 const env = process.env;
@@ -72,7 +72,8 @@ console.warn("Infisical não configurado (INFISICAL_*): upload de certificados d
 const app = criarServidor(db, {
   log: true,
   integra: integra ?? undefined,
-  fonteCnpj: fonteBrasilApi(),
+  // BrasilAPI recusa (403) IPs de datacenter: a Minha Receita (mesma base) fica de reserva.
+  fonteCnpj: fonteComReserva(fonteBrasilApi(), fonteMinhaReceita()),
   fila: fila?.fila,
   cofre,
   // Login obrigatório em toda rota (menos /saude e /auth/entrar).
