@@ -16,7 +16,7 @@ Não crie os outros apps/packages sem pedido explícito.
 
 | Workspace              | Papel |
 | ---------------------- | ----- |
-| `apps/ingest`          | Sync agendado com pg-boss + rota de webhook do eDoc. **Único** lugar que conhece o token do Zen. |
+| `apps/ingest`          | Syncs (`sync:*`) e o **worker** da fila pg-boss (`src/worker.ts`, sobe no `pnpm dev`). **Único** lugar que conhece o token do Zen. |
 | `apps/api`             | Fastify: REST (`src/routes`), regras de negócio (`src/services`) e servidor MCP (`src/mcp`). Não tem o token do Zen. Lê do banco; chamadas externas, na hora: Integra Contador (guias, PDFs e simulação do PGDAS-D) e consulta pública de CNPJ (BrasilAPI) para o cadastro. |
 | `apps/web`             | Next.js (App Router), só frontend. Busca dados no `apps/api` via Server Components. |
 | `packages/zen-client`  | Chamadas à API do Zen + normalização com zod. |
@@ -182,7 +182,9 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   e DAS do PGDAS-D, chave `cliente` + `declaracao` + `numero`) e `simples_consultas`
   (anos já consultados por cliente), `colaboradores`, `servicos` (catálogo, código único),
   `cliente_servicos` (atribuição + responsável) e `tarefas` (única por cliente + serviço +
-  competência; checklist em jsonb), `nfse_zen` (NFS-e do Zen, chave `cliente` + `zen_id`; as
+  competência; checklist em jsonb), `envios_guia` (envio mensal da guia de parcelamento),
+  `sincronizacoes` (pedidos de sync de cliente com o Zen),
+  `nfse_zen` (NFS-e do Zen, chave `cliente` + `zen_id`; as
   tabelas `nfse`/`nfse_eventos` são do ADN, parado e sem dados). camelCase no
   TypeScript, snake_case no banco (`casing: "snake_case"`).
 - O `db` não importa o `zen-client`; a conversão dos tipos do Zen para linhas
@@ -191,6 +193,23 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   O `sync:clientes` (`gravarCliente`) só preenche campos vazios (coalesce); `codigo`,
   `regime` e `grupos` são do Zen e sempre atualizados. O nome das empresas nas telas vem
   de `clientes`; o `sync:parcelamentos` busca no Zen os CNPJs que faltam.
+- Cliente novo traz tudo do Zen sozinho: o `POST /clientes` grava uma linha em `sincronizacoes`
+  (`na_fila`) e publica na fila `sync-cliente` (pg-boss, no mesmo Postgres; nome e formato em
+  `shared/src/filas.ts`). O worker do ingest pega o pedido, traz cadastro (só vazios) e notas
+  desde 1º/jan do ano anterior (`sincronizarCliente`) e marca `ok`/`falhou`. A API só publica:
+  não tem o token. Fila com política `short` (um pedido esperando por CNPJ). Na ficha,
+  `/clientes/[cnpj]` mostra o status e o botão "Sincronizar com o Zen"
+  (`POST /clientes/:cnpj/sincronizar`). Simples e parcelamentos ficam fora (cobrados).
+- Envio mensal da guia de parcelamento (Simples/MEI) pelo WhatsApp: o worker agenda
+  `agenda-envio-guias` todo dia às 8h (Recife); no dia 10 (ou próximo dia útil,
+  `diaEnvioGuias`) enfileira um `envio-guia` por parcelamento ativo de cliente ativo. Cada um
+  lista as parcelas no Integra (as de meses anteriores = em atraso), emite a guia do mês e manda
+  PDF + mensagem (`mensagemGuia`, modelos aprovados em `shared/src/envio-guia.ts`) pela
+  Evolution API (`apps/ingest/src/evolution.ts`), com pausa de 20–60 s. Registro em
+  `envios_guia` (único por cliente + modalidade + mês + ensaio). **Padrão é ensaio**: sem
+  `ENVIO_GUIAS_MODO=real`, tudo vai para `EVOLUTION_NUMERO_ENSAIO`. Contato do cliente: campo
+  "WhatsApp para envio" do cadastro. Variáveis: `EVOLUTION_URL`, `EVOLUTION_INSTANCIA`,
+  `EVOLUTION_TOKEN` (nunca em log), além das `INTEGRA_*`.
 - `GET /receita/cnpj/:cnpj` preenche o formulário e **não grava**. A fonte fica atrás de
   `FonteCnpj` (`apps/api/src/services/receita-cnpj.ts`): hoje BrasilAPI (gratuita, dados
   abertos da Receita); a Consulta CNPJ do SERPRO entra como outra implementação. O regime é
@@ -205,7 +224,7 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
 
 ```powershell
 pnpm install                                   # sempre na raiz
-pnpm dev                                       # Postgres + migrations pendentes + api e web
+pnpm dev                                       # Postgres + migrations pendentes + api, web e worker
 pnpm build                                     # Postgres + migrations pendentes + build do web
 pnpm migrate                                   # só aplica as migrations pendentes
 pnpm -r typecheck                              # todos os pacotes
@@ -222,6 +241,8 @@ pnpm --filter @zen/db db:studio                # navegador de tabelas do Drizzle
 pnpm --filter @zen/ingest sync:nfse --cnpj <CNPJ> [--cnpj <outro>]  # ADN → banco
 pnpm --filter @zen/ingest sync:parcelamentos --cnpj <CNPJ> [--sistema PARCSN] # Integra → banco
 pnpm --filter @zen/ingest sync:parcelamentos --trial   # demonstração do SERPRO, sem contrato
+pnpm --filter @zen/ingest worker                # só o worker das filas (cliente novo → Zen; guias dia 10)
+pnpm --filter @zen/ingest envio:guias [--cnpj <CNPJ>] [--mes AAAA-MM]  # manda as guias do mês agora
 pnpm --filter @zen/ingest sync:clientes --cnpj <CNPJ>   # Zen → clientes (só preenche campos vazios)
 pnpm --filter @zen/ingest sync:notas [--cnpj <CNPJ>] [--inicio AAAA-MM-DD] [--fim ...] [--modelo nfe|nfce|cte|nfse]  # Q-Drive → banco
 pnpm --filter @zen/ingest sync:simples --cnpj <CNPJ> [--ano 2026]  # PGDAS-D → banco (1 consulta/ano)

@@ -138,7 +138,7 @@ export function QuadroSimplesAno({ quadro, hoje }: { quadro: QuadroSimples; hoje
       </ul>
       <p className="mt-3 text-xs text-apagado">
         “Sem DAS pago” inclui mês declarado sem imposto devido (não gera DAS). Prazo considerado:
-        dia 20 do mês seguinte, sem ajuste de feriados. Última consulta em{" "}
+        dia 20 do mês seguinte (ou o próximo dia útil, com feriados nacionais). Última consulta em{" "}
         {dataLocal(ultimaConsulta)}.
       </p>
     </>

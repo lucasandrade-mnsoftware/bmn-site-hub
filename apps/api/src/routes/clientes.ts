@@ -7,7 +7,9 @@ import {
   listarCadastro,
   obterCliente,
 } from "../services/clientes.ts";
+import type { FilaSync } from "../services/fila.ts";
 import { type FonteCnpj, FonteCnpjIndisponivel } from "../services/receita-cnpj.ts";
+import { pedirSincronizacao, ultimaSincronizacao } from "../services/sincronizacoes.ts";
 
 const DATA = "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$";
 
@@ -85,8 +87,14 @@ function ajustar<T extends Partial<DadosCliente>>(d: T): T {
 /**
  * Cadastro de clientes. O painel manda; o Zen só preenche o que estiver vazio.
  * `fonteCnpj` é a consulta pública de CNPJ (hoje BrasilAPI): só lê, nunca grava.
+ * `fila`: ao cadastrar, pede ao worker do ingest que traga do Zen cadastro e notas.
  */
-export function rotasClientes(app: FastifyInstance, db: Db, fonteCnpj?: FonteCnpj) {
+export function rotasClientes(
+  app: FastifyInstance,
+  db: Db,
+  fonteCnpj?: FonteCnpj,
+  fila?: FilaSync,
+) {
   app.get("/clientes", async () => listarCadastro(db));
 
   app.get<{ Params: { cnpj: string } }>(
@@ -125,7 +133,43 @@ export function rotasClientes(app: FastifyInstance, db: Db, fonteCnpj?: FonteCnp
         if (erroResponsavel(e)) return res.code(400).send({ erro: "Responsável não existe." });
         throw e;
       }
+      // Traz do Zen em segundo plano. Se a fila falhar, o cliente continua cadastrado.
+      if (fila) {
+        await pedirSincronizacao(db, fila, cnpj, "cadastro").catch((e) =>
+          req.log.warn({ motivo: (e as Error).message }, "fila de sincronização indisponível"),
+        );
+      }
       return res.code(201).send(await obterCliente(db, cnpj));
+    },
+  );
+
+  app.get<{ Params: { cnpj: string } }>(
+    "/clientes/:cnpj/sincronizacao",
+    { schema: { params: paramsCnpj } },
+    async (req, res) => {
+      const cnpj = documento(req.params.cnpj);
+      if (!cnpj) return res.code(400).send({ erro: "CPF/CNPJ inválido." });
+      const s = await ultimaSincronizacao(db, cnpj);
+      return s ?? res.code(404).send({ erro: "Este cliente ainda não foi sincronizado." });
+    },
+  );
+
+  // Botão "Sincronizar com o Zen" na ficha (reprocessar ou clientes antigos).
+  app.post<{ Params: { cnpj: string } }>(
+    "/clientes/:cnpj/sincronizar",
+    { schema: { params: paramsCnpj } },
+    async (req, res) => {
+      const cnpj = documento(req.params.cnpj);
+      if (!cnpj) return res.code(400).send({ erro: "CPF/CNPJ inválido." });
+      if (!fila) return res.code(503).send({ erro: "Fila de sincronização desligada." });
+      if (!(await obterCliente(db, cnpj))) {
+        return res.code(404).send({ erro: "Cliente não encontrado." });
+      }
+      try {
+        return res.code(202).send(await pedirSincronizacao(db, fila, cnpj, "botao"));
+      } catch {
+        return res.code(503).send({ erro: "Fila de sincronização indisponível agora." });
+      }
     },
   );
 

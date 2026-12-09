@@ -7,7 +7,7 @@
   "scripts": {
     "db": "docker compose up -d --wait",
     "migrate": "pnpm --filter @zen/db db:migrate",
-    "dev": "pnpm db && pnpm migrate && pnpm --parallel --filter @zen/api --filter @zen/web dev",
+    "dev": "pnpm db && pnpm migrate && pnpm --parallel --filter @zen/api --filter @zen/web --filter @zen/ingest dev",
     "build": "pnpm db && pnpm migrate && pnpm --filter @zen/web build",
     "format": "biome format --write",
     "lint": "biome lint",

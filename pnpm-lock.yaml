@@ -167,6 +167,9 @@ catalogs:
     '@biomejs/biome':
       specifier: 2.5.15
       version: 2.5.15
+    '@opentelemetry/api':
+      specifier: ^1.10.0
+      version: 1.10.0
     '@types/node':
       specifier: ^24.19.2
       version: 24.19.2
@@ -202,6 +205,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@opentelemetry/api':
+        specifier: 'catalog:'
+        version: 1.10.0
       '@zen/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -233,6 +239,9 @@ importers:
 
   apps/ingest:
     dependencies:
+      '@opentelemetry/api':
+        specifier: 'catalog:'
+        version: 1.10.0
       '@zen/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -301,6 +310,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@opentelemetry/api':
+        specifier: 'catalog:'
+        version: 1.10.0
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)

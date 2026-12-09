@@ -133,3 +133,22 @@ describe("GET /receita/cnpj/:cnpj", () => {
     assert.equal(fora.statusCode, 503);
   });
 });
+
+describe("sincronização com o Zen (validações, sem banco)", () => {
+  it("CNPJ inválido: 400", async () => {
+    for (const r of [
+      await criarServidor(semBanco).inject({ method: "GET", url: "/clientes/123/sincronizacao" }),
+      await criarServidor(semBanco).inject({ method: "POST", url: "/clientes/123/sincronizar" }),
+    ]) {
+      assert.equal(r.statusCode, 400);
+    }
+  });
+
+  it("sem fila configurada, o botão responde 503 sem tocar no banco", async () => {
+    const r = await criarServidor(semBanco).inject({
+      method: "POST",
+      url: `/clientes/${CNPJ}/sincronizar`,
+    });
+    assert.equal(r.statusCode, 503);
+  });
+});

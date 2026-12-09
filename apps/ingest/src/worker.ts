@@ -1,0 +1,113 @@
+/**
+ * Worker do ingest: fica rodando e consome as filas do pg-boss (no próprio Postgres).
+ * - "sync-cliente": a API publica quando um cliente é cadastrado (ou no botão "Sincronizar
+ *   com o Zen"); aqui, com o token do Zen, trazemos cadastro e notas.
+ * - "agenda-envio-guias": roda todo dia às 8h (Recife). No dia 10 (ou no próximo dia
+ *   útil) enfileira um "envio-guia" por parcelamento ativo; cada um emite a guia no Integra
+ *   e manda pelo WhatsApp (Evolution API), com pausa entre mensagens.
+ *
+ *   pnpm --filter @zen/ingest worker          # sobe junto no `pnpm dev` da raiz
+ *
+ * Usa ZEN_URL, ZEN_TOKEN e DATABASE_URL do .env; para o envio, INTEGRA_*, EVOLUTION_* e
+ * ENVIO_GUIAS_MODO (sem "real", tudo vai para EVOLUTION_NUMERO_ENSAIO). No console, só contagens e CNPJ mascarado.
+ */
+import { createDb } from "@zen/db";
+import {
+  diaEnvioGuias,
+  FILA_AGENDA_ENVIO_GUIAS,
+  FILA_ENVIO_GUIA,
+  FILA_SYNC_CLIENTE,
+  type PedidoEnvioGuia,
+  type PedidoSyncCliente,
+} from "@zen/shared";
+import { createZen } from "@zen/zen-client";
+import { PgBoss } from "pg-boss";
+import { rotuloCnpj } from "./cadastro-zen.ts";
+import { configurarEnvio, pausaEntreEnvios } from "./config-envio.ts";
+import { enviarGuia, pedidosDoMes } from "./envio-guias.ts";
+import { sincronizarCliente } from "./sincronizar-cliente.ts";
+
+const { ZEN_URL, ZEN_TOKEN, DATABASE_URL } = process.env;
+if (!ZEN_URL || !ZEN_TOKEN || !DATABASE_URL) {
+  console.error("Defina ZEN_URL, ZEN_TOKEN e DATABASE_URL no .env.");
+  process.exit(1);
+}
+
+const hojeRecife = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Recife" }).format(new Date());
+
+const { db, fechar } = createDb(DATABASE_URL);
+const configZen = { url: ZEN_URL, token: ZEN_TOKEN };
+const zen = createZen(configZen);
+
+const boss = new PgBoss(DATABASE_URL);
+// Erros internos do pg-boss (conexão, manutenção): mensagem só, sem a URL do banco.
+boss.on("error", (e) => console.error(`[fila] ${e.message}`));
+await boss.start();
+// "short": no máximo um pedido esperando por CNPJ (singletonKey); um segundo é descartado.
+if (!(await boss.getQueue(FILA_SYNC_CLIENTE))) {
+  await boss.createQueue(FILA_SYNC_CLIENTE, { policy: "short", retryLimit: 2, retryDelay: 60 });
+}
+
+// Um pedido por vez: o zen-client já respeita um intervalo mínimo entre requisições, e
+// várias sincronizações em paralelo só disputariam esse limite.
+await boss.work<PedidoSyncCliente>(FILA_SYNC_CLIENTE, { batchSize: 1 }, async (jobs) => {
+  for (const job of jobs) {
+    const rotulo = rotuloCnpj(job.data.cnpj);
+    console.log(`[fila] ${rotulo}: sincronizando desde ${job.data.desde} (${job.data.origem}).`);
+    const r = await sincronizarCliente({ db, zen, configZen, hoje: hojeRecife() }, job.data);
+    const n = r.notas;
+    console.log(
+      `[fila] ${rotulo}: pronto. Cadastro ${r.cadastro}; NF-e ${n.nfe}, NFC-e ${n.nfce}, ` +
+        `CT-e ${n.cte}, NFS-e ${n.nfse}; ${r.falhasNotas} mês(es) com falha.`,
+    );
+  }
+});
+console.log("[fila] Worker esperando pedidos de sincronização de clientes.");
+
+// ----- Envio mensal das guias de parcelamento
+const envio = await configurarEnvio(process.env);
+if (!envio.ok) {
+  console.warn(`[envio] Envio de guias desligado: ${envio.motivo}.`);
+} else {
+  for (const fila of [FILA_AGENDA_ENVIO_GUIAS, FILA_ENVIO_GUIA]) {
+    if (!(await boss.getQueue(fila))) {
+      // Um envio esperando por parcelamento e mês; nova tentativa em 10 min se falhar.
+      await boss.createQueue(fila, { policy: "short", retryLimit: 2, retryDelay: 600 });
+    }
+  }
+  // Todo dia às 8h; o próprio trabalho confere se hoje é o dia do envio.
+  await boss.schedule(FILA_AGENDA_ENVIO_GUIAS, "0 8 * * *", null, { tz: "America/Recife" });
+
+  await boss.work(FILA_AGENDA_ENVIO_GUIAS, async () => {
+    const hoje = hojeRecife();
+    const mes = hoje.slice(0, 7);
+    if (hoje !== diaEnvioGuias(mes)) return;
+    const pedidos = await pedidosDoMes(db, mes);
+    for (const p of pedidos) {
+      await boss.send(FILA_ENVIO_GUIA, p, { singletonKey: `${p.cnpj}:${p.sistema}:${p.mes}` });
+    }
+    console.log(`[envio] ${pedidos.length} guia(s) de ${mes} na fila. ${envio.aviso}`);
+  });
+
+  // Uma mensagem por vez, com pausa aleatória depois de cada envio.
+  await boss.work<PedidoEnvioGuia>(FILA_ENVIO_GUIA, { batchSize: 1 }, async (jobs) => {
+    for (const job of jobs) {
+      const rotulo = `${rotuloCnpj(job.data.cnpj)} ${job.data.sistema} ${job.data.mes}`;
+      const r = await enviarGuia({ db, ...envio.deps }, job.data);
+      console.log(`[envio] ${rotulo}: ${r}.`);
+      if (r === "enviado") await pausaEntreEnvios();
+    }
+  });
+  console.log("[envio] Agenda das guias ligada (dia 10 ou próximo dia útil, 8h).");
+  console.log(`[envio] ${envio.aviso}`);
+}
+
+async function desligar() {
+  await boss.stop({ graceful: true, timeout: 20_000 });
+  if (envio.ok) envio.fechar();
+  await fechar();
+  process.exit(0);
+}
+process.on("SIGINT", desligar);
+process.on("SIGTERM", desligar);

@@ -1,5 +1,13 @@
 # Guia de implementação: cliente novo traz tudo do Zen sozinho
 
+> **Situação (09/12/2026): implementado.** Este guia ficou como registro de como foi feito.
+> Arquivos reais: `packages/shared/src/filas.ts`, tabela `sincronizacoes` (migration 0007),
+> `apps/ingest/src/{notas-sync,sincronizar-cliente,worker}.ts`,
+> `apps/api/src/services/{fila,sincronizacoes}.ts`, rotas em `apps/api/src/routes/clientes.ts`
+> e o cartão `apps/web/components/cartao-sincronizacao.tsx`. Diferenças do plano: na v12 o
+> import é `import { PgBoss } from "pg-boss"`; a fila usa a política `short` (um pedido esperando
+> por CNPJ); o pedido leva o `sincronizacaoId` da linha criada pela API.
+
 **Objetivo:** ao cadastrar um cliente no painel (`/clientes/novo`), o sistema busca no Zen,
 sem ninguém rodar comando, o cadastro dele e as notas (NF-e, NFC-e, CT-e e NFS-e) do
 período, e mostra na ficha do cliente que a sincronização terminou.
@@ -65,8 +73,9 @@ commitar no meio.
 
 ### Passo 1: instalar o pg-boss
 
-1. Veja a versão atual em <https://github.com/timgit/pg-boss> (o guia usa a API da v10;
-   se a major for outra, confira o `README` deles: `work` e `send` mudaram entre versões).
+1. Veja a versão atual em <https://github.com/timgit/pg-boss>. Os esqueletos deste guia
+   foram escritos pensando na v10; o projeto instalou a **v12**, então confira o `README`
+   e os tipos (`node_modules/pg-boss/dist/index.d.ts`): export, `work` e `send` mudaram.
 2. Ponha no catálogo da raiz (`pnpm-workspace.yaml`, seção `catalog:`):
 
    ```yaml
@@ -171,7 +180,10 @@ Processo que fica rodando, pega pedidos da fila e faz o trabalho.
 import { createDb, sincronizacoes } from "@zen/db";
 import { FILA_SYNC_CLIENTE, type PedidoSyncCliente } from "@zen/shared";
 import { createZen } from "@zen/zen-client";
-import PgBoss from "pg-boss";
+// ATENÇÃO: o projeto está na v12 do pg-boss. Confira em
+// node_modules/pg-boss/dist/index.d.ts como a classe é exportada (default ou nomeada?)
+// e a assinatura de work() antes de escrever este import.
+import ??? from "pg-boss";
 
 const { ZEN_URL, ZEN_TOKEN, DATABASE_URL } = process.env;
 // TODO: sair com mensagem se faltar alguma variável (igual aos sync-*.ts).

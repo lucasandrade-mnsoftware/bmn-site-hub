@@ -433,6 +433,38 @@ export type ClienteCadastro = DadosCliente & {
   receitaConsultadaEm: string | null;
 };
 
+/** GET /clientes/:cnpj/sincronizacao: a última sincronização do cliente com o Zen. */
+export type SincronizacaoCliente = {
+  id: number;
+  origem: "cadastro" | "botao";
+  status: "na_fila" | "rodando" | "ok" | "falhou";
+  /** ISO com hora. */
+  pedidoEm: string;
+  iniciadoEm: string | null;
+  terminadoEm: string | null;
+  /** AAAA-MM-DD: de quando as notas foram buscadas. */
+  desde: string;
+  /** Só contagens. Nulo enquanto não terminou. */
+  resumo: ResumoSincronizacao | null;
+  erro: string | null;
+};
+
+export type ResumoSincronizacao = {
+  cadastro: "trazido" | "fora-do-zen" | "falhou";
+  notas: { nfe: number; nfce: number; cte: number; nfse: number };
+  falhasNotas: number;
+  /**
+   * PGDAS-D (cobrado): só para regime "Simples Nacional" no cadastro.
+   * consultado | nao-simples (outro regime ou sem regime) | sem-integra (INTEGRA_* ausentes)
+   * | falhou. Ausente em sincronizações antigas.
+   */
+  simples?: {
+    situacao: "consultado" | "nao-simples" | "sem-integra" | "falhou";
+    anos: number[];
+    erro?: string;
+  };
+};
+
 /**
  * GET /receita/cnpj/:cnpj: dados públicos para preencher o formulário (nada é gravado).
  * A fonte é trocável (hoje BrasilAPI; depois SERPRO).

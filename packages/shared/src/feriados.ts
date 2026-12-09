@@ -69,3 +69,11 @@ export function proximoDiaUtil(iso: string): string {
   while (!ehDiaUtil(d)) d = somarDias(d, 1);
   return d;
 }
+
+/** Último dia útil do mês AAAA-MM. */
+export function ultimoDiaUtil(mes: string): string {
+  const [a, m] = mes.split("-").map(Number) as [number, number];
+  let d = new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10);
+  while (!ehDiaUtil(d)) d = somarDias(d, -1);
+  return d;
+}

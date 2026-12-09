@@ -1,6 +1,7 @@
 /**
  * API do dashboard. Lê do banco; chamadas externas: o Integra Contador (parcelas, guias,
  * PGDAS-D) e a consulta pública de CNPJ (BrasilAPI) que preenche o cadastro de clientes.
+ * Ao cadastrar um cliente, publica um pedido na fila (pg-boss) para o worker do ingest.
  * Não conhece o token do Zen.
  *
  *   pnpm --filter @zen/api dev     # recarrega ao salvar
@@ -8,6 +9,7 @@
 import { readFile } from "node:fs/promises";
 import { createDb } from "@zen/db";
 import { type ClienteIntegra, criarAgente, criarIntegra, transporteHttps } from "@zen/dfe-client";
+import { criarFilaPgBoss } from "./services/fila.ts";
 import { fonteBrasilApi } from "./services/receita-cnpj.ts";
 import { criarServidor } from "./servidor.ts";
 
@@ -53,13 +55,20 @@ async function montarIntegra(): Promise<{ integra: ClienteIntegra; fechar: () =>
 
 const { db, fechar } = createDb(DATABASE_URL);
 const integra = await montarIntegra();
+// Fila do pg-boss (mesmo Postgres). Se não ligar, a API sobe sem a sincronização automática.
+const fila = await criarFilaPgBoss(DATABASE_URL).catch((e) => {
+  console.warn(`Fila de sincronização desligada: ${(e as Error).message}`);
+  return null;
+});
 const app = criarServidor(db, {
   log: true,
   integra: integra?.integra,
   fonteCnpj: fonteBrasilApi(),
+  fila: fila?.fila,
 });
 app.addHook("onClose", async () => {
   integra?.fechar();
+  await fila?.fechar();
   await fechar();
 });
 

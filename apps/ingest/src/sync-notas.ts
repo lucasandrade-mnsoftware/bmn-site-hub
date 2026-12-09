@@ -12,28 +12,12 @@
  */
 import { parseArgs } from "node:util";
 import { clientes, createDb } from "@zen/db";
-import { mascararDocumentos } from "@zen/dfe-client";
 import { limparCnpj, validarCnpj, validarCpf } from "@zen/shared";
 import { createZen } from "@zen/zen-client";
 import { eq } from "drizzle-orm";
-import { gravarDocumentosFiscais, gravarNfseZen } from "./gravar.ts";
-import {
-  cteParaLinha,
-  MODELOS,
-  type ModeloSync,
-  mesesDoPeriodo,
-  nfceParaLinha,
-  nfeParaLinha,
-  nfseParaLinha,
-  semRepetidos,
-} from "./notas.ts";
+import { MODELOS, type ModeloSync } from "./notas.ts";
+import { NOME_MODELO as NOME, sincronizarNotas } from "./notas-sync.ts";
 
-const NOME: Record<ModeloSync, string> = {
-  nfe: "NF-e",
-  nfce: "NFC-e",
-  cte: "CT-e",
-  nfse: "NFS-e",
-};
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 
 const { values } = parseArgs({
@@ -92,46 +76,17 @@ try {
     `${documentos.length} cliente(s), ${modelos.map((m) => NOME[m]).join(", ")}, de ${inicio} a ${fim}.`,
   );
 
-  let total = 0;
-  let falhas = 0;
-  for (const janela of mesesDoPeriodo(inicio, fim)) {
-    for (const modelo of modelos) {
-      const rotulo = `${NOME[modelo]} ${janela.inicio.slice(0, 7)}`;
-      try {
-        const periodo = { emissaoInicio: janela.inicio, emissaoFim: janela.fim };
-        let quantidade = 0;
-        if (modelo === "nfse") {
-          // Um cliente por vez: o Type da NFS-e é do ponto de vista do cliente consultado.
-          for (const documento of documentos) {
-            const notas = await zen.buscarNfse({ documento, ...periodo });
-            const porId = new Map(notas.map((n) => [n.id, nfseParaLinha(documento, n)]));
-            await gravarNfseZen(db, [...porId.values()]);
-            quantidade += porId.size;
-          }
-        } else {
-          const filtro = { documentos, ...periodo };
-          const linhas =
-            modelo === "nfe"
-              ? (await zen.buscarNfe(filtro)).map(nfeParaLinha)
-              : modelo === "nfce"
-                ? (await zen.buscarNfce(filtro)).map(nfceParaLinha)
-                : (await zen.buscarCte(filtro)).map(cteParaLinha);
-          const unicas = semRepetidos(linhas);
-          await gravarDocumentosFiscais(db, unicas);
-          quantidade = unicas.length;
-        }
-        total += quantidade;
-        // Só contagens no console: nada de dado de cliente.
-        console.log(`${rotulo}: ${quantidade} registro(s).`);
-      } catch (erro) {
-        falhas++;
-        // ZenError não leva o token; CPF/CNPJ que aparecer na mensagem é mascarado.
-        console.warn(`${rotulo}: falhou (${mascararDocumentos((erro as Error).message)}).`);
-      }
-    }
-  }
-
-  console.log(`Pronto: ${total} registro(s) gravado(s), ${falhas} consulta(s) com falha.`);
+  const r = await sincronizarNotas(db, zen, {
+    documentos,
+    inicio,
+    fim,
+    modelos,
+    // Só contagens no console: nada de dado de cliente.
+    aoTerminarMes: (rotulo, quantidade) => console.log(`${rotulo}: ${quantidade} registro(s).`),
+  });
+  for (const f of r.falhas) console.warn(`${f.replace(": ", ": falhou (")}).`);
+  const falhas = r.falhas.length;
+  console.log(`Pronto: ${r.total} registro(s) gravado(s), ${falhas} consulta(s) com falha.`);
   if (falhas > 0) process.exitCode = 1;
 } finally {
   await fechar();

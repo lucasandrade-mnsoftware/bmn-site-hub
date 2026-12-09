@@ -10,6 +10,7 @@
     "start": "node --env-file=../../.env src/index.ts"
   },
   "dependencies": {
+    "@opentelemetry/api": "catalog:",
     "@zen/db": "workspace:*",
     "@zen/dfe-client": "workspace:*",
     "@zen/shared": "workspace:*",

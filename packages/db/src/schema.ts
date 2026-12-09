@@ -544,6 +544,75 @@ export const tarefas = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Sincronização de cliente com o Zen (fila pg-boss: a API pede, o worker do ingest faz)
+// ---------------------------------------------------------------------------
+
+export const statusSync = pgEnum("status_sync", ["na_fila", "rodando", "ok", "falhou"]);
+
+/** Uma sincronização de cliente com o Zen (cadastro + notas), pedida no cadastro ou no botão. */
+export const sincronizacoes = pgTable(
+  "sincronizacoes",
+  {
+    id: serial().primaryKey(),
+    cliente: documento().notNull(),
+    /** "cadastro" (automático) ou "botao" (manual na ficha). */
+    origem: text().notNull(),
+    status: statusSync().notNull().default("na_fila"),
+    /** AAAA-MM-DD: de quando buscar as notas. */
+    desde: date().notNull(),
+    pedidoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    iniciadoEm: timestamp({ withTimezone: true }),
+    terminadoEm: timestamp({ withTimezone: true }),
+    /** Só contagens (ResumoSincronizacao do @zen/shared). Nada de dado de cliente. */
+    resumo: jsonb(),
+    /** Mensagem já mascarada: sem token, CPF/CNPJ trocados por <doc>. */
+    erro: text(),
+  },
+  (t) => [index("sincronizacoes_cliente_idx").on(t.cliente, t.pedidoEm)],
+);
+
+// ---------------------------------------------------------------------------
+// Envio mensal da guia de parcelamento pelo WhatsApp (worker do ingest)
+// ---------------------------------------------------------------------------
+
+export const statusEnvio = pgEnum("status_envio", [
+  "pendente",
+  "enviado",
+  "falhou",
+  "sem_contato",
+  "sem_guia",
+]);
+
+/**
+ * Um envio da guia do mês de um parcelamento. Único por cliente + modalidade + mês +
+ * ensaio: o worker nunca manda duas vezes a mesma guia (nem repete o ensaio).
+ */
+export const enviosGuia = pgTable(
+  "envios_guia",
+  {
+    id: serial().primaryKey(),
+    cliente: documento().notNull(),
+    sistema: sistemaParcelamento().notNull(),
+    numeroParcelamento: integer().notNull(),
+    /** AAAA-MM da parcela enviada. */
+    competencia: char({ length: 7 }).notNull(),
+    /** true = mandado ao número de ensaio do escritório, não ao cliente. */
+    ensaio: boolean().notNull(),
+    status: statusEnvio().notNull().default("pendente"),
+    /** Número que recebeu (só dígitos). */
+    destino: text(),
+    valor: numeric({ precision: 15, scale: 2, mode: "number" }),
+    /** AAAA-MM das parcelas vencidas e não pagas no momento do envio. */
+    mesesAtraso: text().array().notNull().default(sql`'{}'::text[]`),
+    criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    enviadoEm: timestamp({ withTimezone: true }),
+    /** Mensagem já mascarada (sem chave da Evolution, CPF/CNPJ trocados por <doc>). */
+    erro: text(),
+  },
+  (t) => [uniqueIndex("envios_guia_unico_idx").on(t.cliente, t.sistema, t.competencia, t.ensaio)],
+);
+
+// ---------------------------------------------------------------------------
 // Tipos das linhas
 // ---------------------------------------------------------------------------
 
@@ -566,4 +635,6 @@ export type SimplesOperacaoLinha = typeof simplesOperacoes.$inferSelect;
 export type NovaSimplesOperacao = typeof simplesOperacoes.$inferInsert;
 export type ColaboradorLinha = typeof colaboradores.$inferSelect;
 export type ServicoLinha = typeof servicos.$inferSelect;
+export type SincronizacaoLinha = typeof sincronizacoes.$inferSelect;
+export type EnvioGuiaLinha = typeof enviosGuia.$inferSelect;
 export type TarefaLinha = typeof tarefas.$inferSelect;

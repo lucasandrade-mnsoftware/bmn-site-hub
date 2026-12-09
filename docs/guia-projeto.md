@@ -225,5 +225,7 @@ A lista completa de comandos está no fim do [`CLAUDE.md`](../CLAUDE.md).
 - **NFC-e de PE**: o Zen não captura; a tela fica vazia para clientes daqui.
 - **Simples e parcelamentos**: Integra Contador (cobrado por consulta).
 - **Cadastro de clientes**: o painel manda; o Zen só preenche campos vazios.
-- **Ainda não existe**: login, agendamento automático dos syncs (hoje roda à mão), servidor
+- **Cliente novo**: o cadastro dispara a fila `sync-cliente`; o worker do ingest traz cadastro e
+  notas do Zen sozinho (precisa do `pnpm dev` rodando, que sobe o worker).
+- **Ainda não existe**: login, rotina mensal agendada (hoje `sync:notas` roda à mão), servidor
   MCP e webhook do eDoc (citados no `CLAUDE.md` como plano).

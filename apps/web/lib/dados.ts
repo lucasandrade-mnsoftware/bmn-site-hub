@@ -32,6 +32,7 @@ import type {
   QuadroSimples,
   ServicoCatalogo,
   SimplesDoCliente,
+  SincronizacaoCliente,
 } from "./tipos";
 
 export async function obterOrigem(): Promise<Origem> {
@@ -119,6 +120,18 @@ export async function listarServicos(): Promise<ServicoCatalogo[]> {
 /** Cadastro real de clientes (painel; o Zen só completa o que está vazio). Ativos primeiro. */
 export async function listarClientesCadastrados(): Promise<ClienteLista[]> {
   return buscarApi<ClienteLista[]>("/clientes");
+}
+
+/** Última sincronização do cliente com o Zen. null se nunca foi sincronizado. */
+export async function sincronizacaoCliente(cnpj: string): Promise<SincronizacaoCliente | null> {
+  try {
+    return await buscarApi<SincronizacaoCliente>(
+      `/clientes/${encodeURIComponent(cnpj)}/sincronizacao`,
+    );
+  } catch (erro) {
+    if (erro instanceof Error && /respondeu (404|400)/.test(erro.message)) return null;
+    throw erro;
+  }
 }
 
 /** Ficha completa de um cliente. null se não estiver no cadastro. */

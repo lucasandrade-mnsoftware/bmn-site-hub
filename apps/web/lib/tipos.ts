@@ -91,5 +91,6 @@ export type {
   ServicoCatalogo,
   SimplesDoCliente,
   SimplesResumo,
+  SincronizacaoCliente,
   Tarefa,
 } from "@zen/shared";

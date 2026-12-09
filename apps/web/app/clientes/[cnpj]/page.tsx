@@ -4,10 +4,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { CartaoSincronizacao } from "@/components/cartao-sincronizacao";
 import { FormCliente } from "@/components/form-cliente";
 import { CabecalhoPagina, Cartao, Etiqueta } from "@/components/ui";
 import { ApiIndisponivel } from "@/lib/api";
-import { listarEquipe, obterCliente } from "@/lib/dados";
+import { listarEquipe, obterCliente, sincronizacaoCliente } from "@/lib/dados";
 import { documento } from "@/lib/formatar";
 
 export const metadata: Metadata = { title: "Cadastro do cliente" };
@@ -33,8 +34,13 @@ export default function PaginaCliente({ params }: Props) {
 
 async function Conteudo({ params }: Pick<Props, "params">) {
   const { cnpj } = await params;
-  const resultado = await Promise.all([obterCliente(cnpj), listarEquipe()]).then(
-    ([cliente, equipe]) => ({ cliente, equipe }),
+  const resultado = await Promise.all([
+    obterCliente(cnpj),
+    listarEquipe(),
+    // Sem o status não é motivo para falhar a página inteira.
+    sincronizacaoCliente(cnpj).catch(() => null),
+  ]).then(
+    ([cliente, equipe, sincronizacao]) => ({ cliente, equipe, sincronizacao }),
     (erro: unknown) => ({ erro }),
   );
   if ("erro" in resultado) {
@@ -54,7 +60,7 @@ async function Conteudo({ params }: Pick<Props, "params">) {
       </Cartao>
     );
   }
-  const { cliente, equipe } = resultado;
+  const { cliente, equipe, sincronizacao } = resultado;
   if (!cliente) notFound();
 
   return (
@@ -72,6 +78,13 @@ async function Conteudo({ params }: Pick<Props, "params">) {
           </span>
         }
       />
+      <Cartao
+        className="mb-6"
+        titulo="Zen"
+        descricao="Cadastro e notas trazidos do Zen pelo worker. Acontece sozinho ao cadastrar."
+      >
+        <CartaoSincronizacao cnpj={cliente.cnpj} sincronizacao={sincronizacao} />
+      </Cartao>
       <Cartao>
         <div className="p-5">
           <FormCliente modo="editar" cliente={cliente} equipe={equipe} />

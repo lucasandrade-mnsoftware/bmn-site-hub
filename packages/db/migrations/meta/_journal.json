@@ -50,6 +50,20 @@
       "when": 1796129712981,
       "tag": "0006_nfse_zen",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796821936811,
+      "tag": "0007_sincronizacoes",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796823901708,
+      "tag": "0008_envios_guia",
+      "breakpoints": true
     }
   ]
 }
