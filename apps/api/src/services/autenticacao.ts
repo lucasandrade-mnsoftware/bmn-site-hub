@@ -9,7 +9,7 @@ import { conferirSenha, gerarHashSenha } from "./senha.ts";
 
 export const DURACAO_SESSAO_MS = 12 * 60 * 60 * 1000;
 
-export type UsuarioLogado = { id: number; email: string; nome: string };
+export type UsuarioLogado = { id: number; email: string; nome: string; admin: boolean };
 
 /** Valida o token de uma requisição. Injetado no servidor (nos testes, um falso). */
 export type ValidarSessao = (token: string) => Promise<UsuarioLogado | null>;
@@ -41,7 +41,7 @@ export async function entrar(
   await db.update(usuarios).set({ ultimoLogin: new Date() }).where(eq(usuarios.id, u.id));
   // Limpeza das sessões vencidas (barato e sem agendamento).
   await db.delete(sessoes).where(lt(sessoes.expiraEm, new Date()));
-  return { token, expiraEm, usuario: { id: u.id, email: u.email, nome: u.nome } };
+  return { token, expiraEm, usuario: { id: u.id, email: u.email, nome: u.nome, admin: u.admin } };
 }
 
 export function validadorDeSessao(db: Db): ValidarSessao {
@@ -52,11 +52,12 @@ export function validadorDeSessao(db: Db): ValidarSessao {
         email: usuarios.email,
         nome: usuarios.nome,
         ativo: usuarios.ativo,
+        admin: usuarios.admin,
       })
       .from(sessoes)
       .innerJoin(usuarios, eq(usuarios.id, sessoes.usuarioId))
       .where(and(eq(sessoes.tokenHash, sha256(token)), gt(sessoes.expiraEm, new Date())));
-    return l?.ativo ? { id: l.id, email: l.email, nome: l.nome } : null;
+    return l?.ativo ? { id: l.id, email: l.email, nome: l.nome, admin: l.admin } : null;
   };
 }
 

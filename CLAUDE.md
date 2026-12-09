@@ -201,10 +201,13 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
 - Cliente novo traz tudo do Zen sozinho: o `POST /clientes` grava uma linha em `sincronizacoes`
   (`na_fila`) e publica na fila `sync-cliente` (pg-boss, no mesmo Postgres; nome e formato em
   `shared/src/filas.ts`). O worker do ingest pega o pedido, traz cadastro (só vazios) e notas
-  desde 1º/jan do ano anterior (`sincronizarCliente`) e marca `ok`/`falhou`. A API só publica:
+  desde 1º/jan do ano anterior (`sincronizarCliente`) e marca `ok`/`falhou`. Na sincronização do **cadastro** (não no botão) o worker também consulta, pelo
+  Integra (cobrado), o Simples e os parcelamentos (`integra-cliente.ts`): regime presumido/real/outro não consulta
+  nada; MEI só parcelamentos; Simples ou em branco, os dois. Cliente sem período no PGDAS-D ou recusado pela
+  Receita fica `fora-do-simples`: nada é gravado e ele não entra em `/simples`. A API só publica:
   não tem o token. Fila com política `short` (um pedido esperando por CNPJ). Na ficha,
   `/clientes/[cnpj]` mostra o status e o botão "Sincronizar com o Zen"
-  (`POST /clientes/:cnpj/sincronizar`). Simples e parcelamentos ficam fora (cobrados).
+  (`POST /clientes/:cnpj/sincronizar`, só Zen: Simples e parcelamentos são cobrados).
 - Envio mensal da guia de parcelamento (Simples/MEI) pelo WhatsApp: o worker agenda
   `agenda-envio-guias` todo dia às 8h (Recife); no dia 10 (ou próximo dia útil,
   `diaEnvioGuias`) enfileira um `envio-guia` por parcelamento ativo de cliente ativo. Cada um
@@ -221,8 +224,17 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   token no cookie httpOnly `bmn_sessao` (`/login`, `/login/entrar`, `/sair`), repassa em
   `buscarApi`/`repassarApi` e volta para `/login` no 401; `proxy.ts` só faz a checagem otimista.
   Páginas que capturam erro da API chamam `unstable_rethrow` para o redirecionamento passar.
-  Usuários: `pnpm --filter @zen/api usuario:criar|usuario:senha|usuario:desativar` (senha pedida
-  na hora, nunca em argumento). Senha nunca vai para código, log ou repositório.
+  Usuários: `pnpm --filter @zen/api usuario:criar|usuario:senha|usuario:desativar|usuario:admin|usuario:comum` (senha pedida
+  na hora, nunca em argumento). `usuarios.admin` libera a engrenagem ao lado do "Sair" (`/configuracoes`,
+  hoje só o certificado do escritório); certificado sem cliente (do escritório) só admin envia (403). Senha nunca vai para código, log ou repositório.
+- **Certificados digitais** (`/certificados`): upload do A1 (.pfx + senha) no painel. A API abre o
+  certificado para conferir a senha e ler titular/validade/impressão digital, e guarda `.pfx` e senha
+  **só cifrados** pelo KMS do Infisical (`apps/api/src/services/cofre.ts`; self-hosted no Easypanel, banco
+  `infisical` próprio no mesmo Postgres). Variáveis `INFISICAL_URL`, `INFISICAL_CLIENT_ID`,
+  `INFISICAL_CLIENT_SECRET`, `INFISICAL_KMS_KEY_ID`; sem elas o upload responde 503. Novo do mesmo dono
+  marca o anterior como `substituido` e grava a validade em `clientes`. `abrirCertificado` decifra para
+  uso (ainda não ligado a SEFAZ/Integra, que leem o certificado do ambiente). Também dá para enviar no
+  cadastro de cliente novo (opcional, enviado logo depois de criar) e na ficha do cliente (`GET /certificados?cliente=`).
 - `GET /receita/cnpj/:cnpj` preenche o formulário e **não grava**. A fonte fica atrás de
   `FonteCnpj` (`apps/api/src/services/receita-cnpj.ts`): hoje BrasilAPI (gratuita, dados
   abertos da Receita); a Consulta CNPJ do SERPRO entra como outra implementação. O regime é

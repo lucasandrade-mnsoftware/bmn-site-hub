@@ -5,17 +5,19 @@ import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { CartaoSincronizacao } from "@/components/cartao-sincronizacao";
+import { FormCertificado } from "@/components/form-certificado";
 import { FormCliente } from "@/components/form-cliente";
 import { CabecalhoPagina, Cartao, Etiqueta } from "@/components/ui";
+import { ValidadeCertificado } from "@/components/validade-certificado";
 import { ApiIndisponivel } from "@/lib/api";
-import { listarEquipe, obterCliente, sincronizacaoCliente } from "@/lib/dados";
+import { listarCertificados, listarEquipe, obterCliente, sincronizacaoCliente } from "@/lib/dados";
 import { documento } from "@/lib/formatar";
 
 export const metadata: Metadata = { title: "Cadastro do cliente" };
 
 type Props = PageProps<"/clientes/[cnpj]">;
 
-export default function PaginaCliente({ params }: Props) {
+export default function PaginaCliente({ params, searchParams }: Props) {
   return (
     <>
       <Link
@@ -26,14 +28,16 @@ export default function PaginaCliente({ params }: Props) {
       </Link>
       {/* O CNPJ só existe na requisição: fica dentro do Suspense. */}
       <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-white" />}>
-        <Conteudo params={params} />
+        <Conteudo params={params} searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function Conteudo({ params }: Pick<Props, "params">) {
+async function Conteudo({ params, searchParams }: Props) {
   const { cnpj } = await params;
+  // Vindo do cadastro novo: o cliente foi criado, mas o certificado não foi guardado.
+  const falhaCertificado = (await searchParams).certificado;
   const resultado = await Promise.all([
     obterCliente(cnpj),
     listarEquipe(),
@@ -42,8 +46,17 @@ async function Conteudo({ params }: Pick<Props, "params">) {
       unstable_rethrow(e);
       return null;
     }),
+    listarCertificados(cnpj).catch((e: unknown) => {
+      unstable_rethrow(e);
+      return [];
+    }),
   ]).then(
-    ([cliente, equipe, sincronizacao]) => ({ cliente, equipe, sincronizacao }),
+    ([cliente, equipe, sincronizacao, certificados]) => ({
+      cliente,
+      equipe,
+      sincronizacao,
+      certificados,
+    }),
     (erro: unknown) => {
       // Deixa passar o redirecionamento para /login (sessão vencida).
       unstable_rethrow(erro);
@@ -67,7 +80,8 @@ async function Conteudo({ params }: Pick<Props, "params">) {
       </Cartao>
     );
   }
-  const { cliente, equipe, sincronizacao } = resultado;
+  const { cliente, equipe, sincronizacao, certificados } = resultado;
+  const atual = certificados.find((c) => c.status === "ativo" || c.status === "vencido");
   if (!cliente) notFound();
 
   return (
@@ -92,9 +106,55 @@ async function Conteudo({ params }: Pick<Props, "params">) {
       >
         <CartaoSincronizacao cnpj={cliente.cnpj} sincronizacao={sincronizacao} />
       </Cartao>
+      <Cartao
+        className="mb-6"
+        titulo="Certificado digital"
+        descricao={
+          atual
+            ? "Enviar outro substitui o atual. Arquivo e senha ficam cifrados no Infisical."
+            : "Nenhum certificado guardado. Envie o A1 (.pfx) do cliente."
+        }
+      >
+        {atual && (
+          <dl className="mb-5 grid gap-3 text-sm sm:grid-cols-3">
+            <div>
+              <dt className="text-xs text-suave">Titular</dt>
+              <dd>{atual.titularNome ?? "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-suave">Validade</dt>
+              <dd>
+                <ValidadeCertificado c={atual} />
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-suave">Enviado</dt>
+              <dd>
+                {new Date(atual.dataUpload).toLocaleDateString("pt-BR")} · {atual.enviadoPor}
+              </dd>
+            </div>
+          </dl>
+        )}
+        {typeof falhaCertificado === "string" && !atual && (
+          <p
+            role="alert"
+            className="mb-4 rounded-lg bg-critico-suave px-3 py-2 text-sm text-critico"
+          >
+            O cliente foi cadastrado, mas o certificado não foi guardado: {falhaCertificado} Envie
+            de novo abaixo.
+          </p>
+        )}
+        <FormCertificado cliente={cliente.cnpj} />
+      </Cartao>
       <Cartao>
         <div className="p-5">
-          <FormCliente modo="editar" cliente={cliente} equipe={equipe} />
+          {/* key: depois de enviar o certificado, a validade muda e o formulário recarrega. */}
+          <FormCliente
+            key={cliente.certificadoValidade ?? ""}
+            modo="editar"
+            cliente={cliente}
+            equipe={equipe}
+          />
         </div>
       </Cartao>
     </>

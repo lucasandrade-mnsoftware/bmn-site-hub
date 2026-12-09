@@ -7,6 +7,7 @@
  * (ensaio): tudo vai para ENVIO_NUMERO_ENSAIO. O padrão é teste de propósito.
  */
 import {
+  type ClienteIntegra,
   criarAgente,
   criarIntegra,
   lerCertificadoIntegra,
@@ -78,16 +79,11 @@ export function avisoModo(
     : `🚨 MODO REAL (${canal}): as guias vão para o WhatsApp dos CLIENTES.`;
 }
 
-export async function configurarEnvio(env: NodeJS.ProcessEnv): Promise<
-  | {
-      ok: true;
-      deps: Omit<DependenciasEnvio, "db">;
-      modo: "real" | "teste";
-      canal: Canal;
-      aviso: string;
-      fechar: () => void;
-    }
-  | { ok: false; motivo: string }
+/** Integra Contador (produção) a partir do .env, ou o motivo de não dar. */
+export async function configurarIntegra(
+  env: NodeJS.ProcessEnv,
+): Promise<
+  { ok: true; integra: ClienteIntegra; fechar: () => void } | { ok: false; motivo: string }
 > {
   const faltam = ["INTEGRA_CONSUMER_KEY", "INTEGRA_CONSUMER_SECRET", "INTEGRA_CONTRATANTE"].filter(
     (n) => !env[n],
@@ -96,12 +92,6 @@ export async function configurarEnvio(env: NodeJS.ProcessEnv): Promise<
   if (!temCertificadoIntegra(env))
     faltam.push("INTEGRA_CERTIFICADO_PFX_BASE64 (ou INTEGRA_CERTIFICADO_PFX)");
   if (faltam.length > 0) return { ok: false, motivo: `faltam no .env: ${faltam.join(", ")}` };
-
-  const canal = configurarCanal(env);
-  if (!canal.ok) return canal;
-  const modo = configurarModo(env);
-  if (!modo.ok) return modo;
-
   const agente = criarAgente({
     pfx: await lerCertificadoIntegra(env),
     senha: env.INTEGRA_CERTIFICADO_SENHA as string,
@@ -114,13 +104,34 @@ export async function configurarEnvio(env: NodeJS.ProcessEnv): Promise<
     consumerSecret: env.INTEGRA_CONSUMER_SECRET,
     intervaloMinimoMs: 1_000,
   });
+  return { ok: true, integra, fechar: () => agente.destroy() };
+}
+
+export async function configurarEnvio(env: NodeJS.ProcessEnv): Promise<
+  | {
+      ok: true;
+      deps: Omit<DependenciasEnvio, "db">;
+      modo: "real" | "teste";
+      canal: Canal;
+      aviso: string;
+      fechar: () => void;
+    }
+  | { ok: false; motivo: string }
+> {
+  const canal = configurarCanal(env);
+  if (!canal.ok) return canal;
+  const modo = configurarModo(env);
+  if (!modo.ok) return modo;
+  const ig = await configurarIntegra(env);
+  if (!ig.ok) return ig;
+  const { integra } = ig;
   return {
     ok: true,
     modo: modo.modo,
     canal: canal.canal,
     aviso: avisoModo(modo.modo, canal.canal, modo.numeroEnsaio),
     deps: { integra, evolution: canal.envio, numeroEnsaio: modo.numeroEnsaio },
-    fechar: () => agente.destroy(),
+    fechar: ig.fechar,
   };
 }
 

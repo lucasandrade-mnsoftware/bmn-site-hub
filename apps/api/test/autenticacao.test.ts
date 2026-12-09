@@ -13,7 +13,7 @@ const semBanco = new Proxy({} as Db, {
 
 /** Sessão falsa: só o token "valido" é aceito. */
 const sessao: ValidarSessao = async (token) =>
-  token === "valido" ? { id: 1, email: "teste@exemplo.com", nome: "Teste" } : null;
+  token === "valido" ? { id: 1, email: "teste@exemplo.com", nome: "Teste", admin: false } : null;
 
 describe("login obrigatório", () => {
   const app = () => criarServidor(semBanco, { sessao });

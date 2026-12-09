@@ -454,13 +454,21 @@ export type ResumoSincronizacao = {
   notas: { nfe: number; nfce: number; cte: number; nfse: number };
   falhasNotas: number;
   /**
-   * PGDAS-D (cobrado): só para regime "Simples Nacional" no cadastro.
-   * consultado | nao-simples (outro regime ou sem regime) | sem-integra (INTEGRA_* ausentes)
-   * | falhou. Ausente em sincronizações antigas.
+   * PGDAS-D (cobrado). Regime em branco ou Simples: consulta. consultado | fora-do-simples
+   * (nenhum período ou recusa da Receita: ignorado, não entra na página) | nao-simples
+   * (regime do cadastro não é Simples) | sem-integra (INTEGRA_* ausentes) | falhou
+   * (erro temporário). Ausente em sincronizações antigas.
    */
   simples?: {
-    situacao: "consultado" | "nao-simples" | "sem-integra" | "falhou";
+    situacao: "consultado" | "fora-do-simples" | "nao-simples" | "sem-integra" | "falhou";
     anos: number[];
+    erro?: string;
+  };
+  /** Parcelamentos do Simples/MEI (cobrado). Regime presumido/real/outro: nao-simples. */
+  parcelamentos?: {
+    situacao: "consultado" | "nao-simples" | "sem-integra" | "falhou";
+    total: number;
+    ativos: number;
     erro?: string;
   };
 };
@@ -493,4 +501,34 @@ export type ConsultaCnpj = Pick<
   /** Por que esse regime foi sugerido. */
   motivoRegime: string | null;
   fonte: string;
+};
+
+// ---------------------------------------------------------------------------
+// Certificados digitais (o .pfx e a senha ficam cifrados no Infisical; aqui só metadados)
+// ---------------------------------------------------------------------------
+
+export type StatusCertificado = "ativo" | "substituido" | "revogado" | "vencido";
+
+/** GET /certificados: linha da lista. Datas em AAAA-MM-DD. */
+export type CertificadoResumo = {
+  id: number;
+  /** CNPJ/CPF do cliente dono; nulo = certificado do escritório. */
+  cliente: string | null;
+  clienteNome: string | null;
+  titularDocumento: string | null;
+  titularNome: string | null;
+  emissor: string | null;
+  validoDe: string | null;
+  validoAte: string;
+  status: StatusCertificado;
+  /** ISO com hora. */
+  dataUpload: string;
+  enviadoPor: string;
+};
+
+/** POST /certificados: o .pfx em base64 e a senha. Sem `cliente` = do escritório. */
+export type NovoCertificado = {
+  pfxBase64: string;
+  senha: string;
+  cliente?: string | null;
 };

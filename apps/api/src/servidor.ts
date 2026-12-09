@@ -2,6 +2,7 @@ import type { Db } from "@zen/db";
 import type { ClienteIntegra } from "@zen/dfe-client";
 import Fastify from "fastify";
 import { rotasAutenticacao } from "./routes/autenticacao.ts";
+import { rotasCertificados } from "./routes/certificados.ts";
 import { rotasClientes } from "./routes/clientes.ts";
 import { rotasNfse } from "./routes/nfse.ts";
 import { rotasNotas } from "./routes/notas.ts";
@@ -9,6 +10,7 @@ import { rotasParcelamentos } from "./routes/parcelamentos.ts";
 import { rotasSimples } from "./routes/simples.ts";
 import { rotasTarefas } from "./routes/tarefas.ts";
 import type { ValidarSessao } from "./services/autenticacao.ts";
+import type { Cofre } from "./services/cofre.ts";
 import type { FilaSync } from "./services/fila.ts";
 import type { FonteCnpj } from "./services/receita-cnpj.ts";
 
@@ -19,6 +21,7 @@ import type { FonteCnpj } from "./services/receita-cnpj.ts";
  * `integra` é opcional: sem ele, só as rotas que emitem guia ficam indisponíveis.
  * `fonteCnpj` é opcional: sem ela, a consulta de CNPJ responde 503.
  * `fila` é opcional: sem ela, o cadastro não dispara a sincronização com o Zen.
+ * `cofre` é opcional: sem ele (INFISICAL_*), o upload de certificados responde 503.
  */
 export function criarServidor(
   db: Db,
@@ -28,6 +31,7 @@ export function criarServidor(
     fonteCnpj?: FonteCnpj;
     fila?: FilaSync;
     sessao?: ValidarSessao;
+    cofre?: Cofre;
   } = {},
 ) {
   const app = Fastify({
@@ -44,6 +48,7 @@ export function criarServidor(
   rotasSimples(app, db, opcoes.integra);
   rotasTarefas(app, db);
   rotasClientes(app, db, opcoes.fonteCnpj, opcoes.fila);
+  rotasCertificados(app, db, opcoes.cofre);
 
   return app;
 }

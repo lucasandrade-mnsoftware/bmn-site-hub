@@ -16,6 +16,7 @@ import {
   transporteHttps,
 } from "@zen/dfe-client";
 import { validadorDeSessao } from "./services/autenticacao.ts";
+import { configCofre, criarCofreInfisical } from "./services/cofre.ts";
 import { criarFilaPgBoss } from "./services/fila.ts";
 import { fonteBrasilApi } from "./services/receita-cnpj.ts";
 import { criarServidor } from "./servidor.ts";
@@ -68,11 +69,16 @@ const fila = await criarFilaPgBoss(DATABASE_URL).catch((e) => {
   console.warn(`Fila de sincronização desligada: ${(e as Error).message}`);
   return null;
 });
+// Cofre de certificados (Infisical KMS). Sem INFISICAL_*, o upload responde 503.
+const cofre = configCofre(env);
+if (!cofre)
+  console.warn("Infisical não configurado (INFISICAL_*): upload de certificados desligado.");
 const app = criarServidor(db, {
   log: true,
   integra: integra?.integra,
   fonteCnpj: fonteBrasilApi(),
   fila: fila?.fila,
+  cofre: cofre ? criarCofreInfisical(cofre) : undefined,
   // Login obrigatório em toda rota (menos /saude e /auth/entrar).
   sessao: validadorDeSessao(db),
 });

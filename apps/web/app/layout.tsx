@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { Suspense } from "react";
 
 import { BarraLateral } from "@/components/barra-lateral";
+import { BotaoConfiguracoes } from "@/components/botao-configuracoes";
 import "./globals.css";
 
 const inter = Inter({
@@ -21,7 +23,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="pt-BR" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full font-sans">
         <div className="flex min-h-screen flex-col lg:flex-row">
-          <BarraLateral />
+          <BarraLateral
+            configuracoes={
+              <Suspense fallback={null}>
+                <BotaoConfiguracoes />
+              </Suspense>
+            }
+          />
           <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 lg:py-10">
             <div className="mx-auto max-w-7xl">{children}</div>
           </main>

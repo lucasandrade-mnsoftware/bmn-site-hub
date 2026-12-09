@@ -627,6 +627,8 @@ export const usuarios = pgTable(
     nome: text().notNull(),
     senhaHash: text().notNull(),
     ativo: boolean().notNull().default(true),
+    /** Vê e altera as configurações (ex.: certificado do escritório). */
+    admin: boolean().notNull().default(false),
     criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
     ultimoLogin: timestamp({ withTimezone: true }),
   },

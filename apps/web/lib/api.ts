@@ -65,3 +65,20 @@ export async function repassarApi(caminho: string, init: RequestInit): Promise<R
 export async function chamarApiSemSessao(caminho: string, init: RequestInit): Promise<Response> {
   return fetch(`${API_URL}${caminho}`, { ...init, cache: "no-store" });
 }
+
+export type UsuarioAtual = { id: number; email: string; nome: string; admin: boolean };
+
+/**
+ * Quem está logado, ou null (sem sessão ou API fora). Não redireciona: serve para partes
+ * da tela que aparecem também no /login (ex.: a engrenagem da barra lateral).
+ */
+export async function usuarioAtual(): Promise<UsuarioAtual | null> {
+  const cabecalho = await cabecalhoSessao();
+  if (!cabecalho.Authorization) return null;
+  try {
+    const r = await fetch(`${API_URL}/auth/eu`, { headers: cabecalho, cache: "no-store" });
+    return r.ok ? ((await r.json()) as UsuarioAtual) : null;
+  } catch {
+    return null;
+  }
+}

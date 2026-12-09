@@ -10,7 +10,9 @@
     "start": "node --env-file-if-exists=../../.env src/index.ts",
     "usuario:criar": "node --env-file-if-exists=../../.env src/usuario-cli.ts criar",
     "usuario:senha": "node --env-file-if-exists=../../.env src/usuario-cli.ts senha",
-    "usuario:desativar": "node --env-file-if-exists=../../.env src/usuario-cli.ts desativar"
+    "usuario:desativar": "node --env-file-if-exists=../../.env src/usuario-cli.ts desativar",
+    "usuario:admin": "node --env-file-if-exists=../../.env src/usuario-cli.ts admin",
+    "usuario:comum": "node --env-file-if-exists=../../.env src/usuario-cli.ts comum"
   },
   "dependencies": {
     "@opentelemetry/api": "catalog:",

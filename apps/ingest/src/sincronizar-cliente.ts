@@ -1,14 +1,21 @@
 /**
  * O trabalho de um pedido da fila "sync-cliente": traz do Zen o cadastro (só preenche
- * vazios: o painel manda) e as notas desde `desde`, e grava o resultado na linha de
- * `sincronizacoes`. Separado do worker para ser testável sem pg-boss.
+ * vazios: o painel manda) e as notas desde `desde`; depois, com o Integra Contador,
+ * o Simples (PGDAS-D) e os parcelamentos, conforme o regime (integra-cliente.ts). Grava o
+ * resultado na linha de `sincronizacoes`. Separado do worker para ser testável sem pg-boss.
  */
 import { type Db, sincronizacoes } from "@zen/db";
-import { mascararDocumentos } from "@zen/dfe-client";
+import { type ClienteIntegra, mascararDocumentos } from "@zen/dfe-client";
 import type { PedidoSyncCliente, ResumoSincronizacao } from "@zen/shared";
 import type { createZen } from "@zen/zen-client";
 import { eq, sql } from "drizzle-orm";
 import { trazerCadastroDoZen } from "./cadastro-zen.ts";
+import {
+  anosSimples,
+  regimeDoCliente,
+  sincronizarParcelamentosCliente,
+  sincronizarSimplesCliente,
+} from "./integra-cliente.ts";
 import { sincronizarNotas } from "./notas-sync.ts";
 
 export type DependenciasSync = {
@@ -18,6 +25,8 @@ export type DependenciasSync = {
   configZen: { url: string; token: string };
   /** AAAA-MM-DD de hoje (fuso de Recife). */
   hoje: string;
+  /** Sem ele (INTEGRA_* ausentes), Simples e parcelamentos ficam como "sem-integra". */
+  integra?: ClienteIntegra;
 };
 
 export async function sincronizarCliente(
@@ -37,11 +46,45 @@ export async function sincronizarCliente(
       inicio: pedido.desde,
       fim: deps.hoje,
     });
+    // Depois do cadastro: o regime pode ter vindo do Zen agora.
+    const regime = await regimeDoCliente(db, pedido.cnpj);
+    // Integra é cobrado: só na sincronização automática do cadastro, não no botão.
+    const integra = pedido.origem === "cadastro" ? deps.integra : undefined;
+    const doCadastro = pedido.origem === "cadastro";
+    const simples: ResumoSincronizacao["simples"] = !doCadastro
+      ? undefined
+      : integra
+        ? await sincronizarSimplesCliente(
+            db,
+            integra,
+            pedido.cnpj,
+            regime,
+            anosSimples(deps.hoje),
+          ).catch((e: unknown) => ({
+            situacao: "falhou" as const,
+            anos: [],
+            erro: mascararDocumentos((e as Error).message).slice(0, 200),
+          }))
+        : { situacao: "sem-integra", anos: [] };
+    const parcelamentos: ResumoSincronizacao["parcelamentos"] = !doCadastro
+      ? undefined
+      : integra
+        ? await sincronizarParcelamentosCliente(db, integra, pedido.cnpj, regime).catch(
+            (e: unknown) => ({
+              situacao: "falhou" as const,
+              total: 0,
+              ativos: 0,
+              erro: mascararDocumentos((e as Error).message).slice(0, 200),
+            }),
+          )
+        : { situacao: "sem-integra", total: 0, ativos: 0 };
     const resumo: ResumoSincronizacao = {
       cadastro:
         cadastro.gravados > 0 ? "trazido" : cadastro.ausentes > 0 ? "fora-do-zen" : "falhou",
       notas: notas.porModelo,
       falhasNotas: notas.falhas.length,
+      simples,
+      parcelamentos,
     };
     await db
       .update(sincronizacoes)

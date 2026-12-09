@@ -16,6 +16,7 @@ import {
 import type {
   Atribuicao,
   Certidao,
+  CertificadoResumo,
   Cliente,
   ClienteCadastro,
   ClienteLista,
@@ -146,4 +147,11 @@ export async function obterCliente(cnpj: string): Promise<ClienteCadastro | null
 
 export async function listarAtribuicoes(): Promise<Atribuicao[]> {
   return buscarApi<Atribuicao[]>("/atribuicoes");
+}
+
+/** Certificados digitais (só metadados; o arquivo fica cifrado no Infisical). */
+export async function listarCertificados(cliente?: string): Promise<CertificadoResumo[]> {
+  return buscarApi<CertificadoResumo[]>(
+    cliente ? `/certificados?cliente=${encodeURIComponent(cliente)}` : "/certificados",
+  );
 }

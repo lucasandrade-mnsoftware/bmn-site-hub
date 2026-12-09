@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { dataLocal } from "@/lib/formatar";
-import type { SincronizacaoCliente } from "@/lib/tipos";
+import type { ResumoSincronizacao, SincronizacaoCliente } from "@/lib/tipos";
 import { IconeAlerta, IconeOk, IconeRelogio, IconeSincronizar } from "./icones";
 
 const STATUS: Record<
@@ -115,6 +115,7 @@ export function CartaoSincronizacao({
                 {sincronizacao.resumo?.cadastro === "fora-do-zen" && " · cliente não está no Zen"}
               </p>
             )}
+            <LinhaIntegra resumo={sincronizacao.resumo} />
             {sincronizacao.erro && (
               <p className="break-words text-xs text-critico">{sincronizacao.erro}</p>
             )}
@@ -135,5 +136,53 @@ export function CartaoSincronizacao({
         {enviando ? "Pedindo…" : emAndamento ? "Sincronizando…" : "Sincronizar com o Zen"}
       </button>
     </div>
+  );
+}
+
+const TEXTO_SIMPLES: Record<NonNullable<ResumoSincronizacao["simples"]>["situacao"], string> = {
+  consultado: "consultado",
+  "fora-do-simples": "não aparece no Simples (ignorado)",
+  "nao-simples": "não consultado (regime não é Simples)",
+  "sem-integra": "não consultado (Integra não configurado)",
+  falhou: "falhou (tente de novo mais tarde)",
+};
+
+const TEXTO_PARCELAMENTOS: Record<
+  NonNullable<ResumoSincronizacao["parcelamentos"]>["situacao"],
+  string
+> = {
+  consultado: "consultados",
+  "nao-simples": "não consultados (regime não é Simples/MEI)",
+  "sem-integra": "não consultados (Integra não configurado)",
+  falhou: "falhou em alguma modalidade",
+};
+
+/** Simples e parcelamentos (Integra Contador), só na sincronização do cadastro. */
+function LinhaIntegra({ resumo }: { resumo: ResumoSincronizacao | null }) {
+  const { simples, parcelamentos } = resumo ?? {};
+  if (!simples && !parcelamentos) return null;
+  return (
+    <p className="text-suave">
+      {simples && (
+        <>
+          Simples:{" "}
+          <span className="text-tinta">
+            {TEXTO_SIMPLES[simples.situacao]}
+            {simples.situacao === "consultado" && ` (${simples.anos.join(", ")})`}
+          </span>
+        </>
+      )}
+      {simples && parcelamentos && " · "}
+      {parcelamentos && (
+        <>
+          Parcelamentos:{" "}
+          <span className="text-tinta">
+            {parcelamentos.situacao === "consultado"
+              ? `${parcelamentos.total} encontrado(s), ${parcelamentos.ativos} ativo(s)`
+              : TEXTO_PARCELAMENTOS[parcelamentos.situacao]}
+          </span>
+        </>
+      )}
+    </p>
   );
 }

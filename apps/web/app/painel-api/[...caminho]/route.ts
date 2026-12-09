@@ -4,10 +4,18 @@ import { repassarApi } from "@/lib/api";
 
 /**
  * Repasse do navegador para o apps/api, só para as rotas da agenda de tarefas e do
- * cadastro de clientes (incluindo a consulta pública de CNPJ em /receita, que não grava).
+ * cadastro de clientes, do upload de certificados (incluindo a consulta pública de CNPJ em /receita, que não grava).
  * As rotas cobradas (Integra) têm Route Handlers próprios.
  */
-const PERMITIDOS = new Set(["tarefas", "equipe", "servicos", "atribuicoes", "clientes", "receita"]);
+const PERMITIDOS = new Set([
+  "tarefas",
+  "equipe",
+  "servicos",
+  "atribuicoes",
+  "clientes",
+  "receita",
+  "certificados",
+]);
 
 async function repassar(req: NextRequest, ctx: RouteContext<"/painel-api/[...caminho]">) {
   const { caminho } = await ctx.params;

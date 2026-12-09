@@ -1,7 +1,8 @@
 /**
  * Worker do ingest: fica rodando e consome as filas do pg-boss (no próprio Postgres).
  * - "sync-cliente": a API publica quando um cliente é cadastrado (ou no botão "Sincronizar
- *   com o Zen"); aqui, com o token do Zen, trazemos cadastro e notas.
+ *   com o Zen"); aqui, com o token do Zen, trazemos cadastro e notas e, pelo Integra
+ *   Contador, o Simples e os parcelamentos (conforme o regime; cobrado).
  * - "agenda-envio-guias": roda todo dia às 8h (Recife). No dia 10 (ou no próximo dia
  *   útil) enfileira um "envio-guia" por parcelamento ativo; cada um emite a guia no Integra
  *   e manda pelo WhatsApp (Evolution API), com pausa entre mensagens.
@@ -23,7 +24,7 @@ import {
 import { createZen } from "@zen/zen-client";
 import { PgBoss } from "pg-boss";
 import { rotuloCnpj } from "./cadastro-zen.ts";
-import { configurarEnvio, pausaEntreEnvios } from "./config-envio.ts";
+import { configurarEnvio, configurarIntegra, pausaEntreEnvios } from "./config-envio.ts";
 import { enviarGuia, pedidosDoMes } from "./envio-guias.ts";
 import { sincronizarCliente } from "./sincronizar-cliente.ts";
 
@@ -40,6 +41,12 @@ const { db, fechar } = createDb(DATABASE_URL);
 const configZen = { url: ZEN_URL, token: ZEN_TOKEN };
 const zen = createZen(configZen);
 
+// Integra para a sincronização do cliente novo (Simples e parcelamentos). Sem ele, só Zen.
+const integraSync = await configurarIntegra(process.env);
+if (!integraSync.ok) {
+  console.warn(`[fila] Simples e parcelamentos fora da sincronização: ${integraSync.motivo}.`);
+}
+
 const boss = new PgBoss(DATABASE_URL);
 // Erros internos do pg-boss (conexão, manutenção): mensagem só, sem a URL do banco.
 boss.on("error", (e) => console.error(`[fila] ${e.message}`));
@@ -55,11 +62,22 @@ await boss.work<PedidoSyncCliente>(FILA_SYNC_CLIENTE, { batchSize: 1 }, async (j
   for (const job of jobs) {
     const rotulo = rotuloCnpj(job.data.cnpj);
     console.log(`[fila] ${rotulo}: sincronizando desde ${job.data.desde} (${job.data.origem}).`);
-    const r = await sincronizarCliente({ db, zen, configZen, hoje: hojeRecife() }, job.data);
+    const r = await sincronizarCliente(
+      {
+        db,
+        zen,
+        configZen,
+        hoje: hojeRecife(),
+        integra: integraSync.ok ? integraSync.integra : undefined,
+      },
+      job.data,
+    );
     const n = r.notas;
     console.log(
       `[fila] ${rotulo}: pronto. Cadastro ${r.cadastro}; NF-e ${n.nfe}, NFC-e ${n.nfce}, ` +
-        `CT-e ${n.cte}, NFS-e ${n.nfse}; ${r.falhasNotas} mês(es) com falha.`,
+        `CT-e ${n.cte}, NFS-e ${n.nfse}; ${r.falhasNotas} mês(es) com falha; ` +
+        `Simples ${r.simples?.situacao}; parcelamentos ${r.parcelamentos?.situacao} ` +
+        `(${r.parcelamentos?.ativos ?? 0} ativo(s)).`,
     );
   }
 });
@@ -106,6 +124,7 @@ if (!envio.ok) {
 async function desligar() {
   await boss.stop({ graceful: true, timeout: 20_000 });
   if (envio.ok) envio.fechar();
+  if (integraSync.ok) integraSync.fechar();
   await fechar();
   process.exit(0);
 }

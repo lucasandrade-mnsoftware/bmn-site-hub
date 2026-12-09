@@ -5,6 +5,9 @@
  *   pnpm --filter @zen/api usuario:criar --email voce@bmn... --nome "Seu Nome"
  *   pnpm --filter @zen/api usuario:senha --email voce@bmn...      # troca a senha
  *   pnpm --filter @zen/api usuario:desativar --email voce@bmn...  # bloqueia e derruba as sessões
+ *   pnpm --filter @zen/api usuario:admin --email voce@bmn...      # dá acesso às configurações
+ *   pnpm --filter @zen/api usuario:comum --email voce@bmn...      # tira o acesso às configurações
+ *   usuario:criar ... --admin                                      # já cria como administrador
  */
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
@@ -50,7 +53,7 @@ async function pedirSenhaNova(): Promise<string> {
 const acao = process.argv[2];
 const { values } = parseArgs({
   args: process.argv.slice(3),
-  options: { email: { type: "string" }, nome: { type: "string" } },
+  options: { email: { type: "string" }, nome: { type: "string" }, admin: { type: "boolean" } },
   strict: true,
 });
 const email = values.email?.trim().toLowerCase();
@@ -65,8 +68,9 @@ try {
     if (existente) sair("Já existe usuário com esse e-mail. Para trocar a senha: usuario:senha.");
     const nome = values.nome?.trim() || email.split("@")[0] || email;
     const senhaHash = await gerarHashSenha(await pedirSenhaNova());
-    await db.insert(usuarios).values({ email, nome, senhaHash });
-    console.log(`Usuário criado: ${email}.`);
+    const admin = values.admin === true;
+    await db.insert(usuarios).values({ email, nome, senhaHash, admin });
+    console.log(`Usuário criado: ${email}${admin ? " (administrador)" : ""}.`);
   } else if (acao === "senha") {
     if (!existente) sair("Usuário não encontrado.");
     const senhaHash = await gerarHashSenha(await pedirSenhaNova());
@@ -79,8 +83,15 @@ try {
     await db.update(usuarios).set({ ativo: false }).where(eq(usuarios.id, existente.id));
     await db.delete(sessoes).where(eq(sessoes.usuarioId, existente.id));
     console.log(`Usuário ${email} desativado.`);
+  } else if (acao === "admin" || acao === "comum") {
+    if (!existente) sair("Usuário não encontrado.");
+    await db
+      .update(usuarios)
+      .set({ admin: acao === "admin" })
+      .where(eq(usuarios.id, existente.id));
+    console.log(`${email} agora é ${acao === "admin" ? "administrador" : "usuário comum"}.`);
   } else {
-    sair("Use: usuario:criar | usuario:senha | usuario:desativar");
+    sair("Use: usuario:criar | usuario:senha | usuario:desativar | usuario:admin | usuario:comum");
   }
 } finally {
   await fechar();

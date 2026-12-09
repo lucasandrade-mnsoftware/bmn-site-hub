@@ -12,6 +12,8 @@ import {
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 
+import { CampoArquivoPfx } from "@/components/campo-arquivo";
+import { enviarCertificado } from "@/components/form-certificado";
 import { dataLocal, documento } from "@/lib/formatar";
 import type { ClienteCadastro, Colaborador, ConsultaCnpj, DadosCliente } from "@/lib/tipos";
 
@@ -137,6 +139,9 @@ export function FormCliente(props: Props) {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  // Só no cadastro novo: certificado A1 opcional, enviado logo depois de criar o cliente.
+  const [certArquivo, setCertArquivo] = useState<File | null>(null);
+  const [certSenha, setCertSenha] = useState("");
 
   const doc = limparCnpj(cnpj);
   const ehCnpj = doc.length === 14 && validarCnpj(doc);
@@ -219,7 +224,14 @@ export function FormCliente(props: Props) {
         setAviso("Cadastro salvo.");
         router.refresh();
       } else {
-        router.push(`/clientes/${doc}`);
+        // O cliente precisa existir antes do certificado. Se o certificado falhar, o cadastro
+        // fica e o motivo aparece na ficha, onde dá para enviar de novo.
+        let falha = "";
+        if (certArquivo) {
+          const c = await enviarCertificado(certArquivo, certSenha, doc);
+          if (!c.ok) falha = `?certificado=${encodeURIComponent(c.texto)}`;
+        }
+        router.push(`/clientes/${doc}${falha}`);
       }
     } catch {
       setErro("Sem conexão com o painel.");
@@ -381,6 +393,33 @@ export function FormCliente(props: Props) {
           {texto("certificadoValidade", "Validade do certificado do cliente", { tipo: "date" })}
         </Grade>
       </Secao>
+
+      {!original && (
+        <Secao titulo="Certificado digital (opcional)">
+          <p className="mb-3 text-xs text-suave">
+            A1 (.pfx) do cliente. É guardado cifrado no Infisical logo depois do cadastro; a
+            validade é preenchida sozinha. Dá para enviar depois, na ficha do cliente.
+          </p>
+          <Grade>
+            <div className="sm:col-span-2">
+              <CampoArquivoPfx arquivo={certArquivo} aoMudar={setCertArquivo} />
+            </div>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-suave">
+                Senha do certificado
+              </span>
+              <input
+                type="password"
+                autoComplete="off"
+                className={campo}
+                required={certArquivo !== null}
+                value={certSenha}
+                onChange={(e) => setCertSenha(e.target.value)}
+              />
+            </label>
+          </Grade>
+        </Secao>
+      )}
 
       <Secao titulo="Escritório">
         <div className="grid gap-3 sm:grid-cols-2">
