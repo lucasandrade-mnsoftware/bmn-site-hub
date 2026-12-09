@@ -1,13 +1,12 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 const campo =
   "w-full rounded-lg border border-linha bg-white px-3 py-2.5 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
 
 export function FormLogin() {
-  const router = useRouter();
   const params = useSearchParams();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -31,15 +30,19 @@ export function FormLogin() {
       if (!r.ok) {
         const d = (await r.json().catch(() => null)) as { erro?: string } | null;
         setErro(d?.erro ?? "Não foi possível entrar.");
+        setEntrando(false);
         return;
       }
-      router.replace(destino);
-      router.refresh();
+      // Navegação completa (não a do router): o cache do Next guardou as páginas como
+      // "redireciona para /login" enquanto não havia sessão, e a navegação interna as
+      // reaproveitaria, voltando para cá.
+      window.location.assign(destino);
+      return;
     } catch {
       setErro("Sem conexão com o painel.");
-    } finally {
       setEntrando(false);
     }
+    // Sucesso: fica em "Entrando…" até a página nova carregar.
   }
 
   return (
