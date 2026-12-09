@@ -9,6 +9,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  bigserial,
   boolean,
   char,
   date,
@@ -676,3 +677,49 @@ export type SincronizacaoLinha = typeof sincronizacoes.$inferSelect;
 export type EnvioGuiaLinha = typeof enviosGuia.$inferSelect;
 export type UsuarioLinha = typeof usuarios.$inferSelect;
 export type TarefaLinha = typeof tarefas.$inferSelect;
+
+/**
+ * Certificados digitais (A1, .pfx). O arquivo e a senha só entram aqui cifrados pelo KMS
+ * do Infisical (`kms_key_id` = chave usada); o banco nunca vê o .pfx nem a senha em claro.
+ * Os metadados (titular, validade, impressão digital) são lidos do certificado no upload,
+ * para alertar o vencimento sem precisar decifrar nada.
+ */
+export const certificadosDigitais = pgTable(
+  "certificados_digitais",
+  {
+    id: bigserial({ mode: "number" }).primaryKey(),
+    /** Quem enviou o certificado. */
+    usuarioId: integer()
+      .notNull()
+      .references(() => usuarios.id),
+    /** Cliente dono do certificado; vazio = certificado do próprio escritório. */
+    cliente: documento().references(() => clientes.cnpj),
+    pfxCifrado: text().notNull(),
+    senhaCifrada: text().notNull(),
+    kmsKeyId: text(),
+    /** CNPJ/CPF e nome do titular, tirados do certificado. */
+    titularDocumento: documento(),
+    titularNome: text(),
+    emissor: text(),
+    numeroSerie: text(),
+    /** SHA-256 do certificado (DER): evita cadastrar o mesmo duas vezes. */
+    impressaoDigital: char({ length: 64 }),
+    validoDe: date(),
+    validoAte: date().notNull(),
+    dataUpload: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** ativo | substituido | revogado | vencido */
+    status: varchar().notNull().default("ativo"),
+    criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    atualizadoEm: timestamp({ withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex("certificados_impressao_idx").on(t.impressaoDigital),
+    index("certificados_cliente_idx").on(t.cliente),
+    index("certificados_validade_idx").on(t.validoAte),
+  ],
+);
+
+export type CertificadoDigitalLinha = typeof certificadosDigitais.$inferSelect;
