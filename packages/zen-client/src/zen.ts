@@ -9,6 +9,7 @@ import { type Categoria, categoriasSchema } from "./schemas/edoc/categoria.ts";
 import { type Cte, cteSchema } from "./schemas/qdrive/cte.ts";
 import { type Nfce, nfceSchema } from "./schemas/qdrive/nfce.ts";
 import { type Nfe, nfeSchema } from "./schemas/qdrive/nfe.ts";
+import { type NfseZen, nfseSchema } from "./schemas/qdrive/nfse.ts";
 import { paginaQDrive } from "./schemas/qdrive/pagina.ts";
 
 const LIMITE_PAGINAS = 500;
@@ -50,6 +51,12 @@ export type FiltroDocumentos = {
 export type FiltroNfe = FiltroDocumentos & { operacoes?: string[] };
 export type FiltroNfce = FiltroNfe;
 export type FiltroCte = FiltroDocumentos;
+
+/**
+ * NFS-e é consultada um cliente por vez: o `Type` da resposta é do ponto de vista do
+ * cliente consultado (1 prestou, 0 tomou), e com vários clientes ficaria ambíguo.
+ */
+export type FiltroNfse = { documento: string; emissaoInicio: string; emissaoFim: string };
 
 const TIPO_MOVIMENTO = { entrada: 0, saida: 1, ambos: 2 } as const;
 
@@ -229,6 +236,24 @@ export function createZen(config: ZenClientConfig) {
 
     async buscarCte(filtro: FiltroCte): Promise<Cte[]> {
       return buscarDocumentosQDrive("obtercteporfiltro", cteSchema, filtro);
+    },
+
+    async buscarNfse(filtro: FiltroNfse): Promise<NfseZen[]> {
+      const cliente = documentoParaZen(filtro.documento);
+      const inicio = dataParaZen(filtro.emissaoInicio);
+      const fim = dataParaZen(filtro.emissaoFim);
+      if (filtro.emissaoInicio > filtro.emissaoFim) {
+        throw new Error("A data inicial é posterior à final.");
+      }
+      // Diferente das outras consultas do Q-Drive: o corpo NÃO vai dentro de { search }.
+      return buscarTodasAsPaginasQDrive("nfse/filter", nfseSchema, (paginacao) => ({
+        Client: [cliente],
+        DateEmissionStart: inicio,
+        DateEmissionEnd: fim,
+        FileNfseXmlType: 0,
+        Json: true,
+        ...paginacao,
+      }));
     },
   };
 }

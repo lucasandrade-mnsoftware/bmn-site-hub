@@ -23,6 +23,7 @@ import { categoriasSchema } from "../src/schemas/edoc/categoria.ts";
 import { cteSchema } from "../src/schemas/qdrive/cte.ts";
 import { nfceSchema } from "../src/schemas/qdrive/nfce.ts";
 import { nfeSchema } from "../src/schemas/qdrive/nfe.ts";
+import { nfseSchema } from "../src/schemas/qdrive/nfse.ts";
 import { paginaQDrive } from "../src/schemas/qdrive/pagina.ts";
 
 // ---------------------------------------------------------------------------
@@ -41,6 +42,8 @@ const CONSULTAS_PERMITIDAS = new Set([
   "POST obternfeporfiltro",
   "POST obternfceporfiltro",
   "POST obtercteporfiltro",
+  // Consultar NFS-e (POST nfse/filter). Nunca "POST nfse" (importa nota) nem nfse/cancelar.
+  "POST nfse/filter",
   "POST operacoesativas",
   // Sem documentação nem exemplo na collection; nomes de consulta ("Consultar ...").
   "GET grupoclientes",
@@ -192,6 +195,32 @@ const SONDAS: Sonda[] = [
     corpo: corpoQDrive(2),
     schema: paginaQDrive(cteSchema),
     pergunta: "Valores reais de Finality e formato de Plates.",
+  },
+  {
+    nome: "nfse",
+    metodo: "POST",
+    endpoint: "nfse/filter",
+    // Pela collection, a NFS-e NÃO vai dentro de { search } e não tem Type na consulta.
+    corpo: {
+      Client: [args.cnpj],
+      DateEmissionStart: dataParaZen(args.inicio),
+      DateEmissionEnd: dataParaZen(args.fim),
+      FileNfseXmlType: 0,
+      Json: true,
+      Take: 100,
+      Skip: 0,
+    },
+    schema: paginaQDrive(nfseSchema),
+    pergunta:
+      "Formato real da NFS-e (Code, datas, LiquidValue, Canceled, Type). O cliente aparece como prestador, tomador ou os dois?",
+    resumo: (resposta) => {
+      const r = resposta as { items?: { ProviderCPFCNPJ?: unknown; TakerCPFCNPJ?: unknown }[] };
+      const lista = Array.isArray(r.items) ? r.items : [];
+      const limpo = (v: unknown) => String(v ?? "").replace(/D/g, "");
+      const prestadas = lista.filter((n) => limpo(n.ProviderCPFCNPJ) === args.cnpj).length;
+      const tomadas = lista.filter((n) => limpo(n.TakerCPFCNPJ) === args.cnpj).length;
+      return `${lista.length} NFS-e: ${prestadas} prestadas pelo cliente, ${tomadas} tomadas`;
+    },
   },
   {
     nome: "operacoes",

@@ -5,3 +5,8 @@ dist
 .env.*
 !.env.example
 probe-output/
+# Certificados digitais nunca entram no repositório
+*.pfx
+*.p12
+cerificado-digital/
+graphify-out/

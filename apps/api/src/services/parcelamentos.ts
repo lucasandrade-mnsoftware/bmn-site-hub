@@ -1,0 +1,194 @@
+import { clientes, type Db, parcelamentos } from "@zen/db";
+import { type ClienteIntegra, emitirDasParcela, listarParcelasParaEmitir } from "@zen/dfe-client";
+import {
+  type DebitoParcelado,
+  type PagamentoParcelaResumo,
+  type ParcelamentoDetalhado,
+  type ParcelamentoResumo,
+  type ParcelamentosDoCliente,
+  type ParcelasParaEmitir,
+  parcelamentoAtivo,
+  type SistemaParcelamento,
+} from "@zen/shared";
+import { and, asc, eq } from "drizzle-orm";
+
+export type FiltroParcelamentos = { cliente?: string; somenteAtivos?: boolean };
+
+const colunasResumo = {
+  cliente: parcelamentos.cliente,
+  clienteNome: clientes.nome,
+  sistema: parcelamentos.sistema,
+  numero: parcelamentos.numero,
+  dataPedido: parcelamentos.dataPedido,
+  situacao: parcelamentos.situacao,
+  dataSituacao: parcelamentos.dataSituacao,
+  parcelasPagas: parcelamentos.parcelasPagas,
+  valorPago: parcelamentos.valorPago,
+  ultimaParcelaPaga: parcelamentos.ultimaParcelaPaga,
+  ultimoPagamento: parcelamentos.ultimoPagamento,
+  valorUltimaParcela: parcelamentos.valorUltimaParcela,
+  detalhadoEm: parcelamentos.detalhadoEm,
+  sincronizadoEm: parcelamentos.sincronizadoEm,
+};
+
+/** Linha do select acima: igual ao contrato, mas com Date e sem `ativo`. */
+type LinhaResumo = Omit<ParcelamentoResumo, "ativo" | "detalhadoEm" | "sincronizadoEm"> & {
+  detalhadoEm: Date | null;
+  sincronizadoEm: Date;
+};
+
+function paraResumo({ detalhadoEm, sincronizadoEm, ...l }: LinhaResumo): ParcelamentoResumo {
+  return {
+    ...l,
+    ativo: parcelamentoAtivo(l.situacao),
+    detalhadoEm: detalhadoEm?.toISOString() ?? null,
+    sincronizadoEm: sincronizadoEm.toISOString(),
+  };
+}
+
+/** Ativos primeiro; depois por cliente, modalidade e número. */
+const ordenar = <T extends { ativo: boolean }>(lista: T[]) =>
+  lista.sort((a, b) => Number(b.ativo) - Number(a.ativo));
+
+/** Lista para a tabela geral, sem o detalhe bruto (jsonb). */
+export async function listarParcelamentos(
+  db: Db,
+  filtro: FiltroParcelamentos = {},
+): Promise<ParcelamentoResumo[]> {
+  const linhas = await db
+    .select(colunasResumo)
+    .from(parcelamentos)
+    // O cadastro de clientes pode ainda não ter o CNPJ: aí o nome vem nulo.
+    .leftJoin(clientes, eq(clientes.cnpj, parcelamentos.cliente))
+    .where(filtro.cliente ? eq(parcelamentos.cliente, filtro.cliente) : undefined)
+    .orderBy(asc(parcelamentos.cliente), asc(parcelamentos.sistema), asc(parcelamentos.numero));
+
+  return ordenar(linhas.map(paraResumo).filter((p) => !filtro.somenteAtivos || p.ativo));
+}
+
+// ---------------------------------------------------------------------------
+// Detalhe guardado (jsonb, como veio do OBTERPARC). O ingest já validou o formato;
+// aqui a leitura é tolerante e ignora o que não reconhecer.
+// ---------------------------------------------------------------------------
+
+type Objeto = Record<string, unknown>;
+const ehObjeto = (v: unknown): v is Objeto =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const lista = (v: unknown): Objeto[] => (Array.isArray(v) ? v.filter(ehObjeto) : []);
+const numero = (v: unknown): number | null => (typeof v === "number" ? v : null);
+
+/** 20160211 → "2016-02-11"; 201602 → "2016-02". */
+function dataDe(v: unknown, digitos: 6 | 8): string | null {
+  const n = numero(v);
+  if (n === null) return null;
+  const t = String(n);
+  if (t.length !== digitos) return null;
+  return digitos === 6
+    ? `${t.slice(0, 4)}-${t.slice(4)}`
+    : `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6)}`;
+}
+
+export function lerPagamentos(detalhe: unknown): PagamentoParcelaResumo[] {
+  if (!ehObjeto(detalhe)) return [];
+  const saida: PagamentoParcelaResumo[] = [];
+  for (const p of lista(detalhe.demonstrativoPagamentos)) {
+    const mes = dataDe(p.mesDaParcela, 6);
+    const vencimento = dataDe(p.vencimentoDoDas, 8);
+    const dataArrecadacao = dataDe(p.dataDeArrecadacao, 8);
+    const valor = numero(p.valorPago);
+    if (mes && vencimento && dataArrecadacao && valor !== null) {
+      saida.push({ mes, vencimento, dataArrecadacao, valor });
+    }
+  }
+  return saida.sort(
+    (a, b) => b.mes.localeCompare(a.mes) || b.dataArrecadacao.localeCompare(a.dataArrecadacao),
+  );
+}
+
+/** Débitos da consolidação original (o campo é igual nas 8 modalidades). */
+export function lerDebitos(detalhe: unknown): DebitoParcelado[] {
+  if (!ehObjeto(detalhe) || !ehObjeto(detalhe.consolidacaoOriginal)) return [];
+  const saida: DebitoParcelado[] = [];
+  for (const d of lista(detalhe.consolidacaoOriginal.detalhesConsolidacao)) {
+    const periodoApuracao = dataDe(d.periodoApuracao, 6);
+    const vencimento = dataDe(d.vencimento, 8);
+    const saldoDevedorOriginal = numero(d.saldoDevedorOriginal);
+    const valorAtualizado = numero(d.valorAtualizado);
+    if (
+      periodoApuracao &&
+      vencimento &&
+      saldoDevedorOriginal !== null &&
+      valorAtualizado !== null
+    ) {
+      const processo = typeof d.numeroProcesso === "string" ? d.numeroProcesso.trim() : "";
+      saida.push({
+        periodoApuracao,
+        vencimento,
+        numeroProcesso: processo || null,
+        saldoDevedorOriginal,
+        valorAtualizado,
+      });
+    }
+  }
+  return saida.sort((a, b) => a.periodoApuracao.localeCompare(b.periodoApuracao));
+}
+
+/** Todos os parcelamentos de um cliente, com pagamentos e débitos. Null se não houver. */
+export async function parcelamentosDoCliente(
+  db: Db,
+  cliente: string,
+): Promise<ParcelamentosDoCliente | null> {
+  const linhas = await db
+    .select({ ...colunasResumo, detalhe: parcelamentos.detalhe })
+    .from(parcelamentos)
+    .leftJoin(clientes, eq(clientes.cnpj, parcelamentos.cliente))
+    .where(eq(parcelamentos.cliente, cliente))
+    .orderBy(asc(parcelamentos.sistema), asc(parcelamentos.numero));
+  if (linhas.length === 0) return null;
+
+  const detalhados: ParcelamentoDetalhado[] = linhas.map(({ detalhe, ...l }) => ({
+    ...paraResumo(l),
+    pagamentos: lerPagamentos(detalhe),
+    debitos: lerDebitos(detalhe),
+  }));
+  return {
+    cliente,
+    clienteNome: linhas[0]?.clienteNome ?? null,
+    parcelamentos: ordenar(detalhados),
+  };
+}
+
+/**
+ * Só consulta o Integra (cobrado) se o banco tiver um parcelamento ativo do cliente na
+ * modalidade: evita gastar consulta com CNPJ ou modalidade digitados à toa.
+ */
+export async function temParcelamentoAtivo(
+  db: Db,
+  cliente: string,
+  sistema: SistemaParcelamento,
+): Promise<boolean> {
+  const linhas = await db
+    .select({ situacao: parcelamentos.situacao })
+    .from(parcelamentos)
+    .where(and(eq(parcelamentos.cliente, cliente), eq(parcelamentos.sistema, sistema)));
+  return linhas.some((l) => parcelamentoAtivo(l.situacao));
+}
+
+export async function parcelasParaEmitir(
+  integra: ClienteIntegra,
+  cliente: string,
+  sistema: SistemaParcelamento,
+): Promise<ParcelasParaEmitir> {
+  const r = await listarParcelasParaEmitir(integra, sistema, cliente);
+  return { parcelas: r.parcelas, avisos: r.avisos.map((a) => a.texto) };
+}
+
+export async function guiaDaParcela(
+  integra: ClienteIntegra,
+  cliente: string,
+  sistema: SistemaParcelamento,
+  mes: string,
+): Promise<{ pdf: Buffer } | { avisos: string[] }> {
+  const r = await emitirDasParcela(integra, sistema, cliente, mes);
+  return r.pdf ? { pdf: r.pdf } : { avisos: r.avisos.map((a) => a.texto) };
+}

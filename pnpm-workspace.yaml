@@ -13,6 +13,10 @@ catalog:
   drizzle-kit: 0.31.11
   pg: ^8.23.1
   "@types/pg": ^8.23.1
+  pg-boss: ^12.40.0
+  # Peer do pg-boss e opcional do drizzle-orm. Declarado em db, api e ingest para o pnpm
+  # montar UMA cópia só do drizzle (senão os tipos das duas cópias não batem).
+  "@opentelemetry/api": ^1.10.0
 
 allowBuilds:
   sharp: false

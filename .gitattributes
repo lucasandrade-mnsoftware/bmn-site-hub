@@ -1,3 +1,4 @@
 # Fim de linha LF em todos os arquivos de texto, independentemente do core.autocrlf
 # da máquina. O Biome formata com LF; sem isto, o git no Windows reconverte para CRLF.
 * text=auto eol=lf
+graphify-out/graph.json merge=graphify

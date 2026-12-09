@@ -5,13 +5,35 @@
  * função por uma chamada à API (fetch no Server Component) — as páginas não mudam,
  * porque só dependem destas assinaturas e dos tipos em ./tipos.
  */
+
+import { buscarApi } from "./api";
 import {
   CERTIDOES_EXEMPLO,
   CLIENTES_EXEMPLO,
   NOTAS_EXEMPLO,
   ORIGEM_EXEMPLO,
 } from "./dados-exemplo";
-import type { Certidao, Cliente, DocumentoFiscal, Origem } from "./tipos";
+import type {
+  Atribuicao,
+  Certidao,
+  Cliente,
+  ClienteCadastro,
+  ClienteLista,
+  Colaborador,
+  DocumentoFiscal,
+  FaturamentoNotas,
+  NotaResumo,
+  Origem,
+  PainelNfse,
+  PainelNotas,
+  PainelTarefas,
+  ParcelamentoResumo,
+  ParcelamentosDoCliente,
+  QuadroSimples,
+  ServicoCatalogo,
+  SimplesDoCliente,
+  SincronizacaoCliente,
+} from "./tipos";
 
 export async function obterOrigem(): Promise<Origem> {
   return ORIGEM_EXEMPLO;
@@ -28,4 +50,100 @@ export async function listarCertidoes(): Promise<Certidao[]> {
 /** Notas mais recentes primeiro. */
 export async function listarNotas(): Promise<DocumentoFiscal[]> {
   return NOTAS_EXEMPLO;
+}
+
+/** NF-e, NFC-e ou CT-e de um mês (sem mês: o mais recente com notas), do banco via apps/api. */
+export async function painelNotas(
+  modelo: NotaResumo["modelo"],
+  mes?: string,
+): Promise<PainelNotas> {
+  return buscarApi<PainelNotas>(`/notas?modelo=${modelo}${mes ? `&mes=${mes}` : ""}`);
+}
+
+/** NFS-e de um mês (sem mês: o mais recente com notas), do banco via apps/api. */
+export async function painelNfse(mes?: string): Promise<PainelNfse> {
+  return buscarApi<PainelNfse>(mes ? `/nfse?mes=${mes}` : "/nfse");
+}
+
+/** Parcelamentos do Simples Nacional e do MEI (Integra Contador), do banco. Ativos primeiro. */
+export async function listarParcelamentos(): Promise<ParcelamentoResumo[]> {
+  return buscarApi<ParcelamentoResumo[]>("/parcelamentos");
+}
+
+/** Parcelamentos de um cliente, com pagamentos e débitos. null se não houver nenhum. */
+export async function parcelamentosDoCliente(cnpj: string): Promise<ParcelamentosDoCliente | null> {
+  try {
+    return await buscarApi<ParcelamentosDoCliente>(`/parcelamentos/${encodeURIComponent(cnpj)}`);
+  } catch (erro) {
+    if (erro instanceof Error && /respondeu 404/.test(erro.message)) return null;
+    throw erro;
+  }
+}
+
+/** Simples Nacional: quadro do ano (sem ano, o mais recente consultado pelo sync). */
+export async function quadroSimples(ano?: number): Promise<QuadroSimples> {
+  return buscarApi<QuadroSimples>(ano ? `/simples?ano=${ano}` : "/simples");
+}
+
+/** Declarações e DAS de um cliente num ano. null se o cliente (ou o ano) não foi consultado. */
+export async function simplesDoCliente(
+  cnpj: string,
+  ano?: number,
+): Promise<SimplesDoCliente | null> {
+  const caminho = `/simples/${encodeURIComponent(cnpj)}${ano ? `?ano=${ano}` : ""}`;
+  try {
+    return await buscarApi<SimplesDoCliente>(caminho);
+  } catch (erro) {
+    if (erro instanceof Error && /respondeu 404/.test(erro.message)) return null;
+    throw erro;
+  }
+}
+
+/** Faturamento pelas notas de saída, 12 meses até `ate` (AAAA-MM). */
+export async function faturamentoSimples(cnpj: string, ate: string): Promise<FaturamentoNotas> {
+  return buscarApi<FaturamentoNotas>(`/simples/${encodeURIComponent(cnpj)}/faturamento?ate=${ate}`);
+}
+
+/** Tarefas da competência (sem competência: a mais recente com tarefas). */
+export async function painelTarefas(competencia?: string): Promise<PainelTarefas> {
+  return buscarApi<PainelTarefas>(competencia ? `/tarefas?competencia=${competencia}` : "/tarefas");
+}
+
+export async function listarEquipe(): Promise<Colaborador[]> {
+  return buscarApi<Colaborador[]>("/equipe");
+}
+
+export async function listarServicos(): Promise<ServicoCatalogo[]> {
+  return buscarApi<ServicoCatalogo[]>("/servicos");
+}
+
+/** Cadastro real de clientes (painel; o Zen só completa o que está vazio). Ativos primeiro. */
+export async function listarClientesCadastrados(): Promise<ClienteLista[]> {
+  return buscarApi<ClienteLista[]>("/clientes");
+}
+
+/** Última sincronização do cliente com o Zen. null se nunca foi sincronizado. */
+export async function sincronizacaoCliente(cnpj: string): Promise<SincronizacaoCliente | null> {
+  try {
+    return await buscarApi<SincronizacaoCliente>(
+      `/clientes/${encodeURIComponent(cnpj)}/sincronizacao`,
+    );
+  } catch (erro) {
+    if (erro instanceof Error && /respondeu (404|400)/.test(erro.message)) return null;
+    throw erro;
+  }
+}
+
+/** Ficha completa de um cliente. null se não estiver no cadastro. */
+export async function obterCliente(cnpj: string): Promise<ClienteCadastro | null> {
+  try {
+    return await buscarApi<ClienteCadastro>(`/clientes/${encodeURIComponent(cnpj)}`);
+  } catch (erro) {
+    if (erro instanceof Error && /respondeu (404|400)/.test(erro.message)) return null;
+    throw erro;
+  }
+}
+
+export async function listarAtribuicoes(): Promise<Atribuicao[]> {
+  return buscarApi<Atribuicao[]>("/atribuicoes");
 }

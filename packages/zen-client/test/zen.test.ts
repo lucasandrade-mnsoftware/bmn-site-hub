@@ -38,6 +38,25 @@ const nfe = {
   Observations: null,
 };
 
+// NFS-e mínima válida para o nfseSchema (dados de demonstração da collection).
+const nfse = {
+  Id: "id",
+  Code: "17590",
+  TakerName: "Teste ZEN",
+  TakerCPFCNPJ: "00859889000167",
+  ProviderName: "DOC9",
+  ProviderCPFCNPJ: "97103493000127",
+  EmissionDate: "2022-05-02",
+  CompetenceDate: "2022-05-02",
+  LiquidValue: 1040.4000244140625,
+  CityHall: "Canoas",
+  XmlStandardFileId: "x1",
+  XmlOriginalFileId: "x2",
+  PdfDanfseFileId: null,
+  Canceled: "False",
+  Type: 1,
+};
+
 function responder(endpoint: string, corpo: Record<string, unknown>): [number, unknown] {
   if (endpoint === "pegarcertidoesmesanocnpj") {
     // Igual ao Zen real: CNPJ em número dá 400.
@@ -46,6 +65,14 @@ function responder(endpoint: string, corpo: Record<string, unknown>): [number, u
       return [400, { title: "The JSON value could not be converted to System.String." }];
     }
     return [200, { pages: paginasCnd, certificates: [] }];
+  }
+
+  if (endpoint === "nfse/filter") {
+    // NFS-e: corpo sem { search } (igual ao Zen real, pelo probe).
+    const { Take, Skip } = corpo as { Take: number; Skip: number };
+    const quantidade = Math.max(0, Math.min(Take, notasPorCliente - Skip));
+    const items = Array.from({ length: quantidade }, (_, i) => ({ ...nfse, Id: `${Skip + i}` }));
+    return [200, { items, metaData: { HasNextPage: Skip + quantidade < notasPorCliente } }];
   }
 
   // Q-Drive: devolve a fatia pedida por Take/Skip.
@@ -240,6 +267,42 @@ describe("buscas do Q-Drive", () => {
     await zen.buscarCte({ ...periodo, documentos: [CNPJS[0] as string] });
     assert.equal(pedidos[0]?.endpoint, "obtercteporfiltro");
     assert.ok(!("QDriveOperationDescription" in searchDo(0)));
+  });
+
+  it("NFS-e: um cliente, corpo sem { search }, datas dd/mm/aaaa e paginação", async () => {
+    notasPorCliente = 150;
+    const notas = await zen.buscarNfse({
+      documento: "97.103.493/0001-27",
+      emissaoInicio: "2026-11-01",
+      emissaoFim: "2026-11-30",
+    });
+    assert.equal(notas.length, 150);
+    assert.equal(notas[0]?.papel, "prestador");
+    assert.deepEqual(
+      pedidos.map((p) => p.endpoint),
+      ["nfse/filter", "nfse/filter"],
+    );
+    const corpo = pedidos[0]?.corpo ?? {};
+    assert.ok(!("search" in corpo));
+    assert.deepEqual(corpo.Client, ["97103493000127"]);
+    assert.equal(corpo.DateEmissionStart, "01/11/2026");
+    assert.equal(corpo.DateEmissionEnd, "30/11/2026");
+    assert.equal(corpo.Json, true);
+    assert.deepEqual([pedidos[1]?.corpo.Skip, pedidos[1]?.corpo.Take], [100, 100]);
+  });
+
+  it("NFS-e recusa documento inválido ou período invertido sem chamar o Zen", async () => {
+    await assert.rejects(
+      zen.buscarNfse({ documento: "123", emissaoInicio: "2026-11-01", emissaoFim: "2026-11-30" }),
+    );
+    await assert.rejects(
+      zen.buscarNfse({
+        documento: "97103493000127",
+        emissaoInicio: "2026-12-01",
+        emissaoFim: "2026-11-30",
+      }),
+    );
+    assert.equal(pedidos.length, 0);
   });
 
   const invalidos: [string, Parameters<typeof zen.buscarNfe>[0]][] = [

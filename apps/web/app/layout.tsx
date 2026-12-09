@@ -16,7 +16,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${inter.variable} h-full antialiased`}>
+    // suppressHydrationWarning: extensões do navegador alteram atributos do <html>
+    // (ex.: style="filter: none") antes do React carregar. Vale só para este elemento.
+    <html lang="pt-BR" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full font-sans">
         <div className="flex min-h-screen flex-col lg:flex-row">
           <BarraLateral />

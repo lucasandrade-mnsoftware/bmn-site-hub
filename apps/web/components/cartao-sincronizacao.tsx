@@ -1,0 +1,139 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+
+import { dataLocal } from "@/lib/formatar";
+import type { SincronizacaoCliente } from "@/lib/tipos";
+import { IconeAlerta, IconeOk, IconeRelogio, IconeSincronizar } from "./icones";
+
+const STATUS: Record<
+  SincronizacaoCliente["status"],
+  { rotulo: string; fundo: string; icone: React.ReactNode }
+> = {
+  na_fila: {
+    rotulo: "Na fila",
+    fundo: "bg-papel",
+    icone: <IconeRelogio className="size-4 text-suave" />,
+  },
+  rodando: {
+    rotulo: "Buscando no Zen…",
+    fundo: "bg-turquesa-suave",
+    icone: <IconeSincronizar className="size-4 animate-spin text-turquesa" />,
+  },
+  ok: {
+    rotulo: "Sincronizado",
+    fundo: "bg-ok-suave",
+    icone: <IconeOk className="size-4 text-ok" />,
+  },
+  falhou: {
+    rotulo: "Falhou",
+    fundo: "bg-critico-suave",
+    icone: <IconeAlerta className="size-4 text-critico" />,
+  },
+};
+
+/**
+ * Situação da sincronização do cliente com o Zen (cadastro + notas), feita pelo worker do
+ * ingest. Enquanto estiver na fila ou rodando, recarrega os dados a cada 4 segundos.
+ */
+export function CartaoSincronizacao({
+  cnpj,
+  sincronizacao,
+}: {
+  cnpj: string;
+  sincronizacao: SincronizacaoCliente | null;
+}) {
+  const router = useRouter();
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const emAndamento = sincronizacao?.status === "na_fila" || sincronizacao?.status === "rodando";
+
+  useEffect(() => {
+    if (!emAndamento) return;
+    const t = setInterval(() => router.refresh(), 4000);
+    return () => clearInterval(t);
+  }, [emAndamento, router]);
+
+  async function sincronizar() {
+    setErro(null);
+    setEnviando(true);
+    try {
+      const r = await fetch(`/painel-api/clientes/${cnpj}/sincronizar`, { method: "POST" });
+      if (!r.ok) {
+        const e = (await r.json().catch(() => null)) as { erro?: string } | null;
+        setErro(e?.erro ?? `Falha na API (HTTP ${r.status}).`);
+        return;
+      }
+      router.refresh();
+    } catch {
+      setErro("Sem conexão com o painel.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  const s = sincronizacao ? STATUS[sincronizacao.status] : null;
+  const notas = sincronizacao?.resumo?.notas;
+
+  return (
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="min-w-0 space-y-2 text-sm">
+        {!sincronizacao || !s ? (
+          <p className="text-suave">
+            Este cliente ainda não foi sincronizado com o Zen (cadastro e notas).
+          </p>
+        ) : (
+          <>
+            <p className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-tinta ${s.fundo}`}
+              >
+                {s.icone}
+                {s.rotulo}
+              </span>
+              <span className="text-xs text-apagado">
+                {sincronizacao.origem === "cadastro" ? "automática no cadastro" : "pedida no botão"}{" "}
+                · notas desde {sincronizacao.desde.split("-").reverse().join("/")}
+                {sincronizacao.terminadoEm
+                  ? ` · terminou ${dataLocal(sincronizacao.terminadoEm)}`
+                  : ` · pedida ${dataLocal(sincronizacao.pedidoEm)}`}
+              </span>
+            </p>
+            {sincronizacao.status === "na_fila" && (
+              <p className="text-xs text-suave">
+                Esperando o worker. Se não andar, confira se o `pnpm dev` está rodando (ele sobe o
+                worker do ingest).
+              </p>
+            )}
+            {notas && (
+              <p className="text-suave tabular-nums">
+                NF-e <strong className="text-tinta">{notas.nfe}</strong> · NFC-e{" "}
+                <strong className="text-tinta">{notas.nfce}</strong> · CT-e{" "}
+                <strong className="text-tinta">{notas.cte}</strong> · NFS-e{" "}
+                <strong className="text-tinta">{notas.nfse}</strong>
+                {sincronizacao.resumo?.cadastro === "fora-do-zen" && " · cliente não está no Zen"}
+              </p>
+            )}
+            {sincronizacao.erro && (
+              <p className="break-words text-xs text-critico">{sincronizacao.erro}</p>
+            )}
+          </>
+        )}
+        {erro && (
+          <p role="alert" className="text-xs text-critico">
+            {erro}
+          </p>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={sincronizar}
+        disabled={enviando || emAndamento}
+        className="shrink-0 rounded-full border border-linha px-4 py-2 text-sm font-medium text-tinta hover:border-turquesa hover:text-turquesa disabled:opacity-60"
+      >
+        {enviando ? "Pedindo…" : emAndamento ? "Sincronizando…" : "Sincronizar com o Zen"}
+      </button>
+    </div>
+  );
+}

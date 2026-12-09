@@ -3,21 +3,57 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { type ComponentType, Suspense, type SVGProps, useId, useState } from "react";
 
-import { IconeCertidao, IconeClientes, IconeNota, IconePainel } from "./icones";
+import {
+  IconeCertidao,
+  IconeChevron,
+  IconeClientes,
+  IconeNota,
+  IconePainel,
+  IconeParcelamento,
+  IconeSimples,
+  IconeTarefas,
+} from "./icones";
 
-const ITENS = [
+type Icone = ComponentType<SVGProps<SVGSVGElement>>;
+type ItemLink = { href: string; rotulo: string; Icone: Icone };
+type Grupo = {
+  rotulo: string;
+  Icone: Icone;
+  prefixo: string;
+  filhos: { href: string; rotulo: string }[];
+};
+
+const ITENS: (ItemLink | Grupo)[] = [
   { href: "/", rotulo: "Visão geral", Icone: IconePainel },
+  { href: "/tarefas", rotulo: "Tarefas", Icone: IconeTarefas },
   { href: "/certidoes", rotulo: "Certidões", Icone: IconeCertidao },
-  { href: "/notas", rotulo: "Notas fiscais", Icone: IconeNota },
+  {
+    rotulo: "Notas",
+    Icone: IconeNota,
+    prefixo: "/notas",
+    filhos: [
+      { href: "/notas/nfse", rotulo: "NFS-e" },
+      { href: "/notas/nfe", rotulo: "NF-e" },
+      { href: "/notas/nfce", rotulo: "NFC-e" },
+      { href: "/notas/cte", rotulo: "CT-e" },
+    ],
+  },
+  { href: "/simples", rotulo: "Simples Nacional", Icone: IconeSimples },
+  { href: "/parcelamentos", rotulo: "Parcelamentos", Icone: IconeParcelamento },
   { href: "/clientes", rotulo: "Clientes", Icone: IconeClientes },
-] as const;
+];
+
+const ehGrupo = (i: ItemLink | Grupo): i is Grupo => "filhos" in i;
+
+const classeItem = (ativo: boolean) =>
+  `flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+    ativo ? "bg-white/12 text-white shadow-sm" : "text-white/70 hover:bg-white/8 hover:text-white"
+  }`;
 
 /** Navegação: lateral fixa em telas largas, faixa no topo no celular. */
 export function BarraLateral() {
-  const caminho = usePathname();
-  const ativo = (href: string) => (href === "/" ? caminho === "/" : caminho.startsWith(href));
-
   return (
     <aside className="bg-linear-to-b from-marinho to-oceano text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col">
       <div className="flex items-center justify-between px-5 py-4 lg:block lg:px-6 lg:py-8">
@@ -38,24 +74,14 @@ export function BarraLateral() {
       </div>
 
       <nav aria-label="Seções do painel" className="overflow-x-auto px-3 pb-3 lg:flex-1 lg:pb-0">
-        <ul className="flex gap-1 lg:flex-col">
-          {ITENS.map(({ href, rotulo, Icone }) => (
-            <li key={href}>
-              <Link
-                href={href}
-                aria-current={ativo(href) ? "page" : undefined}
-                className={`flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-                  ativo(href)
-                    ? "bg-white/12 text-white shadow-sm"
-                    : "text-white/70 hover:bg-white/8 hover:text-white"
-                }`}
-              >
-                <Icone className={`size-5 ${ativo(href) ? "text-ciano" : ""}`} />
-                {rotulo}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {/*
+          Em rota com parâmetro dinâmico (ex.: /parcelamentos/[cnpj]) o caminho só existe na
+          requisição: usePathname suspende. Só o destaque do item ativo espera; o resto da
+          barra continua pré-renderizado.
+        */}
+        <Suspense fallback={<Itens caminho={null} />}>
+          <ItensComDestaque />
+        </Suspense>
       </nav>
 
       <p className="hidden px-6 py-6 text-xs leading-relaxed text-white/50 lg:block">
@@ -64,5 +90,86 @@ export function BarraLateral() {
         Estratégia para crescer.
       </p>
     </aside>
+  );
+}
+
+function ItensComDestaque() {
+  return <Itens caminho={usePathname()} />;
+}
+
+/** `caminho` null = ainda sem a rota (pré-renderização): nada destacado. */
+function Itens({ caminho }: { caminho: string | null }) {
+  const ativo = (href: string) =>
+    caminho !== null && (href === "/" ? caminho === "/" : caminho.startsWith(href));
+
+  return (
+    <ul className="flex gap-1 lg:flex-col">
+      {ITENS.map((item) =>
+        ehGrupo(item) ? (
+          <ItemGrupo key={item.rotulo} grupo={item} ativo={ativo} />
+        ) : (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              aria-current={ativo(item.href) ? "page" : undefined}
+              className={classeItem(ativo(item.href))}
+            >
+              <item.Icone className={`size-5 ${ativo(item.href) ? "text-ciano" : ""}`} />
+              {item.rotulo}
+            </Link>
+          </li>
+        ),
+      )}
+    </ul>
+  );
+}
+
+/**
+ * Grupo que abre e fecha (ex.: Notas → NFS-e, NF-e, CT-e). Fica aberto sozinho quando a
+ * página atual é de um dos filhos; o clique manda mais que isso.
+ */
+function ItemGrupo({ grupo, ativo }: { grupo: Grupo; ativo: (href: string) => boolean }) {
+  const id = useId();
+  const dentro = ativo(grupo.prefixo);
+  const [aberto, setAberto] = useState<boolean | null>(null);
+  const expandido = aberto ?? dentro;
+
+  return (
+    <li className="flex items-center gap-1 lg:block">
+      <button
+        type="button"
+        aria-expanded={expandido}
+        aria-controls={id}
+        onClick={() => setAberto(!expandido)}
+        className={classeItem(dentro && !expandido)}
+      >
+        <grupo.Icone className={`size-5 ${dentro ? "text-ciano" : ""}`} />
+        {grupo.rotulo}
+        <IconeChevron
+          className={`ml-auto size-4 transition-transform ${expandido ? "rotate-180" : ""}`}
+        />
+      </button>
+      <ul
+        id={id}
+        hidden={!expandido}
+        className="flex gap-1 lg:mt-1 lg:ml-5 lg:flex-col lg:border-l lg:border-white/15 lg:pl-3"
+      >
+        {grupo.filhos.map((f) => (
+          <li key={f.href}>
+            <Link
+              href={f.href}
+              aria-current={ativo(f.href) ? "page" : undefined}
+              className={`block whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                ativo(f.href)
+                  ? "bg-white/12 text-white shadow-sm"
+                  : "text-white/70 hover:bg-white/8 hover:text-white"
+              }`}
+            >
+              {f.rotulo}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </li>
   );
 }

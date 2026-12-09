@@ -60,4 +60,34 @@ export function dataHora(isoComHora: string): string {
   return `${data(isoComHora)} às ${isoComHora.slice(11, 16)}`;
 }
 
+const DATA_RECIFE = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Recife" });
+
+/** "2026-11-10T12:14:00.000Z" → "10/11/2026", no horário de Recife (a API manda em UTC). */
+export function dataLocal(isoComHora: string): string {
+  return DATA_RECIFE.format(new Date(isoComHora));
+}
+
 export const NOME_MODELO = { nfe: "NF-e", nfce: "NFC-e", cte: "CT-e" } as const;
+
+const MES_RECIFE = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Recife",
+  year: "numeric",
+  month: "2-digit",
+});
+
+/** Mês corrente em Recife, AAAA-MM. Chame no servidor, depois de buscar os dados. */
+export function mesAtualRecife(): string {
+  return MES_RECIFE.format(new Date()).slice(0, 7);
+}
+
+const DIA_RECIFE = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Recife",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** Hoje em Recife, AAAA-MM-DD. Chame no servidor, depois de buscar os dados. */
+export function hojeRecife(): string {
+  return DIA_RECIFE.format(new Date());
+}

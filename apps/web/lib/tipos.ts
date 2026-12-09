@@ -57,3 +57,40 @@ export type Origem = {
   /** true enquanto o dashboard usa os dados de exemplo, antes da API existir. */
   exemplo: boolean;
 };
+
+/** Formatos das rotas do apps/api (contrato no @zen/shared). */
+export type {
+  AlteracaoTarefa,
+  Atribuicao,
+  CalculoSimples,
+  ClienteCadastro,
+  ClienteLista,
+  ClienteResumo,
+  Colaborador,
+  ConsultaCnpj,
+  DadosCliente,
+  DebitoParcelado,
+  FaturamentoNotas,
+  FaturamentoNotasMes,
+  ItemChecklist as ItemChecklistT,
+  MesSimples,
+  NfseResumo,
+  NotaResumo,
+  PagamentoParcelaResumo,
+  PainelNfse,
+  PainelNotas,
+  PainelTarefas,
+  ParcelamentoDetalhado,
+  ParcelamentoResumo,
+  ParcelamentosDoCliente,
+  ParcelasParaEmitir,
+  PedidoCalculoSimples,
+  QuadroSimples,
+  RespostaErroIntegra,
+  ResultadoGeracaoTarefas,
+  ServicoCatalogo,
+  SimplesDoCliente,
+  SimplesResumo,
+  SincronizacaoCliente,
+  Tarefa,
+} from "@zen/shared";

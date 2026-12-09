@@ -8,6 +8,62 @@
       "when": 1794692607538,
       "tag": "0000_inicial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794839770102,
+      "tag": "0001_nfse",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794923266866,
+      "tag": "0002_parcelamentos",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795098743785,
+      "tag": "0003_simples",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795523769685,
+      "tag": "0004_tarefas",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795607685889,
+      "tag": "0005_cadastro_clientes",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796129712981,
+      "tag": "0006_nfse_zen",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796821936811,
+      "tag": "0007_sincronizacoes",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796823901708,
+      "tag": "0008_envios_guia",
+      "breakpoints": true
     }
   ]
 }

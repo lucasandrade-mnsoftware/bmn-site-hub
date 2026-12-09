@@ -1,0 +1,26 @@
+{
+  "name": "@zen/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc && tsc -p test",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "dev": "node --env-file=../../.env --watch src/index.ts",
+    "start": "node --env-file=../../.env src/index.ts"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "catalog:",
+    "@zen/db": "workspace:*",
+    "@zen/dfe-client": "workspace:*",
+    "@zen/shared": "workspace:*",
+    "drizzle-orm": "catalog:",
+    "fastify": "^5.12.8",
+    "pg-boss": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

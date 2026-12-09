@@ -1,0 +1,41 @@
+import type { SistemaParcelamento } from "./parcelamento.ts";
+
+/**
+ * Filas do pg-boss entre a API (publica) e o worker do ingest (consome). A API não tem o
+ * token do Zen: ela só deixa o pedido; o worker faz o trabalho e grava o resultado.
+ */
+
+/** Fila: sincronizar um cliente com o Zen (cadastro + notas). */
+export const FILA_SYNC_CLIENTE = "sync-cliente";
+
+export type PedidoSyncCliente = {
+  /** Linha de `sincronizacoes` que o worker atualiza (criada pela API como "na_fila"). */
+  sincronizacaoId: number;
+  /** CNPJ/CPF sem máscara. */
+  cnpj: string;
+  /** AAAA-MM-DD: de quando buscar as notas. */
+  desde: string;
+  /** Quem pediu: "cadastro" (automático) ou "botao" (manual na ficha). */
+  origem: "cadastro" | "botao";
+};
+
+/**
+ * De quando buscar as notas de um cliente novo: 1º de janeiro do ano anterior. Dá o ano
+ * corrente inteiro e o anterior (para comparar com o PGDAS-D e calcular a RBA).
+ */
+export function inicioSyncCliente(hoje: string): string {
+  return `${Number(hoje.slice(0, 4)) - 1}-01-01`;
+}
+
+/** Fila: enviar a guia do mês de um parcelamento ao cliente (WhatsApp, Evolution API). */
+export const FILA_ENVIO_GUIA = "envio-guia";
+/** Fila agendada (todo dia às 8h): no dia de envio, enfileira um FILA_ENVIO_GUIA por parcelamento. */
+export const FILA_AGENDA_ENVIO_GUIAS = "agenda-envio-guias";
+
+export type PedidoEnvioGuia = {
+  cnpj: string;
+  sistema: SistemaParcelamento;
+  numeroParcelamento: number;
+  /** AAAA-MM da parcela a enviar. */
+  mes: string;
+};

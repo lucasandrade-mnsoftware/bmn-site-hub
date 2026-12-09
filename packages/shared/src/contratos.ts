@@ -1,0 +1,496 @@
+/**
+ * Contrato entre o apps/api e o apps/web: o formato JSON que cada rota devolve.
+ * Só tipos, sem código. Datas em texto ISO (o JSON não tem Date).
+ */
+import type { Regime } from "./clientes.ts";
+import type { SistemaParcelamento } from "./parcelamento.ts";
+import type { BaixaAutomatica, Departamento, Recorrencia, StatusTarefa } from "./tarefas.ts";
+
+/** NF-e, NFC-e ou CT-e vista por um cliente do escritório (vinda do Q-Drive do Zen). */
+export type NotaResumo = {
+  /** CPF/CNPJ do cliente do escritório a quem o registro pertence. */
+  cliente: string;
+  /** Do cadastro de clientes; nulo se o cliente não estiver cadastrado. */
+  clienteNome: string | null;
+  chave: string;
+  modelo: "nfe" | "nfce" | "cte";
+  serie: number;
+  numero: number;
+  emitenteNome: string;
+  emitenteDocumento: string;
+  destinatarioNome: string | null;
+  destinatarioDocumento: string | null;
+  valor: number;
+  /** AAAA-MM-DD */
+  dataEmissao: string;
+  cancelada: boolean;
+  movimento: "entrada" | "saida";
+  /** Nulo quando a nota foi cancelada sem o evento de cancelamento (sem XML). */
+  arquivoId: string | null;
+};
+
+/** GET /notas?modelo=&mes=: as notas de um mês e os meses que têm notas. */
+export type PainelNotas = {
+  modelo: NotaResumo["modelo"];
+  /** AAAA-MM mostrado; nulo se ainda não há nenhuma nota desse modelo. */
+  mes: string | null;
+  /** Meses com notas, do mais recente ao mais antigo. */
+  meses: { mes: string; quantidade: number }[];
+  notas: NotaResumo[];
+};
+
+/** Uma NFS-e vista por um cliente do escritório (vinda do Q-Drive do Zen). */
+export type NfseResumo = {
+  /** CPF/CNPJ do cliente do escritório a quem o registro pertence. */
+  cliente: string;
+  /** Do cadastro de clientes; nulo se o cliente não estiver cadastrado. */
+  clienteNome: string | null;
+  /** Id do registro no Zen (a NFS-e do Zen não tem chave de acesso). */
+  zenId: string;
+  numero: string;
+  /** prestador = serviço que o cliente prestou (saída); tomador = que contratou (entrada). */
+  papel: "prestador" | "tomador";
+  prestadorNome: string;
+  prestadorDocumento: string;
+  tomadorNome: string | null;
+  tomadorDocumento: string | null;
+  /** AAAA-MM-DD */
+  dataEmissao: string;
+  /** AAAA-MM-DD */
+  competencia: string;
+  valorLiquido: number;
+  municipio: string | null;
+  cancelada: boolean;
+};
+
+/** GET /nfse?mes=: as NFS-e de um mês (pela emissão) e os meses que têm notas. */
+export type PainelNfse = {
+  /** AAAA-MM mostrado; nulo se ainda não há nenhuma NFS-e. */
+  mes: string | null;
+  meses: { mes: string; quantidade: number }[];
+  notas: NfseResumo[];
+};
+
+/** GET /parcelamentos: um parcelamento de um cliente (Integra Contador), sem o detalhe bruto. */
+export type ParcelamentoResumo = {
+  /** CNPJ do cliente (o Integra só aceita pessoa jurídica). */
+  cliente: string;
+  /** Do cadastro de clientes; nulo enquanto o cadastro não for sincronizado. */
+  clienteNome: string | null;
+  sistema: SistemaParcelamento;
+  /** Número do parcelamento dentro da modalidade. */
+  numero: number;
+  /** AAAA-MM-DD */
+  dataPedido: string;
+  /** Texto da Receita, ex.: "Em parcelamento", "Encerrado por Rescisão". */
+  situacao: string;
+  /** AAAA-MM-DD */
+  dataSituacao: string;
+  /** Calculado por parcelamentoAtivo(situacao). */
+  ativo: boolean;
+  /**
+   * Resumo dos pagamentos. Nulos quando o detalhe não foi consultado: o sync só detalha
+   * os ativos (cada consulta é cobrada).
+   */
+  parcelasPagas: number | null;
+  valorPago: number | null;
+  /** AAAA-MM: mês da parcela paga mais recente. */
+  ultimaParcelaPaga: string | null;
+  /** AAAA-MM-DD: data de arrecadação mais recente. */
+  ultimoPagamento: string | null;
+  valorUltimaParcela: number | null;
+  /** ISO com hora. */
+  detalhadoEm: string | null;
+  sincronizadoEm: string;
+};
+
+/** Pagamento de uma parcela (demonstrativo de pagamentos do Integra). */
+export type PagamentoParcelaResumo = {
+  /** AAAA-MM: mês da parcela. */
+  mes: string;
+  /** AAAA-MM-DD */
+  vencimento: string;
+  /** AAAA-MM-DD */
+  dataArrecadacao: string;
+  valor: number;
+};
+
+/** Débito incluído na consolidação original do parcelamento. */
+export type DebitoParcelado = {
+  /** AAAA-MM */
+  periodoApuracao: string;
+  /** AAAA-MM-DD */
+  vencimento: string;
+  numeroProcesso: string | null;
+  saldoDevedorOriginal: number;
+  valorAtualizado: number;
+};
+
+export type ParcelamentoDetalhado = ParcelamentoResumo & {
+  /** Vazios quando o detalhe não foi consultado (encerrados). Mais recentes primeiro. */
+  pagamentos: PagamentoParcelaResumo[];
+  debitos: DebitoParcelado[];
+};
+
+/** GET /parcelamentos/:cnpj */
+export type ParcelamentosDoCliente = {
+  cliente: string;
+  clienteNome: string | null;
+  /** Ativos primeiro. */
+  parcelamentos: ParcelamentoDetalhado[];
+};
+
+/**
+ * POST /parcelamentos/:cnpj/:sistema/parcelas (consulta cobrada, feita na hora).
+ * O POST de .../guia devolve o PDF (application/pdf) ou um RespostaErroIntegra.
+ */
+export type ParcelasParaEmitir = {
+  /** Vencidas e a do mês, que podem ter guia emitida agora. */
+  parcelas: { mes: string; valor: number }[];
+  /** Textos de aviso da Receita (ex.: "Não foram encontradas parcelas para emissão."). */
+  avisos: string[];
+};
+
+export type RespostaErroIntegra = { erro: string; codigo?: string };
+
+// ---------------------------------------------------------------------------
+// Simples Nacional (PGDAS-D pelo Integra Contador)
+// ---------------------------------------------------------------------------
+
+/** Uma operação do PGDAS-D num período: declaração (original/retificadora) ou DAS. */
+export type OperacaoSimples = {
+  /** Texto da Receita: "Original", "Retificadora", "Geração de DAS", "DAS Avulso"... */
+  tipo: string;
+  /** true para Original/Retificadora; false para os DAS. */
+  declaracao: boolean;
+  /** Número da declaração ou do DAS (17 dígitos). */
+  numero: string;
+  /** ISO com hora: transmissão (declaração) ou emissão (DAS). */
+  data: string | null;
+  /** Só declaração: situação da malha ("Retida em Malha", "Liberada"...); null = fora da malha. */
+  malha: string | null;
+  /** Só DAS: consta pagamento? null nas declarações. */
+  dasPago: boolean | null;
+};
+
+/** Situação de um mês (período de apuração) de um cliente. */
+export type MesSimples = {
+  /** AAAA-MM */
+  periodo: string;
+  declarada: boolean;
+  retificada: boolean;
+  /** Malha da declaração mais recente; null = fora da malha. */
+  malha: string | null;
+  dasEmitidos: number;
+  /** Algum DAS do mês consta como pago. */
+  pago: boolean;
+};
+
+/** GET /simples?ano=AAAA (sem ano: o mais recente consultado). */
+export type QuadroSimples = {
+  /** null quando nenhum ano foi consultado ainda. */
+  ano: number | null;
+  /** Anos com alguma consulta, mais recentes primeiro. */
+  anos: number[];
+  clientes: SimplesResumo[];
+};
+
+/** Um cliente no quadro do ano, com os meses que têm alguma operação. */
+export type SimplesResumo = {
+  cliente: string;
+  clienteNome: string | null;
+  ano: number;
+  meses: MesSimples[];
+  /** ISO com hora: quando o sync consultou esse ano. */
+  sincronizadoEm: string;
+};
+
+/** GET /simples/:cnpj?ano=AAAA */
+export type SimplesDoCliente = {
+  cliente: string;
+  clienteNome: string | null;
+  ano: number;
+  /** Anos deste cliente já consultados pelo sync, mais recentes primeiro. */
+  anosSincronizados: number[];
+  sincronizadoEm: string;
+  /** Mais recentes primeiro. */
+  periodos: { mes: MesSimples; operacoes: OperacaoSimples[] }[];
+};
+
+/** Faturamento de um mês pelas notas de saída do cliente (sem canceladas). */
+export type FaturamentoNotasMes = {
+  /** AAAA-MM (pela data de emissão). */
+  mes: string;
+  nfe: number;
+  nfce: number;
+  /** NFS-e prestadas. */
+  nfse: number;
+  total: number;
+  quantidade: number;
+};
+
+/**
+ * GET /simples/:cnpj/faturamento?ate=AAAA-MM: os 12 meses até `ate`, do mais antigo ao
+ * mais recente (mês sem nota vem zerado). É uma estimativa pelas notas no Zen: não
+ * desconta devoluções e não é a receita declarada no PGDAS-D.
+ */
+export type FaturamentoNotas = {
+  cliente: string;
+  ate: string;
+  meses: FaturamentoNotasMes[];
+  /** Saídas do ano-calendário de `ate` até `ate` (estimativa da RBA). */
+  acumuladoAno: number;
+};
+
+/**
+ * POST /simples/:cnpj/calcular: simulação do PGDAS-D (a declaração NÃO é transmitida).
+ * Regime de competência. As receitas interna e externa saem das atividades.
+ */
+export type PedidoCalculoSimples = {
+  /** AAAA-MM */
+  periodo: string;
+  tipoDeclaracao: "original" | "retificadora";
+  estabelecimentos: {
+    cnpj: string;
+    /** Vazio = estabelecimento sem receita no mês. */
+    atividades: { idAtividade: number; valor: number }[];
+  }[];
+  /** Folha de salários por mês (obrigatória a partir do período 2026-11). */
+  folhasSalario?: { periodo: string; valor: number }[];
+};
+
+export type CalculoSimples = {
+  periodo: string;
+  valores: { codigoTributo: number; tributo: string; valor: number }[];
+  total: number;
+  /** Avisos da Receita (ex.: entrega fora do prazo gera multa). */
+  avisos: string[];
+};
+
+// ---------------------------------------------------------------------------
+// Tarefas do escritório (agenda de serviços e obrigações)
+// ---------------------------------------------------------------------------
+
+/** GET /equipe */
+export type Colaborador = {
+  id: number;
+  nome: string;
+  email: string | null;
+  departamento: Departamento;
+  ativo: boolean;
+};
+
+/** GET /servicos: um serviço ou obrigação do catálogo. */
+export type ServicoCatalogo = {
+  id: number;
+  codigo: string;
+  nome: string;
+  departamento: Departamento;
+  recorrencia: Recorrencia;
+  /** Meses depois da competência em que vence (0 = no mesmo mês). */
+  mesesAposCompetencia: number;
+  /** Dia do vencimento (dia maior que o mês = último dia). */
+  diaPrazo: number;
+  /** Só anual: mês da competência que gera a tarefa. */
+  mesCompetenciaAnual: number | null;
+  /** Passo a passo copiado para cada tarefa gerada. */
+  checklist: string[];
+  baixaAutomatica: BaixaAutomatica | null;
+  ativo: boolean;
+};
+
+/** GET /clientes: cadastro mínimo para escolher clientes nas telas. */
+export type ClienteResumo = {
+  cnpj: string;
+  nome: string;
+  cidade: string | null;
+  estado: string | null;
+};
+
+/** GET /atribuicoes: o cliente tem o serviço, com um responsável. */
+export type Atribuicao = {
+  cliente: string;
+  clienteNome: string | null;
+  servicoId: number;
+  responsavelId: number | null;
+  ativo: boolean;
+};
+
+export type ItemChecklist = { texto: string; feito: boolean };
+
+/** Uma tarefa: um serviço de um cliente numa competência. */
+export type Tarefa = {
+  id: number;
+  cliente: string;
+  clienteNome: string | null;
+  servicoId: number;
+  servicoNome: string;
+  departamento: Departamento;
+  /** AAAA-MM */
+  competencia: string;
+  /** AAAA-MM-DD */
+  prazo: string;
+  responsavelId: number | null;
+  responsavelNome: string | null;
+  status: StatusTarefa;
+  checklist: ItemChecklist[];
+  observacao: string | null;
+  /** ISO com hora. */
+  concluidaEm: string | null;
+  /** Nome de quem concluiu, ou a origem da baixa automática. */
+  concluidaPor: string | null;
+  /** Se o serviço tem baixa automática (e qual). */
+  baixaAutomatica: BaixaAutomatica | null;
+};
+
+/** GET /tarefas?competencia=AAAA-MM */
+export type PainelTarefas = {
+  competencia: string;
+  /** Competências que já têm tarefas, mais recentes primeiro. */
+  competencias: string[];
+  tarefas: Tarefa[];
+};
+
+/** POST /tarefas/gerar */
+export type ResultadoGeracaoTarefas = {
+  competencia: string;
+  criadas: number;
+  /** Concluídas agora pela baixa automática. */
+  baixadas: number;
+};
+
+/** PATCH /tarefas/:id (só os campos enviados mudam). */
+export type AlteracaoTarefa = {
+  status?: StatusTarefa;
+  responsavelId?: number | null;
+  checklist?: ItemChecklist[];
+  observacao?: string | null;
+  /** Quem está alterando (nome); vira concluidaPor ao concluir. Até haver login. */
+  autor?: string;
+};
+
+// ---------------------------------------------------------------------------
+// Cadastro de clientes
+// ---------------------------------------------------------------------------
+
+/** GET /clientes: linha da lista (compatível com ClienteResumo). */
+export type ClienteLista = ClienteResumo & {
+  nomeFantasia: string | null;
+  regimeTributario: Regime | null;
+  ativo: boolean;
+  procuracaoEcac: boolean;
+  autXml: boolean;
+  /** Veio do Zen (tem código) ou foi cadastrado no painel. */
+  doZen: boolean;
+};
+
+/** Campos que o painel edita. Datas em AAAA-MM-DD; nulo = não informado. */
+export type DadosCliente = {
+  nome: string;
+  nomeFantasia: string | null;
+  inscricaoEstadual: string | null;
+  inscricaoMunicipal: string | null;
+  email: string | null;
+  telefone: string | null;
+  logradouro: string | null;
+  numero: string | null;
+  complemento: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  estado: string | null;
+  cep: string | null;
+  municipioIbge: string | null;
+  situacaoCadastral: string | null;
+  dataAbertura: string | null;
+  cnae: string | null;
+  cnaeDescricao: string | null;
+  regimeTributario: Regime | null;
+  temFuncionarios: boolean | null;
+  contribuinteIcms: boolean | null;
+  contribuinteIss: boolean | null;
+  procuracaoEcac: boolean;
+  procuracaoEcacValidade: string | null;
+  procuracaoAdn: boolean;
+  autXml: boolean;
+  certificadoValidade: string | null;
+  ativo: boolean;
+  dataEntrada: string | null;
+  dataSaida: string | null;
+  responsavelFiscalId: number | null;
+  responsavelPessoalId: number | null;
+  responsavelContabilId: number | null;
+  emailEnvio: string | null;
+  whatsappEnvio: string | null;
+  observacoes: string | null;
+};
+
+/** GET /clientes/:cnpj */
+export type ClienteCadastro = DadosCliente & {
+  cnpj: string;
+  /** Código no Zen; nulo se cadastrado no painel. */
+  codigoZen: string | null;
+  /** ISO com hora: última consulta à Receita gravada. */
+  receitaConsultadaEm: string | null;
+};
+
+/** GET /clientes/:cnpj/sincronizacao: a última sincronização do cliente com o Zen. */
+export type SincronizacaoCliente = {
+  id: number;
+  origem: "cadastro" | "botao";
+  status: "na_fila" | "rodando" | "ok" | "falhou";
+  /** ISO com hora. */
+  pedidoEm: string;
+  iniciadoEm: string | null;
+  terminadoEm: string | null;
+  /** AAAA-MM-DD: de quando as notas foram buscadas. */
+  desde: string;
+  /** Só contagens. Nulo enquanto não terminou. */
+  resumo: ResumoSincronizacao | null;
+  erro: string | null;
+};
+
+export type ResumoSincronizacao = {
+  cadastro: "trazido" | "fora-do-zen" | "falhou";
+  notas: { nfe: number; nfce: number; cte: number; nfse: number };
+  falhasNotas: number;
+  /**
+   * PGDAS-D (cobrado): só para regime "Simples Nacional" no cadastro.
+   * consultado | nao-simples (outro regime ou sem regime) | sem-integra (INTEGRA_* ausentes)
+   * | falhou. Ausente em sincronizações antigas.
+   */
+  simples?: {
+    situacao: "consultado" | "nao-simples" | "sem-integra" | "falhou";
+    anos: number[];
+    erro?: string;
+  };
+};
+
+/**
+ * GET /receita/cnpj/:cnpj: dados públicos para preencher o formulário (nada é gravado).
+ * A fonte é trocável (hoje BrasilAPI; depois SERPRO).
+ */
+export type ConsultaCnpj = Pick<
+  DadosCliente,
+  | "nome"
+  | "nomeFantasia"
+  | "email"
+  | "telefone"
+  | "logradouro"
+  | "numero"
+  | "complemento"
+  | "bairro"
+  | "cidade"
+  | "estado"
+  | "cep"
+  | "municipioIbge"
+  | "situacaoCadastral"
+  | "dataAbertura"
+  | "cnae"
+  | "cnaeDescricao"
+> & {
+  cnpj: string;
+  regimeSugerido: Regime | null;
+  /** Por que esse regime foi sugerido. */
+  motivoRegime: string | null;
+  fonte: string;
+};

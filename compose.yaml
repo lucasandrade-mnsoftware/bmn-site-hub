@@ -12,7 +12,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env da raiz}
     ports:
       # Só 127.0.0.1: o banco (com dados de clientes) não fica exposto na rede local.
-      - "127.0.0.1:5432:5432"
+      # 5433 na máquina: a 5432 fica livre para outros projetos (ex.: quita).
+      - "127.0.0.1:5433:5432"
     volumes:
       # Postgres 18 guarda os dados em subpastas por versão dentro de /var/lib/postgresql.
       - postgres-dados:/var/lib/postgresql
