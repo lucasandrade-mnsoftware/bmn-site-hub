@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { ListaClientes } from "@/components/lista-clientes";
@@ -36,7 +37,11 @@ export default function PaginaClientes() {
 async function Conteudo() {
   const resultado = await listarClientesCadastrados().then(
     (clientes) => ({ clientes }),
-    (erro: unknown) => ({ erro }),
+    (erro: unknown) => {
+      // Deixa passar o redirecionamento para /login (sessão vencida).
+      unstable_rethrow(erro);
+      return { erro };
+    },
   );
   if ("erro" in resultado) {
     const { erro } = resultado;

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { ConfigTarefas } from "@/components/config-tarefas";
@@ -44,7 +45,11 @@ async function Conteudo() {
     listarAtribuicoes(),
   ]).then(
     ([servicos, equipe, clientes, atribuicoes]) => ({ servicos, equipe, clientes, atribuicoes }),
-    (erro: unknown) => ({ erro }),
+    (erro: unknown) => {
+      // Deixa passar o redirecionamento para /login (sessão vencida).
+      unstable_rethrow(erro);
+      return { erro };
+    },
   );
   if ("erro" in resultado) {
     const { erro } = resultado;

@@ -7,7 +7,10 @@
     "typecheck": "tsc && tsc -p test",
     "test": "node --test \"test/**/*.test.ts\"",
     "dev": "node --env-file=../../.env --watch src/index.ts",
-    "start": "node --env-file=../../.env src/index.ts"
+    "start": "node --env-file=../../.env src/index.ts",
+    "usuario:criar": "node --env-file=../../.env src/usuario-cli.ts criar",
+    "usuario:senha": "node --env-file=../../.env src/usuario-cli.ts senha",
+    "usuario:desativar": "node --env-file=../../.env src/usuario-cli.ts desativar"
   },
   "dependencies": {
     "@opentelemetry/api": "catalog:",

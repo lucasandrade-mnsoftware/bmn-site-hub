@@ -1,18 +1,33 @@
 /**
- * Acesso ao apps/api, só no servidor (Server Components). API_URL não tem o prefixo
- * NEXT_PUBLIC_, então nunca vai para o navegador.
+ * Acesso ao apps/api, só no servidor (Server Components e Route Handlers). API_URL não tem
+ * o prefixo NEXT_PUBLIC_, então nunca vai para o navegador.
+ *
+ * Login: o token da sessão fica no cookie httpOnly COOKIE_SESSAO (o JavaScript do navegador
+ * não lê) e é repassado à API como `Authorization: Bearer`. Sessão inválida → /login.
  */
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:3333";
 
+export const COOKIE_SESSAO = "bmn_sessao";
+
 export class ApiIndisponivel extends Error {}
+
+async function cabecalhoSessao(): Promise<Record<string, string>> {
+  const token = (await cookies()).get(COOKIE_SESSAO)?.value;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 export async function buscarApi<T>(caminho: string): Promise<T> {
   let resposta: Response;
   try {
-    resposta = await fetch(`${API_URL}${caminho}`);
+    resposta = await fetch(`${API_URL}${caminho}`, { headers: await cabecalhoSessao() });
   } catch (erro) {
     throw new ApiIndisponivel(`Não foi possível falar com a API em ${API_URL}.`, { cause: erro });
   }
+  // Sessão vencida ou inválida: volta para o login.
+  if (resposta.status === 401) redirect("/login");
   if (!resposta.ok) throw new Error(`A API respondeu ${resposta.status} em ${caminho}.`);
   return (await resposta.json()) as T;
 }
@@ -24,7 +39,14 @@ export async function buscarApi<T>(caminho: string): Promise<T> {
 export async function repassarApi(caminho: string, init: RequestInit): Promise<Response> {
   let resposta: Response;
   try {
-    resposta = await fetch(`${API_URL}${caminho}`, { ...init, cache: "no-store" });
+    resposta = await fetch(`${API_URL}${caminho}`, {
+      ...init,
+      headers: {
+        ...(init.headers as Record<string, string> | undefined),
+        ...(await cabecalhoSessao()),
+      },
+      cache: "no-store",
+    });
   } catch {
     return Response.json(
       { erro: "A API não está rodando. Inicie com: pnpm --filter @zen/api dev" },
@@ -37,4 +59,9 @@ export async function repassarApi(caminho: string, init: RequestInit): Promise<R
     if (valor) cabecalhos.set(nome, valor);
   }
   return new Response(resposta.body, { status: resposta.status, headers: cabecalhos });
+}
+
+/** Chamada direta à API sem sessão (só o login usa). */
+export async function chamarApiSemSessao(caminho: string, init: RequestInit): Promise<Response> {
+  return fetch(`${API_URL}${caminho}`, { ...init, cache: "no-store" });
 }

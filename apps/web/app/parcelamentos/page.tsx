@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { TabelaParcelamentos } from "@/components/tabela-parcelamentos";
@@ -29,7 +30,11 @@ export default function PaginaParcelamentos() {
 async function ConteudoParcelamentos() {
   const resultado = await listarParcelamentos().then(
     (parcelamentos) => ({ parcelamentos }),
-    (erro: unknown) => ({ erro }),
+    (erro: unknown) => {
+      // Deixa passar o redirecionamento para /login (sessão vencida).
+      unstable_rethrow(erro);
+      return { erro };
+    },
   );
   if ("parcelamentos" in resultado) {
     // Calculado no servidor, depois da busca, para o navegador não divergir na virada do mês.

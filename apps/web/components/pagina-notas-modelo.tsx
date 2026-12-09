@@ -2,6 +2,7 @@
  * Página de um modelo de nota (NFS-e, NF-e, NFC-e, CT-e): mesmo cabeçalho e formato.
  * Dados reais do banco (sync:notas, Q-Drive do Zen), um mês por vez (?mes=AAAA-MM).
  */
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { TabelaNfse } from "@/components/tabela-nfse";
@@ -65,7 +66,11 @@ async function Conteudo({ modelo, searchParams }: { modelo: Modelo; searchParams
   const resultado = await (modelo === "nfse"
     ? painelNfse(mes).then((painel) => ({ tipo: "nfse" as const, painel }))
     : painelNotas(modelo, mes).then((painel) => ({ tipo: "notas" as const, painel }))
-  ).catch((erro: unknown) => ({ erro }));
+  ).catch((erro: unknown) => {
+    // Deixa passar o redirecionamento para /login (sessão vencida).
+    unstable_rethrow(erro);
+    return { erro };
+  });
 
   if ("erro" in resultado) {
     const { erro } = resultado;

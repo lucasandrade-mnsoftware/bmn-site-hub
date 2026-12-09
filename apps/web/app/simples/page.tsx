@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { QuadroSimplesAno } from "@/components/quadro-simples";
@@ -37,7 +38,11 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/simples">[
   const ano = anoDe((await searchParams).ano);
   const resultado = await quadroSimples(ano).then(
     (quadro) => ({ quadro }),
-    (erro: unknown) => ({ erro }),
+    (erro: unknown) => {
+      // Deixa passar o redirecionamento para /login (sessão vencida).
+      unstable_rethrow(erro);
+      return { erro };
+    },
   );
 
   if ("erro" in resultado) {

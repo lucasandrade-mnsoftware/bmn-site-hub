@@ -7,7 +7,7 @@ import {
 } from "@zen/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { AcoesMesSimples } from "@/components/acoes-simples";
@@ -57,7 +57,11 @@ async function Conteudo({ params, searchParams }: Props) {
   const ano = anoDe((await searchParams).ano);
   const resultado = await simplesDoCliente(cnpj, ano).then(
     (dados) => ({ dados }),
-    (erro: unknown) => ({ erro }),
+    (erro: unknown) => {
+      // Deixa passar o redirecionamento para /login (sessão vencida).
+      unstable_rethrow(erro);
+      return { erro };
+    },
   );
 
   if ("erro" in resultado) {
@@ -87,7 +91,10 @@ async function Conteudo({ params, searchParams }: Props) {
   const mesAtual = hoje.slice(0, 7);
   // Faturamento pelas notas: 12 meses até o mês atual (ano corrente) ou até dezembro.
   const ate = String(dados.ano) === mesAtual.slice(0, 4) ? mesAtual : `${dados.ano}-12`;
-  const faturamento = await faturamentoSimples(dados.cliente, ate).catch(() => null);
+  const faturamento = await faturamentoSimples(dados.cliente, ate).catch((e: unknown) => {
+    unstable_rethrow(e);
+    return null;
+  });
 
   return (
     <>

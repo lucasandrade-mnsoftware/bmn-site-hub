@@ -1,7 +1,7 @@
 import { NOME_SISTEMA_PARCELAMENTO } from "@zen/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { GuiasParcelamento } from "@/components/guias-parcelamento";
@@ -35,7 +35,11 @@ async function Conteudo({ params }: { params: PageProps<"/parcelamentos/[cnpj]">
   const { cnpj } = await params;
   const resultado = await parcelamentosDoCliente(cnpj).then(
     (dados) => ({ dados }),
-    (erro: unknown) => ({ erro }),
+    (erro: unknown) => {
+      // Deixa passar o redirecionamento para /login (sessão vencida).
+      unstable_rethrow(erro);
+      return { erro };
+    },
   );
 
   if ("erro" in resultado) {
