@@ -9,7 +9,7 @@
   "scripts": {
     "typecheck": "tsc && tsc -p test && tsc -p scripts",
     "test": "node --test \"test/**/*.test.ts\"",
-    "probe": "node --env-file=../../.env scripts/probe.ts"
+    "probe": "node --env-file-if-exists=../../.env scripts/probe.ts"
   },
   "dependencies": {
     "@zen/shared": "workspace:*",

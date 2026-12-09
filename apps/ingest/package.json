@@ -6,15 +6,15 @@
   "scripts": {
     "typecheck": "tsc && tsc -p test",
     "test": "node --test \"test/**/*.test.ts\"",
-    "sync:nfse": "node --env-file=../../.env src/sync-nfse.ts",
-    "sync:parcelamentos": "node --env-file=../../.env src/sync-parcelamentos.ts",
-    "sync:clientes": "node --env-file=../../.env src/sync-clientes.ts",
-    "sync:simples": "node --env-file=../../.env src/sync-simples.ts",
-    "sync:notas": "node --env-file=../../.env src/sync-notas.ts",
-    "worker": "node --env-file=../../.env src/worker.ts",
-    "envio:guias": "node --env-file=../../.env src/envio-guias-cli.ts",
-    "envio:teste": "node --env-file=../../.env src/envio-teste.ts",
-    "dev": "node --env-file=../../.env --watch src/worker.ts"
+    "sync:nfse": "node --env-file-if-exists=../../.env src/sync-nfse.ts",
+    "sync:parcelamentos": "node --env-file-if-exists=../../.env src/sync-parcelamentos.ts",
+    "sync:clientes": "node --env-file-if-exists=../../.env src/sync-clientes.ts",
+    "sync:simples": "node --env-file-if-exists=../../.env src/sync-simples.ts",
+    "sync:notas": "node --env-file-if-exists=../../.env src/sync-notas.ts",
+    "worker": "node --env-file-if-exists=../../.env src/worker.ts",
+    "envio:guias": "node --env-file-if-exists=../../.env src/envio-guias-cli.ts",
+    "envio:teste": "node --env-file-if-exists=../../.env src/envio-teste.ts",
+    "dev": "node --env-file-if-exists=../../.env --watch src/worker.ts"
   },
   "dependencies": {
     "@opentelemetry/api": "catalog:",

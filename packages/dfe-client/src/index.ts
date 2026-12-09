@@ -1,3 +1,4 @@
+export { lerCertificadoIntegra, temCertificadoIntegra } from "./certificado.ts";
 export {
   CODIGO_UF,
   descompactar,

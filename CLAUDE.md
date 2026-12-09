@@ -45,7 +45,12 @@ Não crie os outros apps/packages sem pedido explícito.
   no caminho da URL e nunca pode aparecer em log ou mensagem de erro (`ZenError`
   guarda só o endpoint). Nenhum segredo em variável `NEXT_PUBLIC_`.
 - Certificados digitais (`.pfx`) ficam fora do repositório (`*.pfx`/`*.p12` no
-  `.gitignore`); caminho e senha em `CERTIFICADO_PFX`/`CERTIFICADO_SENHA` no `.env`.
+  `.gitignore`); caminho e senha em `CERTIFICADO_PFX`/`CERTIFICADO_SENHA` no `.env`. O do
+  Integra pode vir como arquivo (`INTEGRA_CERTIFICADO_PFX`) ou em base64
+  (`INTEGRA_CERTIFICADO_PFX_BASE64`, usado no servidor; `lerCertificadoIntegra`).
+- Deploy: `Dockerfile` (API; `SERVICO=worker` para o worker) e `Dockerfile.web` (painel), no
+  Easypanel. Só o web é exposto; a API escuta em `API_HOST` (0.0.0.0 no container). Scripts
+  usam `--env-file-if-exists` (no servidor as variáveis vêm do Easypanel).
   Senha e certificado nunca vão para log ou mensagem de erro.
 - Existe um único `pnpm-lock.yaml`, na raiz. Não crie lockfiles nem
   `pnpm-workspace.yaml` dentro de apps/packages, e não edite o lockfile à mão.
