@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Db } from "@zen/db";
+import { criarCofreInfisical } from "@zen/dfe-client";
 import type { ValidarSessao } from "../src/services/autenticacao.ts";
 import {
   CertificadoInvalido,
   documentoTitular,
   lerCertificado,
 } from "../src/services/certificados.ts";
-import { criarCofreInfisical } from "../src/services/cofre.ts";
 import { criarServidor } from "../src/servidor.ts";
 
 /**

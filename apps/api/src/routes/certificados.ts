@@ -1,4 +1,5 @@
 import type { Db } from "@zen/db";
+import { type Cofre, CofreIndisponivel } from "@zen/dfe-client";
 import { limparCnpj, type NovoCertificado, validarCnpj, validarCpf } from "@zen/shared";
 import type { FastifyInstance } from "fastify";
 import {
@@ -8,7 +9,6 @@ import {
   salvarCertificado,
 } from "../services/certificados.ts";
 import { obterCliente } from "../services/clientes.ts";
-import { type Cofre, CofreIndisponivel } from "../services/cofre.ts";
 
 /**
  * Certificados digitais. O upload exige o cofre (Infisical): sem ele, 503. A lista só

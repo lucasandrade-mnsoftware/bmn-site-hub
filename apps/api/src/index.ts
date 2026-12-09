@@ -6,17 +6,14 @@
  *
  *   pnpm --filter @zen/api dev     # recarrega ao salvar
  */
-import { createDb } from "@zen/db";
+import { createDb, fonteCertificadoDoBanco } from "@zen/db";
 import {
-  type ClienteIntegra,
-  criarAgente,
-  criarIntegra,
-  lerCertificadoIntegra,
-  temCertificadoIntegra,
-  transporteHttps,
+  configCofre,
+  criarCofreInfisical,
+  criarIntegraComFonte,
+  fonteCertificadoIntegra,
 } from "@zen/dfe-client";
 import { validadorDeSessao } from "./services/autenticacao.ts";
-import { configCofre, criarCofreInfisical } from "./services/cofre.ts";
 import { criarFilaPgBoss } from "./services/fila.ts";
 import { fonteBrasilApi } from "./services/receita-cnpj.ts";
 import { criarServidor } from "./servidor.ts";
@@ -30,55 +27,54 @@ if (!DATABASE_URL) {
   process.exit(1);
 }
 
-/** Integra Contador só se todas as variáveis estiverem no .env; senão a API sobe sem guias. */
-async function montarIntegra(): Promise<{ integra: ClienteIntegra; fechar: () => void } | null> {
-  const {
-    INTEGRA_CONSUMER_KEY,
-    INTEGRA_CONSUMER_SECRET,
-    INTEGRA_CONTRATANTE,
-    INTEGRA_CERTIFICADO_SENHA,
-  } = env;
-  if (
-    !INTEGRA_CONSUMER_KEY ||
-    !INTEGRA_CONSUMER_SECRET ||
-    !INTEGRA_CONTRATANTE ||
-    !temCertificadoIntegra(env) ||
-    INTEGRA_CERTIFICADO_SENHA === undefined
-  ) {
+const { db, fechar } = createDb(DATABASE_URL);
+
+// Cofre dos certificados (Infisical KMS). Sem INFISICAL_*, o upload responde 503 e o
+// Integra usa só o certificado das variáveis de ambiente.
+const configDoCofre = configCofre(env);
+if (!configDoCofre) {
+  console.warn("Infisical não configurado (INFISICAL_*): upload de certificados desligado.");
+}
+const cofre = configDoCofre ? criarCofreInfisical(configDoCofre) : undefined;
+
+/**
+ * Integra Contador se as chaves estiverem no .env. O certificado (e-CNPJ do escritório)
+ * vem do banco, cadastrado em Configurações; sem ele, de INTEGRA_CERTIFICADO_PFX(_BASE64).
+ * Trocar o certificado no painel vale na próxima chamada, sem reiniciar.
+ */
+function montarIntegra() {
+  const { INTEGRA_CONSUMER_KEY, INTEGRA_CONSUMER_SECRET, INTEGRA_CONTRATANTE } = env;
+  if (!INTEGRA_CONSUMER_KEY || !INTEGRA_CONSUMER_SECRET || !INTEGRA_CONTRATANTE) {
     console.warn("Integra Contador não configurado (INTEGRA_*): guias de parcelamento desligadas.");
     return null;
   }
-  const agente = criarAgente({
-    pfx: await lerCertificadoIntegra(env),
-    senha: INTEGRA_CERTIFICADO_SENHA,
-  });
-  const integra = criarIntegra({
-    transporte: transporteHttps(agente),
-    ambiente: "producao",
-    contratante: INTEGRA_CONTRATANTE,
-    consumerKey: INTEGRA_CONSUMER_KEY,
-    consumerSecret: INTEGRA_CONSUMER_SECRET,
-  });
-  return { integra, fechar: () => agente.destroy() };
+  return criarIntegraComFonte(
+    {
+      ambiente: "producao",
+      contratante: INTEGRA_CONTRATANTE,
+      consumerKey: INTEGRA_CONSUMER_KEY,
+      consumerSecret: INTEGRA_CONSUMER_SECRET,
+    },
+    fonteCertificadoIntegra({
+      banco: cofre ? fonteCertificadoDoBanco(db, null, cofre.decifrar) : undefined,
+      env,
+    }),
+  );
 }
 
-const { db, fechar } = createDb(DATABASE_URL);
-const integra = await montarIntegra();
+const integra = montarIntegra();
 // Fila do pg-boss (mesmo Postgres). Se não ligar, a API sobe sem a sincronização automática.
 const fila = await criarFilaPgBoss(DATABASE_URL).catch((e) => {
   console.warn(`Fila de sincronização desligada: ${(e as Error).message}`);
   return null;
 });
-// Cofre de certificados (Infisical KMS). Sem INFISICAL_*, o upload responde 503.
-const cofre = configCofre(env);
-if (!cofre)
-  console.warn("Infisical não configurado (INFISICAL_*): upload de certificados desligado.");
+console.warn("Infisical não configurado (INFISICAL_*): upload de certificados desligado.");
 const app = criarServidor(db, {
   log: true,
-  integra: integra?.integra,
+  integra: integra ?? undefined,
   fonteCnpj: fonteBrasilApi(),
   fila: fila?.fila,
-  cofre: cofre ? criarCofreInfisical(cofre) : undefined,
+  cofre,
   // Login obrigatório em toda rota (menos /saude e /auth/entrar).
   sessao: validadorDeSessao(db),
 });

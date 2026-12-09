@@ -7,9 +7,9 @@
 import { X509Certificate } from "node:crypto";
 import { createSecureContext, TLSSocket } from "node:tls";
 import { certificadosDigitais, clientes, type Db, usuarios } from "@zen/db";
+import type { Cofre } from "@zen/dfe-client";
 import type { CertificadoResumo, StatusCertificado } from "@zen/shared";
 import { and, desc, eq, isNull } from "drizzle-orm";
-import type { Cofre } from "./cofre.ts";
 
 export class CertificadoInvalido extends Error {}
 
@@ -173,35 +173,4 @@ export async function listarCertificados(db: Db, cliente?: string): Promise<Cert
     status: statusAtual(l.status, l.validoAte, hoje),
     dataUpload: l.dataUpload.toISOString(),
   }));
-}
-
-/**
- * O certificado ativo de um dono, decifrado, para uso imediato (SEFAZ, Integra).
- * Não guarde nem registre o retorno. `cliente` nulo = certificado do escritório.
- */
-export async function abrirCertificado(
-  db: Db,
-  cofre: Cofre,
-  cliente: string | null,
-): Promise<{ pfx: Buffer; senha: string } | null> {
-  const [c] = await db
-    .select()
-    .from(certificadosDigitais)
-    .where(
-      and(
-        cliente === null
-          ? isNull(certificadosDigitais.cliente)
-          : eq(certificadosDigitais.cliente, cliente),
-        eq(certificadosDigitais.status, "ativo"),
-      ),
-    )
-    .orderBy(desc(certificadosDigitais.dataUpload))
-    .limit(1);
-  if (!c) return null;
-  const chave = c.kmsKeyId ?? undefined;
-  const [pfx, senha] = await Promise.all([
-    cofre.decifrar(c.pfxCifrado, chave),
-    cofre.decifrar(c.senhaCifrada, chave),
-  ]);
-  return { pfx, senha: senha.toString("utf8") };
 }

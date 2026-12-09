@@ -6,13 +6,13 @@
  * Modo: ENVIO_GUIAS_MODO=real manda aos clientes. Qualquer outro valor (ou vazio) é TESTE
  * (ensaio): tudo vai para ENVIO_NUMERO_ENSAIO. O padrão é teste de propósito.
  */
+import { type Db, fonteCertificadoDoBanco } from "@zen/db";
 import {
   type ClienteIntegra,
-  criarAgente,
-  criarIntegra,
-  lerCertificadoIntegra,
-  temCertificadoIntegra,
-  transporteHttps,
+  configCofre,
+  criarCofreInfisical,
+  criarIntegraComFonte,
+  fonteCertificadoIntegra,
 } from "@zen/dfe-client";
 import { numeroWhatsapp } from "@zen/shared";
 import { criarDigisac } from "./digisac.ts";
@@ -79,35 +79,52 @@ export function avisoModo(
     : `🚨 MODO REAL (${canal}): as guias vão para o WhatsApp dos CLIENTES.`;
 }
 
-/** Integra Contador (produção) a partir do .env, ou o motivo de não dar. */
+/**
+ * Integra Contador (produção). O certificado (e-CNPJ do escritório) vem do banco, cifrado
+ * no Infisical (com `db` e INFISICAL_*); sem ele, de INTEGRA_CERTIFICADO_PFX(_BASE64).
+ * Trocar o certificado em Configurações vale na próxima chamada.
+ */
 export async function configurarIntegra(
   env: NodeJS.ProcessEnv,
+  db?: Db,
 ): Promise<
   { ok: true; integra: ClienteIntegra; fechar: () => void } | { ok: false; motivo: string }
 > {
   const faltam = ["INTEGRA_CONSUMER_KEY", "INTEGRA_CONSUMER_SECRET", "INTEGRA_CONTRATANTE"].filter(
     (n) => !env[n],
   );
-  if (env.INTEGRA_CERTIFICADO_SENHA === undefined) faltam.push("INTEGRA_CERTIFICADO_SENHA");
-  if (!temCertificadoIntegra(env))
-    faltam.push("INTEGRA_CERTIFICADO_PFX_BASE64 (ou INTEGRA_CERTIFICADO_PFX)");
   if (faltam.length > 0) return { ok: false, motivo: `faltam no .env: ${faltam.join(", ")}` };
-  const agente = criarAgente({
-    pfx: await lerCertificadoIntegra(env),
-    senha: env.INTEGRA_CERTIFICADO_SENHA as string,
+  const configDoCofre = configCofre(env);
+  const cofre = configDoCofre ? criarCofreInfisical(configDoCofre) : null;
+  const fonte = fonteCertificadoIntegra({
+    banco: db && cofre ? fonteCertificadoDoBanco(db, null, cofre.decifrar) : undefined,
+    env,
   });
-  const integra = criarIntegra({
-    transporte: transporteHttps(agente),
-    ambiente: "producao",
-    contratante: env.INTEGRA_CONTRATANTE as string,
-    consumerKey: env.INTEGRA_CONSUMER_KEY,
-    consumerSecret: env.INTEGRA_CONSUMER_SECRET,
-    intervaloMinimoMs: 1_000,
-  });
-  return { ok: true, integra, fechar: () => agente.destroy() };
+  if (!(await fonte.versao())) {
+    return {
+      ok: false,
+      motivo:
+        "sem certificado do escritório (envie em Configurações, com INFISICAL_* no ambiente, " +
+        "ou defina INTEGRA_CERTIFICADO_PFX_BASE64 e INTEGRA_CERTIFICADO_SENHA)",
+    };
+  }
+  const integra = criarIntegraComFonte(
+    {
+      ambiente: "producao",
+      contratante: env.INTEGRA_CONTRATANTE as string,
+      consumerKey: env.INTEGRA_CONSUMER_KEY,
+      consumerSecret: env.INTEGRA_CONSUMER_SECRET,
+      intervaloMinimoMs: 1_000,
+    },
+    fonte,
+  );
+  return { ok: true, integra, fechar: integra.fechar };
 }
 
-export async function configurarEnvio(env: NodeJS.ProcessEnv): Promise<
+export async function configurarEnvio(
+  env: NodeJS.ProcessEnv,
+  db?: Db,
+): Promise<
   | {
       ok: true;
       deps: Omit<DependenciasEnvio, "db">;
@@ -122,7 +139,7 @@ export async function configurarEnvio(env: NodeJS.ProcessEnv): Promise<
   if (!canal.ok) return canal;
   const modo = configurarModo(env);
   if (!modo.ok) return modo;
-  const ig = await configurarIntegra(env);
+  const ig = await configurarIntegra(env, db);
   if (!ig.ok) return ig;
   const { integra } = ig;
   return {

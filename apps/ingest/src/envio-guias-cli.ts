@@ -34,10 +34,12 @@ if (cnpj && !validarCnpj(cnpj)) sair("CNPJ inválido.");
 
 const { DATABASE_URL } = process.env;
 if (!DATABASE_URL) sair("Defina DATABASE_URL no .env.");
-const envio = await configurarEnvio(process.env);
-if (!envio.ok) sair(`Envio de guias desligado: ${envio.motivo}.`);
-
 const { db, fechar } = createDb(DATABASE_URL);
+const envio = await configurarEnvio(process.env, db);
+if (!envio.ok) {
+  await fechar();
+  sair(`Envio de guias desligado: ${envio.motivo}.`);
+}
 let falhas = 0;
 try {
   const pedidos = await pedidosDoMes(db, mes, cnpj);

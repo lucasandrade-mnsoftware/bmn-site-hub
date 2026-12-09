@@ -232,8 +232,11 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   **só cifrados** pelo KMS do Infisical (`apps/api/src/services/cofre.ts`; self-hosted no Easypanel, banco
   `infisical` próprio no mesmo Postgres). Variáveis `INFISICAL_URL`, `INFISICAL_CLIENT_ID`,
   `INFISICAL_CLIENT_SECRET`, `INFISICAL_KMS_KEY_ID`; sem elas o upload responde 503. Novo do mesmo dono
-  marca o anterior como `substituido` e grava a validade em `clientes`. `abrirCertificado` decifra para
-  uso (ainda não ligado a SEFAZ/Integra, que leem o certificado do ambiente). Também dá para enviar no
+  marca o anterior como `substituido` e grava a validade em `clientes`. O **Integra** (api e worker) usa o e-CNPJ do escritório
+  guardado aqui (`criarIntegraComFonte` + `fonteCertificadoDoBanco`): a cada chamada confere o id do certificado ativo
+  e só reabre quando muda (troca em Configurações vale sem reiniciar); sem certificado no banco, usa
+  `INTEGRA_CERTIFICADO_PFX(_BASE64)`. O `Cofre` (Infisical) fica no dfe-client; worker também precisa das `INFISICAL_*`.
+  A SEFAZ/ADN (probe, sync:nfse) e os CLIs sync:simples/parcelamentos ainda leem o certificado do ambiente. Também dá para enviar no
   cadastro de cliente novo (opcional, enviado logo depois de criar) e na ficha do cliente (`GET /certificados?cliente=`).
 - `GET /receita/cnpj/:cnpj` preenche o formulário e **não grava**. A fonte fica atrás de
   `FonteCnpj` (`apps/api/src/services/receita-cnpj.ts`): hoje BrasilAPI (gratuita, dados

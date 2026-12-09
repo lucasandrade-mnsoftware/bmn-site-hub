@@ -1,5 +1,11 @@
 export { lerCertificadoIntegra, temCertificadoIntegra } from "./certificado.ts";
 export {
+  type Cofre,
+  CofreIndisponivel,
+  configCofre,
+  criarCofreInfisical,
+} from "./cofre.ts";
+export {
   CODIGO_UF,
   descompactar,
   type Interessado,
@@ -20,6 +26,11 @@ export {
   type RespostaIntegra,
   URL_INTEGRA,
 } from "./integra.ts";
+export {
+  criarIntegraComFonte,
+  type FonteCertificado,
+  fonteCertificadoIntegra,
+} from "./integra-dinamico.ts";
 export {
   type AmbienteAdn,
   criarDistribuicaoNfse,

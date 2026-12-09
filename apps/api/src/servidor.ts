@@ -1,5 +1,5 @@
 import type { Db } from "@zen/db";
-import type { ClienteIntegra } from "@zen/dfe-client";
+import type { ClienteIntegra, Cofre } from "@zen/dfe-client";
 import Fastify from "fastify";
 import { rotasAutenticacao } from "./routes/autenticacao.ts";
 import { rotasCertificados } from "./routes/certificados.ts";
@@ -10,7 +10,6 @@ import { rotasParcelamentos } from "./routes/parcelamentos.ts";
 import { rotasSimples } from "./routes/simples.ts";
 import { rotasTarefas } from "./routes/tarefas.ts";
 import type { ValidarSessao } from "./services/autenticacao.ts";
-import type { Cofre } from "./services/cofre.ts";
 import type { FilaSync } from "./services/fila.ts";
 import type { FonteCnpj } from "./services/receita-cnpj.ts";
 

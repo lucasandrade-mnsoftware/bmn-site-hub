@@ -42,3 +42,30 @@ body {
   background: var(--color-papel);
   color: var(--color-tinta);
 }
+
+/* Rolagem do menu lateral: fina e discreta sobre o fundo escuro (só aparece com o mouse). */
+.rolagem-lateral {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color 0.2s;
+}
+.rolagem-lateral:hover {
+  scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+}
+.rolagem-lateral::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.rolagem-lateral::-webkit-scrollbar-track {
+  background: transparent;
+}
+.rolagem-lateral::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: transparent;
+}
+.rolagem-lateral:hover::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.25);
+}
+.rolagem-lateral::-webkit-scrollbar-thumb:hover {
+  background: rgb(255 255 255 / 0.4);
+}

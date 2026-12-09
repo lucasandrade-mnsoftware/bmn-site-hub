@@ -87,7 +87,7 @@ export function BarraLateral({ configuracoes }: { configuracoes?: ReactNode }) {
 
       <nav
         aria-label="Seções do painel"
-        className="overflow-x-auto px-3 pb-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-0"
+        className="rolagem-lateral overflow-x-auto px-3 pb-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-0"
       >
         {/*
           Em rota com parâmetro dinâmico (ex.: /parcelamentos/[cnpj]) o caminho só existe na

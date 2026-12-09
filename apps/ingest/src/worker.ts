@@ -42,7 +42,7 @@ const configZen = { url: ZEN_URL, token: ZEN_TOKEN };
 const zen = createZen(configZen);
 
 // Integra para a sincronização do cliente novo (Simples e parcelamentos). Sem ele, só Zen.
-const integraSync = await configurarIntegra(process.env);
+const integraSync = await configurarIntegra(process.env, db);
 if (!integraSync.ok) {
   console.warn(`[fila] Simples e parcelamentos fora da sincronização: ${integraSync.motivo}.`);
 }
@@ -84,7 +84,7 @@ await boss.work<PedidoSyncCliente>(FILA_SYNC_CLIENTE, { batchSize: 1 }, async (j
 console.log("[fila] Worker esperando pedidos de sincronização de clientes.");
 
 // ----- Envio mensal das guias de parcelamento
-const envio = await configurarEnvio(process.env);
+const envio = await configurarEnvio(process.env, db);
 if (!envio.ok) {
   console.warn(`[envio] Envio de guias desligado: ${envio.motivo}.`);
 } else {
