@@ -6,8 +6,13 @@
  * Modo: ENVIO_GUIAS_MODO=real manda aos clientes. Qualquer outro valor (ou vazio) é TESTE
  * (ensaio): tudo vai para ENVIO_NUMERO_ENSAIO. O padrão é teste de propósito.
  */
-import { readFile } from "node:fs/promises";
-import { criarAgente, criarIntegra, transporteHttps } from "@zen/dfe-client";
+import {
+  criarAgente,
+  criarIntegra,
+  lerCertificadoIntegra,
+  temCertificadoIntegra,
+  transporteHttps,
+} from "@zen/dfe-client";
 import { numeroWhatsapp } from "@zen/shared";
 import { criarDigisac } from "./digisac.ts";
 import type { DependenciasEnvio } from "./envio-guias.ts";
@@ -84,13 +89,12 @@ export async function configurarEnvio(env: NodeJS.ProcessEnv): Promise<
     }
   | { ok: false; motivo: string }
 > {
-  const faltam = [
-    "INTEGRA_CONSUMER_KEY",
-    "INTEGRA_CONSUMER_SECRET",
-    "INTEGRA_CONTRATANTE",
-    "INTEGRA_CERTIFICADO_PFX",
-  ].filter((n) => !env[n]);
+  const faltam = ["INTEGRA_CONSUMER_KEY", "INTEGRA_CONSUMER_SECRET", "INTEGRA_CONTRATANTE"].filter(
+    (n) => !env[n],
+  );
   if (env.INTEGRA_CERTIFICADO_SENHA === undefined) faltam.push("INTEGRA_CERTIFICADO_SENHA");
+  if (!temCertificadoIntegra(env))
+    faltam.push("INTEGRA_CERTIFICADO_PFX_BASE64 (ou INTEGRA_CERTIFICADO_PFX)");
   if (faltam.length > 0) return { ok: false, motivo: `faltam no .env: ${faltam.join(", ")}` };
 
   const canal = configurarCanal(env);
@@ -99,7 +103,7 @@ export async function configurarEnvio(env: NodeJS.ProcessEnv): Promise<
   if (!modo.ok) return modo;
 
   const agente = criarAgente({
-    pfx: await readFile(env.INTEGRA_CERTIFICADO_PFX as string),
+    pfx: await lerCertificadoIntegra(env),
     senha: env.INTEGRA_CERTIFICADO_SENHA as string,
   });
   const integra = criarIntegra({

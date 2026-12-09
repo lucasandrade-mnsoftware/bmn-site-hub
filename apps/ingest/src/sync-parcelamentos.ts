@@ -21,7 +21,6 @@
  * Pode rodar quantas vezes quiser (upsert). Por enquanto é um comando manual, como o
  * sync:nfse; o agendamento (pg-boss) vem depois.
  */
-import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { createDb } from "@zen/db";
 import {
@@ -29,8 +28,10 @@ import {
   criarAgente,
   criarIntegra,
   DfeError,
+  lerCertificadoIntegra,
   listarPedidosParcelamento,
   obterParcelamento,
+  temCertificadoIntegra,
   transporteHttps,
 } from "@zen/dfe-client";
 import {
@@ -76,20 +77,19 @@ const sistemas: readonly SistemaParcelamento[] =
 const env = process.env;
 if (!env.DATABASE_URL) sair("Defina DATABASE_URL no .env.");
 if (!trial) {
-  const faltam = [
-    "INTEGRA_CONSUMER_KEY",
-    "INTEGRA_CONSUMER_SECRET",
-    "INTEGRA_CONTRATANTE",
-    "INTEGRA_CERTIFICADO_PFX",
-  ].filter((nome) => !env[nome]);
+  const faltam = ["INTEGRA_CONSUMER_KEY", "INTEGRA_CONSUMER_SECRET", "INTEGRA_CONTRATANTE"].filter(
+    (nome) => !env[nome],
+  );
   if (env.INTEGRA_CERTIFICADO_SENHA === undefined) faltam.push("INTEGRA_CERTIFICADO_SENHA");
+  if (!temCertificadoIntegra(env))
+    faltam.push("INTEGRA_CERTIFICADO_PFX_BASE64 (ou INTEGRA_CERTIFICADO_PFX)");
   if (faltam.length > 0) sair(`Defina no .env: ${faltam.join(", ")} (ou use --trial).`);
 }
 
 const agente = trial
   ? undefined
   : criarAgente({
-      pfx: await readFile(env.INTEGRA_CERTIFICADO_PFX as string),
+      pfx: await lerCertificadoIntegra(env),
       senha: env.INTEGRA_CERTIFICADO_SENHA as string,
     });
 const integra = criarIntegra({

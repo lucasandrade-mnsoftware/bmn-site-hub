@@ -6,9 +6,15 @@
  *
  *   pnpm --filter @zen/api dev     # recarrega ao salvar
  */
-import { readFile } from "node:fs/promises";
 import { createDb } from "@zen/db";
-import { type ClienteIntegra, criarAgente, criarIntegra, transporteHttps } from "@zen/dfe-client";
+import {
+  type ClienteIntegra,
+  criarAgente,
+  criarIntegra,
+  lerCertificadoIntegra,
+  temCertificadoIntegra,
+  transporteHttps,
+} from "@zen/dfe-client";
 import { validadorDeSessao } from "./services/autenticacao.ts";
 import { criarFilaPgBoss } from "./services/fila.ts";
 import { fonteBrasilApi } from "./services/receita-cnpj.ts";
@@ -29,21 +35,20 @@ async function montarIntegra(): Promise<{ integra: ClienteIntegra; fechar: () =>
     INTEGRA_CONSUMER_KEY,
     INTEGRA_CONSUMER_SECRET,
     INTEGRA_CONTRATANTE,
-    INTEGRA_CERTIFICADO_PFX,
     INTEGRA_CERTIFICADO_SENHA,
   } = env;
   if (
     !INTEGRA_CONSUMER_KEY ||
     !INTEGRA_CONSUMER_SECRET ||
     !INTEGRA_CONTRATANTE ||
-    !INTEGRA_CERTIFICADO_PFX ||
+    !temCertificadoIntegra(env) ||
     INTEGRA_CERTIFICADO_SENHA === undefined
   ) {
     console.warn("Integra Contador não configurado (INTEGRA_*): guias de parcelamento desligadas.");
     return null;
   }
   const agente = criarAgente({
-    pfx: await readFile(INTEGRA_CERTIFICADO_PFX),
+    pfx: await lerCertificadoIntegra(env),
     senha: INTEGRA_CERTIFICADO_SENHA,
   });
   const integra = criarIntegra({
