@@ -52,6 +52,7 @@ const ITENS: (ItemLink | Grupo)[] = [
     filhos: [
       { href: "/simples", rotulo: "Simples Nacional" },
       { href: "/mei", rotulo: "MEI" },
+      { href: "/dctfweb", rotulo: "DCTFWeb" },
     ],
   },
   {

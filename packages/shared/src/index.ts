@@ -2,6 +2,7 @@ export * from "./clientes.ts";
 export * from "./cnpj.ts";
 export type * from "./contratos.ts";
 export * from "./cpf.ts";
+export * from "./dctfweb.ts";
 export * from "./envio-guia.ts";
 export * from "./feriados.ts";
 export * from "./filas.ts";

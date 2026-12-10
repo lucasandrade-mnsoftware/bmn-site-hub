@@ -14,7 +14,9 @@ import { trazerCadastroDoZen } from "./cadastro-zen.ts";
 import {
   type ResumoIntegra,
   regimeDoCliente,
+  sincronizarDctfwebCliente,
   sincronizarIntegraCliente,
+  temFuncionariosDoCliente,
 } from "./integra-cliente.ts";
 import { sincronizarNotas } from "./notas-sync.ts";
 
@@ -69,12 +71,28 @@ export async function sincronizarCliente(
             mei: { situacao: "sem-integra", dividas: 0 },
             parcelamentos: { situacao: "sem-integra", ...vazio },
           };
+    // DCTFWeb: paralela à cascata (quem tem funcionários, mês anterior).
+    const dctfweb: ResumoSincronizacao["dctfweb"] = !doCadastro
+      ? undefined
+      : deps.integra
+        ? await sincronizarDctfwebCliente(
+            db,
+            deps.integra,
+            pedido.cnpj,
+            await temFuncionariosDoCliente(db, pedido.cnpj),
+            deps.hoje,
+          ).catch((e: unknown) => ({
+            situacao: "falhou" as const,
+            erro: mascararDocumentos((e as Error).message).slice(0, 200),
+          }))
+        : { situacao: "sem-integra" };
     const resumo: ResumoSincronizacao = {
       cadastro:
         cadastro.gravados > 0 ? "trazido" : cadastro.ausentes > 0 ? "fora-do-zen" : "falhou",
       notas: notas.porModelo,
       falhasNotas: notas.falhas.length,
       ...integra,
+      dctfweb,
     };
     await db
       .update(sincronizacoes)

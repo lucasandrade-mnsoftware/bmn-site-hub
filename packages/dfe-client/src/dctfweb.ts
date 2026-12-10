@@ -1,0 +1,92 @@
+/**
+ * DCTFWeb (previdenciária) no Integra Contador. Formato confirmado no trial do SERPRO
+ * (10/12/2026): `dados: { categoria: "GERAL_MENSAL", anoPA: "AAAA", mesPA: "MM" }` e
+ * resposta `{ PDFByteArrayBase64 }`. Nenhum serviço devolve valores em campos: valor,
+ * vencimento e totais só existem dentro do PDF. Nada aqui transmite declaração.
+ *
+ * - CONSRECIBO32 (Consultar): recibo da declaração transmitida; existir = mês declarado.
+ * - GERARGUIA31 (Emitir, cobrado): guia da declaração transmitida. Vinda do eSocial é o DAE
+ *   (Documento de Arrecadação do eSocial), que inclui o FGTS.
+ * No trial, o contribuinte de demonstração é 00000000000000 (mês 2027-11).
+ */
+import { z } from "zod";
+import { DfeError } from "./erros.ts";
+import { type ClienteIntegra, ehAviso, type MensagemIntegra } from "./integra.ts";
+
+const SISTEMA = "DCTFWEB";
+export const SERVICOS_DCTFWEB = {
+  recibo: "CONSRECIBO32",
+  gerarGuia: "GERARGUIA31",
+} as const;
+
+const respostaPdf = z.object({ PDFByteArrayBase64: z.string().min(1) });
+
+function dadosDoMes(mes: string) {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(mes);
+  if (!m) throw new Error("Período deve ser AAAA-MM.");
+  return { categoria: "GERAL_MENSAL", anoPA: m[1], mesPA: m[2] };
+}
+
+function pdfDe(dados: unknown, idServico: string): Buffer {
+  const lido = respostaPdf.safeParse(dados);
+  if (!lido.success) {
+    throw new DfeError(
+      `Integra Contador ${SISTEMA}/${idServico}: resposta em formato inesperado.`,
+      {
+        servico: "Integra Contador",
+      },
+    );
+  }
+  const pdf = Buffer.from(lido.data.PDFByteArrayBase64, "base64");
+  if (pdf.subarray(0, 4).toString() !== "%PDF") {
+    throw new DfeError(`Integra Contador ${SISTEMA}/${idServico}: o arquivo não é um PDF.`, {
+      servico: "Integra Contador",
+    });
+  }
+  return pdf;
+}
+
+/**
+ * Recibo da DCTFWeb do mês (AAAA-MM), categoria geral mensal. Sem PDF quando a Receita só
+ * devolve avisos (ex.: mês não declarado).
+ */
+export async function consultarReciboDctfweb(
+  integra: ClienteIntegra,
+  cnpj: string,
+  mes: string,
+): Promise<{ pdf: Buffer | null; avisos: MensagemIntegra[] }> {
+  const idServico = SERVICOS_DCTFWEB.recibo;
+  const r = await integra.consultar(cnpj, {
+    idSistema: SISTEMA,
+    idServico,
+    dados: dadosDoMes(mes),
+  });
+  const avisos = r.mensagens.filter(ehAviso);
+  if (r.dados === null) return { pdf: null, avisos };
+  return { pdf: pdfDe(r.dados, idServico), avisos };
+}
+
+/** Guia (DAE/DARF) da DCTFWeb transmitida do mês. Cobrado. Sem PDF quando só vierem avisos. */
+export async function gerarGuiaDctfweb(
+  integra: ClienteIntegra,
+  cnpj: string,
+  mes: string,
+): Promise<{ pdf: Buffer | null; avisos: MensagemIntegra[] }> {
+  const idServico = SERVICOS_DCTFWEB.gerarGuia;
+  const r = await integra.emitir(cnpj, {
+    idSistema: SISTEMA,
+    idServico,
+    dados: dadosDoMes(mes),
+  });
+  const avisos = r.mensagens.filter(ehAviso);
+  if (r.dados === null) return { pdf: null, avisos };
+  return { pdf: pdfDe(r.dados, idServico), avisos };
+}
+
+/**
+ * A Receita recusa recibo e guia quando a declaração mais recente do mês está "Em Andamento"
+ * (aberta e não transmitida): HTTP 400, código ...-DCTFWEB-MG10. Visto em produção 10/12/2026.
+ */
+export function ehDeclaracaoEmAndamento(e: unknown): boolean {
+  return e instanceof DfeError && (/MG10$/.test(e.codigo ?? "") || /em andamento/i.test(e.message));
+}

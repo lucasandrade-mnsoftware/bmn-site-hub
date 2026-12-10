@@ -475,6 +475,19 @@ export type ResumoSincronizacao = {
     erro?: string;
   };
   /**
+   * DCTFWeb previdenciária do mês anterior (recibo; cobrado), só para quem tem funcionários
+   * no cadastro. Independe da cascata Simples/MEI.
+   */
+  dctfweb?: {
+    situacao: "consultado" | "sem-funcionarios" | "sem-integra" | "falhou";
+    /** AAAA-MM */
+    periodo?: string;
+    declarada?: boolean;
+    /** Declaração do mês aberta e não transmitida. */
+    emAndamento?: boolean;
+    erro?: string;
+  };
+  /**
    * Parcelamentos (cobrado), só as 4 modalidades do grupo em que o cliente caiu (`grupo`).
    * fora = não caiu em nenhum dos dois; nao-simples = regime presumido/real/outro.
    */
@@ -551,7 +564,12 @@ export type NovoCertificado = {
 // Guias emitidas (DAS do Simples, DAS-MEI e parcelamento; nenhuma diz se foi paga)
 // ---------------------------------------------------------------------------
 
-export type TipoGuia = "das_simples" | "das_mei" | "parcelamento_simples" | "parcelamento_mei";
+export type TipoGuia =
+  | "das_simples"
+  | "das_mei"
+  | "parcelamento_simples"
+  | "parcelamento_mei"
+  | "dctfweb";
 
 /** Uma guia emitida. Datas AAAA-MM-DD; geradoEm ISO com hora; nulo = a Receita não devolveu. */
 export type GuiaResumo = {
@@ -600,4 +618,36 @@ export type MeiDoCliente = {
   }[];
   /** ISO com hora: quando os débitos acima foram consultados; null = nenhum registrado. */
   dividasConsultadasEm: string | null;
+};
+
+// ---------------------------------------------------------------------------
+// DCTFWeb previdenciária (a API só devolve PDF: sem valores na tela)
+// ---------------------------------------------------------------------------
+
+/** Situação de um mês: declarada = há recibo. consultadoEm ISO com hora. */
+export type MesDctfweb = {
+  /** AAAA-MM */
+  periodo: string;
+  declarada: boolean;
+  /** declarada = há recibo; em_andamento = aberta e não transmitida; sem_recibo = o resto. */
+  situacao: "declarada" | "em_andamento" | "sem_recibo";
+  aviso: string | null;
+  consultadoEm: string;
+};
+/** GET /dctfweb: clientes com funcionários no cadastro (ou com mês já consultado). */
+export type ClienteDctfweb = {
+  cnpj: string;
+  nome: string;
+  ativo: boolean;
+  temFuncionarios: boolean | null;
+  ultimoMes: MesDctfweb | null;
+};
+
+/** GET /dctfweb/:cnpj */
+export type DctfwebDoCliente = {
+  cnpj: string;
+  nome: string;
+  temFuncionarios: boolean | null;
+  meses: MesDctfweb[];
+  guias: GuiaResumo[];
 };

@@ -12,6 +12,12 @@ export {
   mascararDocumentos,
   type Uf,
 } from "./comum.ts";
+export {
+  consultarReciboDctfweb,
+  ehDeclaracaoEmAndamento,
+  gerarGuiaDctfweb,
+  SERVICOS_DCTFWEB,
+} from "./dctfweb.ts";
 export { ConsumoIndevidoError, DfeError } from "./erros.ts";
 export {
   type AmbienteIntegra,

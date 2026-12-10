@@ -84,3 +84,31 @@ describe("anos consultados", () => {
     assert.deepEqual(anosDividaMei("2026-12-10"), [2026, 2025, 2024, 2023, 2022]);
   });
 });
+
+describe("DCTFWeb na sincronização", () => {
+  it("mês anterior: inclusive na virada do ano", async () => {
+    const { mesAnteriorDctfweb } = await import("../src/integra-cliente.ts");
+    assert.equal(mesAnteriorDctfweb("2026-12-10"), "2026-11");
+    assert.equal(mesAnteriorDctfweb("2027-01-05"), "2026-12");
+  });
+
+  it("sem funcionários (ou não informado): nenhuma consulta", async () => {
+    const { sincronizarDctfwebCliente } = await import("../src/integra-cliente.ts");
+    for (const tem of [false, null]) {
+      const f = integraFalso(async () => ({ dados: null }));
+      const r = await sincronizarDctfwebCliente(semBanco, f.integra, CNPJ, tem, HOJE);
+      assert.equal(r.situacao, "sem-funcionarios");
+      assert.equal(f.chamados.length, 0);
+    }
+  });
+
+  it("erro temporário: falhou, sem gravar", async () => {
+    const { sincronizarDctfwebCliente } = await import("../src/integra-cliente.ts");
+    const f = integraFalso(async () => {
+      throw temporario;
+    });
+    const r = await sincronizarDctfwebCliente(semBanco, f.integra, CNPJ, true, HOJE);
+    assert.equal(r.situacao, "falhou");
+    assert.deepEqual(f.chamados, ["DCTFWEB/CONSRECIBO32"]);
+  });
+});

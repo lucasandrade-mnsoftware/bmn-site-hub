@@ -4,6 +4,7 @@ import Fastify from "fastify";
 import { rotasAutenticacao } from "./routes/autenticacao.ts";
 import { rotasCertificados } from "./routes/certificados.ts";
 import { rotasClientes } from "./routes/clientes.ts";
+import { rotasDctfweb } from "./routes/dctfweb.ts";
 import { rotasMei } from "./routes/mei.ts";
 import { rotasNfse } from "./routes/nfse.ts";
 import { rotasNotas } from "./routes/notas.ts";
@@ -47,6 +48,7 @@ export function criarServidor(
   rotasParcelamentos(app, db, opcoes.integra);
   rotasSimples(app, db, opcoes.integra);
   rotasMei(app, db, opcoes.integra);
+  rotasDctfweb(app, db, opcoes.integra);
   rotasTarefas(app, db);
   rotasClientes(app, db, opcoes.fonteCnpj, opcoes.fila);
   rotasCertificados(app, db, opcoes.cofre);

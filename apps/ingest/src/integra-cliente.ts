@@ -13,18 +13,21 @@
  * não gastar consultas de outro grupo à toa. Nada aqui derruba a sincronização do cliente.
  * Risco aceito: um ex-MEI que virou Simples não tem os parcelamentos antigos do MEI consultados.
  */
-import { clientes, type Db } from "@zen/db";
+import { clientes, type Db, gravarMesDctfweb } from "@zen/db";
 import {
   type ClienteIntegra,
   consultarDeclaracoesPgdas,
   consultarDividaAtivaMei,
+  consultarReciboDctfweb,
   DfeError,
   type DividaAtivaMei,
+  ehDeclaracaoEmAndamento,
   listarPedidosParcelamento,
   mascararDocumentos,
   obterParcelamento,
 } from "@zen/dfe-client";
 import {
+  AVISO_DCTFWEB_EM_ANDAMENTO,
   type GrupoParcelamento,
   parcelamentoAtivo,
   type Regime,
@@ -204,4 +207,52 @@ export async function sincronizarIntegraCliente(
   return ehMei
     ? { simples, mei, parcelamentos }
     : { simples, mei, parcelamentos: { situacao: "fora", ...vazio } };
+}
+
+// ---------------------------------------------------------------------------
+// DCTFWeb previdenciária: paralela à cascata (Simples com funcionários também declara)
+// ---------------------------------------------------------------------------
+
+type ResumoDctfweb = NonNullable<ResumoSincronizacao["dctfweb"]>;
+
+/** Mês anterior a hoje (AAAA-MM): a DCTFWeb de um mês é declarada no seguinte. */
+export function mesAnteriorDctfweb(hoje: string): string {
+  const [a, m] = hoje.split("-").map(Number) as [number, number];
+  return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;
+}
+
+/**
+ * Recibo da DCTFWeb do mês anterior, só para quem tem funcionários no cadastro (1 consulta).
+ * Sem recibo (avisos ou recusa da Receita) = não declarada, com o motivo em `aviso`.
+ */
+export async function sincronizarDctfwebCliente(
+  db: Db,
+  integra: ClienteIntegra,
+  cnpj: string,
+  temFuncionarios: boolean | null,
+  hoje: string,
+): Promise<ResumoDctfweb> {
+  if (temFuncionarios !== true) return { situacao: "sem-funcionarios" };
+  const periodo = mesAnteriorDctfweb(hoje);
+  try {
+    const r = await consultarReciboDctfweb(integra, cnpj, periodo);
+    const declarada = r.pdf !== null;
+    const aviso = declarada ? null : r.avisos.map((a) => a.texto).join(" ") || null;
+    await gravarMesDctfweb(db, cnpj, periodo, declarada, aviso);
+    return { situacao: "consultado", periodo, declarada };
+  } catch (e) {
+    if (temporario(e)) return { situacao: "falhou", periodo, erro: mensagem(e) };
+    const emAndamento = ehDeclaracaoEmAndamento(e);
+    const aviso = emAndamento ? AVISO_DCTFWEB_EM_ANDAMENTO : mensagem(e);
+    await gravarMesDctfweb(db, cnpj, periodo, false, aviso);
+    return { situacao: "consultado", periodo, declarada: false, emAndamento };
+  }
+}
+
+export async function temFuncionariosDoCliente(db: Db, cnpj: string): Promise<boolean | null> {
+  const [c] = await db
+    .select({ tem: clientes.temFuncionarios })
+    .from(clientes)
+    .where(eq(clientes.cnpj, cnpj));
+  return c?.tem ?? null;
 }

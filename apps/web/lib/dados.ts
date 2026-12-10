@@ -19,9 +19,11 @@ import type {
   CertificadoResumo,
   Cliente,
   ClienteCadastro,
+  ClienteDctfweb,
   ClienteLista,
   ClienteMei,
   Colaborador,
+  DctfwebDoCliente,
   DocumentoFiscal,
   FaturamentoNotas,
   MeiDoCliente,
@@ -166,4 +168,14 @@ export async function listarMei(): Promise<ClienteMei[]> {
 /** Guias DAS-MEI já geradas de um cliente. */
 export async function obterMei(cnpj: string): Promise<MeiDoCliente> {
   return buscarApi<MeiDoCliente>(`/mei/${encodeURIComponent(cnpj)}`);
+}
+
+/** Clientes com funcionários (DCTFWeb) e o último mês consultado. */
+export async function listarDctfweb(): Promise<ClienteDctfweb[]> {
+  return buscarApi<ClienteDctfweb[]>("/dctfweb");
+}
+
+/** Meses consultados e guias da DCTFWeb de um cliente. */
+export async function obterDctfweb(cnpj: string): Promise<DctfwebDoCliente> {
+  return buscarApi<DctfwebDoCliente>(`/dctfweb/${encodeURIComponent(cnpj)}`);
 }

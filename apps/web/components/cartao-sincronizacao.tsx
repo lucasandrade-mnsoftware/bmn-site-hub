@@ -168,8 +168,8 @@ const TEXTO_MEI: Record<NonNullable<ResumoSincronizacao["mei"]>["situacao"], str
 
 /** Simples e parcelamentos (Integra Contador), só na sincronização do cadastro. */
 function LinhaIntegra({ resumo }: { resumo: ResumoSincronizacao | null }) {
-  const { simples, mei, parcelamentos } = resumo ?? {};
-  if (!simples && !mei && !parcelamentos) return null;
+  const { simples, mei, parcelamentos, dctfweb } = resumo ?? {};
+  if (!simples && !mei && !parcelamentos && !dctfweb) return null;
   const partes: { rotulo: string; texto: string }[] = [];
   if (simples) {
     partes.push({
@@ -186,6 +186,20 @@ function LinhaIntegra({ resumo }: { resumo: ResumoSincronizacao | null }) {
         mei.situacao === "consultado"
           ? `${mei.dividas} débito(s) em dívida ativa`
           : TEXTO_MEI[mei.situacao],
+    });
+  }
+  if (dctfweb) {
+    const mes = dctfweb.periodo ? dctfweb.periodo.split("-").reverse().join("/") : "";
+    partes.push({
+      rotulo: "DCTFWeb",
+      texto:
+        dctfweb.situacao === "consultado"
+          ? `${mes} ${dctfweb.declarada ? "declarada" : dctfweb.emAndamento ? "em andamento (não transmitida)" : "sem recibo"}`
+          : dctfweb.situacao === "sem-funcionarios"
+            ? "não consultada (sem funcionários no cadastro)"
+            : dctfweb.situacao === "sem-integra"
+              ? "não consultada (Integra não configurado)"
+              : "falhou (tente de novo mais tarde)",
     });
   }
   if (parcelamentos) {

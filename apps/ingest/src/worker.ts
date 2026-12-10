@@ -79,7 +79,8 @@ await boss.work<PedidoSyncCliente>(FILA_SYNC_CLIENTE, { batchSize: 1 }, async (j
         `Simples ${r.simples?.situacao}; MEI ${r.mei?.situacao} ` +
         `(${r.mei?.dividas ?? 0} dívida(s)); parcelamentos ${r.parcelamentos?.situacao}` +
         `${r.parcelamentos?.grupo ? ` ${r.parcelamentos.grupo}` : ""} ` +
-        `(${r.parcelamentos?.ativos ?? 0} ativo(s)).`,
+        `(${r.parcelamentos?.ativos ?? 0} ativo(s)); DCTFWeb ${r.dctfweb?.situacao}` +
+        `${r.dctfweb?.periodo ? ` ${r.dctfweb.periodo} ${r.dctfweb.declarada ? "declarada" : r.dctfweb.emAndamento ? "em andamento" : "sem recibo"}` : ""}.`,
     );
   }
 });

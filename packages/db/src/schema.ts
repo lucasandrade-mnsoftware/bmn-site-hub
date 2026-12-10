@@ -707,11 +707,34 @@ export const dividasMei = pgTable(
 
 export type DividaMeiLinha = typeof dividasMei.$inferSelect;
 
+/**
+ * DCTFWeb previdenciária por mês: se há recibo (declaração transmitida). Vem da consulta do
+ * recibo (sincronização do cliente novo, mês anterior, ou botão no painel). Sem valores:
+ * a API só devolve PDF. `aviso` = o que a Receita disse quando não havia recibo.
+ */
+export const dctfwebMeses = pgTable(
+  "dctfweb_meses",
+  {
+    cliente: documento()
+      .notNull()
+      .references(() => clientes.cnpj),
+    /** AAAA-MM */
+    periodo: char({ length: 7 }).notNull(),
+    declarada: boolean().notNull(),
+    aviso: text(),
+    consultadoEm: sincronizadoEm(),
+  },
+  (t) => [primaryKey({ columns: [t.cliente, t.periodo] })],
+);
+
+export type DctfwebMesLinha = typeof dctfwebMeses.$inferSelect;
+
 export const tipoGuia = pgEnum("tipo_guia", [
   "das_simples",
   "das_mei",
   "parcelamento_simples",
   "parcelamento_mei",
+  "dctfweb",
 ]);
 export const origemGuia = pgEnum("origem_guia", ["painel", "envio"]);
 

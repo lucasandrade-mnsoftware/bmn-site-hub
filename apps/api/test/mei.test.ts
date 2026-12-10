@@ -32,3 +32,23 @@ describe("POST /mei/:cnpj/das", () => {
     }
   });
 });
+
+describe("POST /dctfweb/:cnpj/recibo e /guia", () => {
+  it("sem Integra: 503; mês fora do formato: 400 (sem tocar no banco)", async () => {
+    const app = criarServidor(semBanco);
+    for (const acao of ["recibo", "guia"]) {
+      const ok = await app.inject({
+        method: "POST",
+        url: `/dctfweb/11222333000181/${acao}`,
+        payload: { periodo: "2026-11" },
+      });
+      assert.equal(ok.statusCode, 503, acao);
+      const ruim = await app.inject({
+        method: "POST",
+        url: `/dctfweb/11222333000181/${acao}`,
+        payload: { periodo: "202611" },
+      });
+      assert.equal(ruim.statusCode, 400, acao);
+    }
+  });
+});

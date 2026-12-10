@@ -45,3 +45,12 @@ describe("grupoParcelamento", () => {
     assert.equal(tipoGuiaParcelamento("RELPSN"), "parcelamento_simples");
   });
 });
+
+describe("situacaoMesDctfweb", () => {
+  it("declarada, em andamento (pelo aviso padrão) ou sem recibo", async () => {
+    const { AVISO_DCTFWEB_EM_ANDAMENTO, situacaoMesDctfweb } = await import("../src/dctfweb.ts");
+    assert.equal(situacaoMesDctfweb(true, null), "declarada");
+    assert.equal(situacaoMesDctfweb(false, AVISO_DCTFWEB_EM_ANDAMENTO), "em_andamento");
+    assert.equal(situacaoMesDctfweb(false, "Outro motivo"), "sem_recibo");
+  });
+});

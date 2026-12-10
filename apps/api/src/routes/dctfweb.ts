@@ -1,0 +1,130 @@
+import { type Db, gravarMesDctfweb, registrarGuia } from "@zen/db";
+import {
+  type ClienteIntegra,
+  consultarReciboDctfweb,
+  ehDeclaracaoEmAndamento,
+  gerarGuiaDctfweb,
+} from "@zen/dfe-client";
+import { AVISO_DCTFWEB_EM_ANDAMENTO, limparCnpj, validarCnpj } from "@zen/shared";
+import type { FastifyInstance, FastifyReply } from "fastify";
+import { clienteDctfweb, dctfwebDoCliente, listarDctfweb } from "../services/dctfweb.ts";
+import { enviarPdf, erro, INTEGRA_NAO_CONFIGURADO, responderErroIntegra } from "./erros-integra.ts";
+
+const PERIODO = "^\\d{4}-(0[1-9]|1[0-2])$";
+
+const paramsCliente = {
+  type: "object",
+  properties: { cnpj: { type: "string", maxLength: 18 } },
+  required: ["cnpj"],
+} as const;
+
+const corpoPeriodo = {
+  type: "object",
+  properties: { periodo: { type: "string", pattern: PERIODO } },
+  required: ["periodo"],
+  additionalProperties: false,
+} as const;
+
+/**
+ * DCTFWeb previdenciária. Os GET leem o banco; os POST chamam o Integra na hora (recibo é
+ * consulta, guia é emissão; ambos cobrados). Nenhuma rota transmite declaração.
+ */
+export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteIntegra) {
+  app.get("/dctfweb", async () => listarDctfweb(db));
+
+  app.get<{ Params: { cnpj: string } }>(
+    "/dctfweb/:cnpj",
+    { schema: { params: paramsCliente } },
+    async (req, res) => {
+      const cnpj = limparCnpj(req.params.cnpj);
+      if (!validarCnpj(cnpj)) return erro(res, 400, { erro: "CNPJ inválido." });
+      return (
+        (await dctfwebDoCliente(db, cnpj)) ?? erro(res, 404, { erro: "Cliente não encontrado." })
+      );
+    },
+  );
+
+  /** Confere integra, CNPJ e cliente. */
+  async function preparar(cnpjBruto: string, res: FastifyReply) {
+    if (!integra) {
+      erro(res, 503, INTEGRA_NAO_CONFIGURADO);
+      return null;
+    }
+    const cnpj = limparCnpj(cnpjBruto);
+    if (!validarCnpj(cnpj)) {
+      erro(res, 400, { erro: "CNPJ inválido." });
+      return null;
+    }
+    if (!(await clienteDctfweb(db, cnpj))) {
+      erro(res, 404, { erro: "Cliente não encontrado." });
+      return null;
+    }
+    return { cnpj, integra };
+  }
+
+  // POST porque é cobrado: não pode ser disparado por prefetch ou robô.
+  app.post<{ Params: { cnpj: string }; Body: { periodo: string } }>(
+    "/dctfweb/:cnpj/recibo",
+    { schema: { params: paramsCliente, body: corpoPeriodo } },
+    async (req, res) => {
+      const alvo = await preparar(req.params.cnpj, res);
+      if (!alvo) return res;
+      const { periodo } = req.body;
+      try {
+        const r = await consultarReciboDctfweb(alvo.integra, alvo.cnpj, periodo);
+        if (!r.pdf) {
+          const aviso = r.avisos.map((a) => a.texto).join(" ") || null;
+          await gravarMesDctfweb(db, alvo.cnpj, periodo, false, aviso);
+          return erro(res, 422, { erro: aviso ?? "Não há recibo da DCTFWeb deste mês." });
+        }
+        await gravarMesDctfweb(db, alvo.cnpj, periodo, true, null);
+        return enviarPdf(res, `recibo-dctfweb-${alvo.cnpj}-${periodo}.pdf`, r.pdf);
+      } catch (e) {
+        // Declaração aberta e não transmitida: sem recibo nem guia. Registra o mês assim.
+        if (ehDeclaracaoEmAndamento(e)) {
+          await gravarMesDctfweb(db, alvo.cnpj, periodo, false, AVISO_DCTFWEB_EM_ANDAMENTO);
+          return erro(res, 422, { erro: AVISO_DCTFWEB_EM_ANDAMENTO });
+        }
+        return responderErroIntegra(res, e);
+      }
+    },
+  );
+
+  app.post<{ Params: { cnpj: string }; Body: { periodo: string } }>(
+    "/dctfweb/:cnpj/guia",
+    { schema: { params: paramsCliente, body: corpoPeriodo } },
+    async (req, res) => {
+      const alvo = await preparar(req.params.cnpj, res);
+      if (!alvo) return res;
+      const { periodo } = req.body;
+      try {
+        const r = await gerarGuiaDctfweb(alvo.integra, alvo.cnpj, periodo);
+        if (!r.pdf) {
+          return erro(res, 422, {
+            erro:
+              r.avisos.map((a) => a.texto).join(" ") ||
+              "A Receita não emitiu a guia: a declaração do mês foi transmitida?",
+          });
+        }
+        // A API só devolve o PDF: número, vencimento e valores ficam nulos.
+        await registrarGuia(db, {
+          cliente: alvo.cnpj,
+          tipo: "dctfweb",
+          periodo,
+          origem: "painel",
+          geradoPor: req.usuario?.id ?? null,
+        });
+        // Se emitiu a guia, a declaração existe.
+        await gravarMesDctfweb(db, alvo.cnpj, periodo, true, null);
+        return enviarPdf(res, `guia-dctfweb-${alvo.cnpj}-${periodo}.pdf`, r.pdf);
+      } catch (e) {
+        // Declaração aberta e não transmitida: sem recibo nem guia. Registra o mês assim.
+        if (ehDeclaracaoEmAndamento(e)) {
+          await gravarMesDctfweb(db, alvo.cnpj, periodo, false, AVISO_DCTFWEB_EM_ANDAMENTO);
+          return erro(res, 422, { erro: AVISO_DCTFWEB_EM_ANDAMENTO });
+        }
+        return responderErroIntegra(res, e);
+      }
+    },
+  );
+}

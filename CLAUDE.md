@@ -152,9 +152,19 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   modalidades: `grupoParcelamento` em `shared/src/parcelamento.ts`); `/mei` lista clientes de regime `mei`,
   `/mei/[cnpj]` gera o DAS (`POST /mei/:cnpj/das`, só para regime MEI) e mostra o histórico.
 - **Tabela `guias`** (única para toda guia emitida; `registrarGuia`/`listarGuias` em `packages/db/src/guias.ts`):
-  `tipo` das_simples | das_mei | parcelamento_simples | parcelamento_mei; `sistema` (modalidade) só em parcelamento,
-  coerente com o tipo (check no banco); `origem` painel | envio. Registrada no DAS do Simples, no DAS-MEI, na guia
-  de parcela do painel e no envio do dia 10. O PDF não é guardado; nada diz se a guia foi paga.
+  `tipo` das_simples | das_mei | parcelamento_simples | parcelamento_mei | dctfweb; `sistema` (modalidade) só em
+  parcelamento, coerente com o tipo (check no banco); `origem` painel | envio. Registrada no DAS do Simples, no DAS-MEI,
+  na guia de parcela do painel, no envio do dia 10 e na guia da DCTFWeb. O PDF não é guardado; nada diz se foi paga.
+- **DCTFWeb previdenciária** (`src/dctfweb.ts`; formato confirmado no trial, contribuinte `00000000000000`, mês 2027-11):
+  `consultarReciboDctfweb` (CONSRECIBO32, Consultar) e `gerarGuiaDctfweb` (GERARGUIA31, Emitir; vinda do eSocial é o
+  DAE, que inclui o FGTS), `dados: { categoria: "GERAL_MENSAL", anoPA, mesPA }`. A API **só devolve PDF**: sem valores
+  nem vencimento em campos (o XML, CONSXMLDECLARACAO38, o trial recusa). Recibo existir = mês declarado
+  (`dctfweb_meses`, `gravarMesDctfweb`). Declaração mais recente aberta e não transmitida: HTTP 400
+  `...-DCTFWEB-MG10` "Em Andamento" (visto em produção; `ehDeclaracaoEmAndamento`), gravado com o aviso padrão
+  `AVISO_DCTFWEB_EM_ANDAMENTO` → situação `em_andamento` (`situacaoMesDctfweb`, shared). Nunca transmite (TRANSDECLARACAO310 não é usado). Painel: Guias → DCTFWeb
+  (`/dctfweb`: clientes com "Tem funcionários"; `/dctfweb/[cnpj]`: Recibo e Gerar guia, cobrados). Sincronização do
+  cadastro: recibo do **mês anterior** para quem tem funcionários, paralelo à cascata. O **MIT** (IRPJ, CSLL, PIS,
+  COFINS do Presumido/Real) fica para a próxima etapa; a guia em andamento (GERARGUIAANDAMENTO313) não foi incluída.
 - FGTS Digital não tem API oficial (só o portal); fica para depois.
 - Tarefas (agenda do escritório, no estilo do Tareffa): `/tarefas` e `/tarefas/configurar`.
   Regras puras em `shared/src/tarefas.ts` (prazo = dia X, N meses após a competência,
@@ -193,7 +203,7 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   (NF-e, NFC-e e CT-e juntas, chave primária `cliente` + `chave`), `nfse` (chave
   primária `cliente` + `chave`, com o XML original), `nfse_eventos` (da nota, não do
   cliente; `nfse.cancelada` é recalculada a partir deles) e `cursores_distribuicao`
-  (último NSU por fonte e documento consultado), `guias` (toda guia emitida), `dividas_mei` e `parcelamentos` (chave primária
+  (último NSU por fonte e documento consultado), `guias` (toda guia emitida), `dividas_mei`, `dctfweb_meses` e `parcelamentos` (chave primária
   `cliente` + `sistema` + `numero`, detalhe em jsonb), `simples_operacoes` (declarações
   e DAS do PGDAS-D, chave `cliente` + `declaracao` + `numero`) e `simples_consultas`
   (anos já consultados por cliente), `colaboradores`, `servicos` (catálogo, código único),
