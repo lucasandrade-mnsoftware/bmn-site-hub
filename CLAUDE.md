@@ -232,8 +232,8 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   `/clientes/[cnpj]` mostra o status e o botão "Sincronizar com o Zen"
   (`POST /clientes/:cnpj/sincronizar`, só Zen: Simples e parcelamentos são cobrados).
 - Envio mensal da guia de parcelamento (Simples/MEI) pelo WhatsApp: o worker agenda
-  `agenda-envio-guias` todo dia às 8h (Recife); no dia 10 (ou próximo dia útil,
-  `diaEnvioGuias`) enfileira um `envio-guia` por parcelamento ativo de cliente ativo. Cada um
+  `agenda-envio-guias` todo dia às 8h (Recife); no dia `ENVIO_GUIAS_DIA` (1 a 28; sem ela ou inválida, 10)
+  ou no próximo dia útil (`diaEnvioGuias`, `lerDiaEnvioGuias`) enfileira um `envio-guia` por parcelamento ativo de cliente ativo. Cada um
   lista as parcelas no Integra (as de meses anteriores = em atraso), emite a guia do mês e manda
   PDF + mensagem (`mensagemGuia`, modelos aprovados em `shared/src/envio-guia.ts`) pela
   Evolution API (`apps/ingest/src/evolution.ts`), com pausa de 20–60 s. Registro em

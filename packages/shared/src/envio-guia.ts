@@ -6,9 +6,22 @@
 import { proximoDiaUtil, ultimoDiaUtil } from "./feriados.ts";
 import { NOME_SISTEMA_PARCELAMENTO, type SistemaParcelamento } from "./parcelamento.ts";
 
-/** Dia do envio no mês AAAA-MM: dia 10 ou, se não for dia útil, o próximo dia útil. */
-export function diaEnvioGuias(mes: string): string {
-  return proximoDiaUtil(`${mes}-10`);
+/** Dia padrão do envio das guias, quando ENVIO_GUIAS_DIA não está definido. */
+export const DIA_ENVIO_GUIAS_PADRAO = 10;
+
+/**
+ * Dia do mês configurado para o envio (ENVIO_GUIAS_DIA): 1 a 28, para existir em todo mês.
+ * Vazio = padrão (10). Valor inválido = null (quem chama avisa e usa o padrão).
+ */
+export function lerDiaEnvioGuias(valor: string | undefined): number | null {
+  if (valor === undefined || valor.trim() === "") return DIA_ENVIO_GUIAS_PADRAO;
+  const dia = Number(valor.trim());
+  return Number.isInteger(dia) && dia >= 1 && dia <= 28 ? dia : null;
+}
+
+/** Dia do envio no mês AAAA-MM: o dia configurado ou, se não for dia útil, o próximo dia útil. */
+export function diaEnvioGuias(mes: string, dia: number = DIA_ENVIO_GUIAS_PADRAO): string {
+  return proximoDiaUtil(`${mes}-${String(dia).padStart(2, "0")}`);
 }
 
 /**

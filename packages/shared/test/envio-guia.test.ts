@@ -63,3 +63,22 @@ describe("mensagemGuia", () => {
     assert.doesNotMatch(m, /rescis/i);
   });
 });
+
+describe("dia do envio configurável (ENVIO_GUIAS_DIA)", () => {
+  it("lê de 1 a 28; vazio = 10; inválido = null", async () => {
+    const { lerDiaEnvioGuias } = await import("../src/envio-guia.ts");
+    assert.equal(lerDiaEnvioGuias(undefined), 10);
+    assert.equal(lerDiaEnvioGuias(""), 10);
+    assert.equal(lerDiaEnvioGuias(" 5 "), 5);
+    assert.equal(lerDiaEnvioGuias("28"), 28);
+    for (const ruim of ["0", "29", "31", "abc", "7.5", "-3"]) {
+      assert.equal(lerDiaEnvioGuias(ruim), null, ruim);
+    }
+  });
+
+  it("outro dia também vai para o próximo dia útil", async () => {
+    const { diaEnvioGuias } = await import("../src/envio-guia.ts");
+    assert.equal(diaEnvioGuias("2026-12", 5), "2026-12-07"); // sábado 5 → segunda 7
+    assert.equal(diaEnvioGuias("2026-12", 15), "2026-12-15"); // terça
+  });
+});

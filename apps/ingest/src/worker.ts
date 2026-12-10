@@ -14,10 +14,12 @@
  */
 import { createDb } from "@zen/db";
 import {
+  DIA_ENVIO_GUIAS_PADRAO,
   diaEnvioGuias,
   FILA_AGENDA_ENVIO_GUIAS,
   FILA_ENVIO_GUIA,
   FILA_SYNC_CLIENTE,
+  lerDiaEnvioGuias,
   type PedidoEnvioGuia,
   type PedidoSyncCliente,
 } from "@zen/shared";
@@ -97,13 +99,22 @@ if (!envio.ok) {
       await boss.createQueue(fila, { policy: "short", retryLimit: 2, retryDelay: 600 });
     }
   }
+  // Dia do envio: ENVIO_GUIAS_DIA (1 a 28); sem ela, dia 10. Inválido: avisa e usa o 10.
+  const diaLido = lerDiaEnvioGuias(process.env.ENVIO_GUIAS_DIA);
+  if (diaLido === null) {
+    console.warn(
+      `[envio] ENVIO_GUIAS_DIA inválido (use um número de 1 a 28): usando o dia ${DIA_ENVIO_GUIAS_PADRAO}.`,
+    );
+  }
+  const diaEnvio = diaLido ?? DIA_ENVIO_GUIAS_PADRAO;
+
   // Todo dia às 8h; o próprio trabalho confere se hoje é o dia do envio.
   await boss.schedule(FILA_AGENDA_ENVIO_GUIAS, "0 8 * * *", null, { tz: "America/Recife" });
 
   await boss.work(FILA_AGENDA_ENVIO_GUIAS, async () => {
     const hoje = hojeRecife();
     const mes = hoje.slice(0, 7);
-    if (hoje !== diaEnvioGuias(mes)) return;
+    if (hoje !== diaEnvioGuias(mes, diaEnvio)) return;
     const pedidos = await pedidosDoMes(db, mes);
     for (const p of pedidos) {
       await boss.send(FILA_ENVIO_GUIA, p, { singletonKey: `${p.cnpj}:${p.sistema}:${p.mes}` });
@@ -120,7 +131,10 @@ if (!envio.ok) {
       if (r === "enviado") await pausaEntreEnvios();
     }
   });
-  console.log("[envio] Agenda das guias ligada (dia 10 ou próximo dia útil, 8h).");
+  console.log(
+    `[envio] Agenda das guias ligada (dia ${diaEnvio} ou próximo dia útil, 8h). ` +
+      `Este mês: ${diaEnvioGuias(hojeRecife().slice(0, 7), diaEnvio).split("-").reverse().join("/")}.`,
+  );
   console.log(`[envio] ${envio.aviso}`);
 }
 

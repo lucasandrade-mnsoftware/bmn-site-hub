@@ -1,11 +1,11 @@
 import { cookies } from "next/headers";
-import type { NextRequest } from "next/server";
-
 import { COOKIE_SESSAO, repassarApi } from "@/lib/api";
 
 /** Sair: encerra a sessão na API, apaga o cookie e volta para o login. */
-export async function POST(req: NextRequest) {
+export async function POST() {
   await repassarApi("/auth/sair", { method: "POST" }).catch(() => null);
   (await cookies()).delete(COOKIE_SESSAO);
-  return Response.redirect(new URL("/login", req.url), 303);
+  // Endereço relativo: atrás do proxy do Easypanel, req.url é o interno (localhost:80),
+  // e o navegador iria para lá. Relativo, ele completa com o domínio em que está.
+  return new Response(null, { status: 303, headers: { Location: "/login" } });
 }

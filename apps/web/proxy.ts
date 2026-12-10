@@ -12,9 +12,12 @@ export function proxy(req: NextRequest) {
   const temSessao = Boolean(req.cookies.get(COOKIE_SESSAO)?.value);
 
   if (!temSessao && !aberta) {
-    const destino = new URL("/login", req.url);
-    if (pathname !== "/") destino.searchParams.set("para", `${pathname}${search}`);
-    return NextResponse.redirect(destino);
+    // Endereço relativo: atrás do proxy do Easypanel, req.url é o interno (localhost:80).
+    const destino =
+      pathname === "/"
+        ? "/login"
+        : `/login?${new URLSearchParams({ para: `${pathname}${search}` })}`;
+    return new NextResponse(null, { status: 307, headers: { Location: destino } });
   }
   return NextResponse.next();
 }
