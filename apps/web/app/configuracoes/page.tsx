@@ -3,10 +3,11 @@ import { redirect, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { FormCertificado } from "@/components/form-certificado";
+import { GestaoUsuarios } from "@/components/gestao-usuarios";
 import { CabecalhoPagina, Cartao } from "@/components/ui";
 import { ValidadeCertificado } from "@/components/validade-certificado";
 import { usuarioAtual } from "@/lib/api";
-import { listarCertificados } from "@/lib/dados";
+import { listarCertificados, listarUsuariosPainel } from "@/lib/dados";
 
 export const metadata: Metadata = { title: "Configurações" };
 
@@ -38,14 +39,42 @@ async function Conteudo() {
     );
   }
 
-  const certificados = await listarCertificados().catch((e: unknown) => {
-    unstable_rethrow(e);
-    return null;
-  });
+  const [certificados, usuarios] = await Promise.all([
+    listarCertificados().catch((e: unknown) => {
+      unstable_rethrow(e);
+      return null;
+    }),
+    listarUsuariosPainel().catch((e: unknown) => {
+      unstable_rethrow(e);
+      return null;
+    }),
+  ]);
+
+  return (
+    <div className="space-y-6">
+      <Cartao
+        titulo="Usuários"
+        descricao="Quem entra no painel. Admin vê as Configurações; colaborador usa o resto."
+      >
+        {usuarios === null ? (
+          <p className="text-sm text-critico">Não foi possível carregar os usuários.</p>
+        ) : (
+          <GestaoUsuarios usuarios={usuarios} euId={usuario.id} />
+        )}
+      </Cartao>
+      <CertificadoEscritorio certificados={certificados} />
+    </div>
+  );
+}
+
+function CertificadoEscritorio({
+  certificados,
+}: {
+  certificados: Awaited<ReturnType<typeof listarCertificados>> | null;
+}) {
   const atual = certificados?.find(
     (c) => c.cliente === null && (c.status === "ativo" || c.status === "vencido"),
   );
-
   return (
     <Cartao
       titulo="Certificado digital do escritório"

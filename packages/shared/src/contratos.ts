@@ -651,3 +651,34 @@ export type DctfwebDoCliente = {
   meses: MesDctfweb[];
   guias: GuiaResumo[];
 };
+
+// ---------------------------------------------------------------------------
+// Usuários do painel (só admin gerencia)
+// ---------------------------------------------------------------------------
+
+/** GET /usuarios. Papel: admin vê Configurações; colaborador usa o resto do painel. */
+export type UsuarioPainel = {
+  id: number;
+  email: string;
+  nome: string;
+  admin: boolean;
+  ativo: boolean;
+  /** ISO com hora; null = nunca entrou. */
+  ultimoLogin: string | null;
+  criadoEm: string;
+};
+
+/** POST /usuarios */
+export type NovoUsuario = { email: string; nome: string; admin: boolean; senha: string };
+
+/**
+ * PATCH /usuarios/:id (só o que mudar). Para redefinir a `senha` de alguém, o admin confirma
+ * com a própria senha em `senhaAdmin`.
+ */
+export type AlteracaoUsuario = {
+  nome?: string;
+  admin?: boolean;
+  ativo?: boolean;
+  senha?: string;
+  senhaAdmin?: string;
+};

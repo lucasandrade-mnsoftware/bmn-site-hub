@@ -15,6 +15,8 @@ const PERMITIDOS = new Set([
   "clientes",
   "receita",
   "certificados",
+  // Só admin (a API confere e responde 403 para colaborador).
+  "usuarios",
 ]);
 
 async function repassar(req: NextRequest, ctx: RouteContext<"/painel-api/[...caminho]">) {

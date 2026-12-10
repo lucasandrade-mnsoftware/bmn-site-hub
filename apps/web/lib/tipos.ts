@@ -101,4 +101,5 @@ export type {
   SimplesResumo,
   SincronizacaoCliente,
   Tarefa,
+  UsuarioPainel,
 } from "@zen/shared";

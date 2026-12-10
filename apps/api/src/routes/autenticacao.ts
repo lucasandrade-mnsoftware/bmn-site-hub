@@ -4,9 +4,11 @@ import {
   entrar,
   limitadorDeTentativas,
   sair,
+  trocarPropriaSenha,
   type UsuarioLogado,
   type ValidarSessao,
 } from "../services/autenticacao.ts";
+import { problemaSenha } from "../services/senha.ts";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -82,5 +84,52 @@ export function rotasAutenticacao(app: FastifyInstance, db: Db, validar?: Valida
 
   app.get("/auth/eu", async (req, res) =>
     req.usuario ? req.usuario : res.code(401).send({ erro: "Faça login para continuar." }),
+  );
+
+  // Trocar a própria senha (qualquer usuário). Erros da senha atual contam no mesmo limite
+  // do login, para a rota não servir de adivinhação.
+  app.post<{ Body: { senhaAtual: string; senhaNova: string } }>(
+    "/auth/senha",
+    {
+      schema: {
+        body: {
+          type: "object",
+          properties: {
+            senhaAtual: { type: "string", minLength: 1, maxLength: 200 },
+            senhaNova: { type: "string", minLength: 1, maxLength: 200 },
+          },
+          required: ["senhaAtual", "senhaNova"],
+          additionalProperties: false,
+        },
+      },
+    },
+    async (req, res) => {
+      const token = tokenDe(req);
+      if (!req.usuario || !token) {
+        return res.code(401).send({ erro: "Faça login para continuar." });
+      }
+      const chave = req.usuario.email;
+      if (limite.bloqueado(chave)) {
+        return res.code(429).send({ erro: "Muitas tentativas. Espere alguns minutos." });
+      }
+      const problema = problemaSenha(req.body.senhaNova);
+      if (problema) return res.code(400).send({ erro: problema });
+      if (req.body.senhaNova === req.body.senhaAtual) {
+        return res.code(400).send({ erro: "A senha nova precisa ser diferente da atual." });
+      }
+      const ok = await trocarPropriaSenha(
+        db,
+        req.usuario.id,
+        req.body.senhaAtual,
+        req.body.senhaNova,
+        token,
+      );
+      if (!ok) {
+        limite.errou(chave);
+        return res.code(401).send({ erro: "Senha atual incorreta." });
+      }
+      limite.acertou(chave);
+      return { ok: true };
+    },
   );
 }

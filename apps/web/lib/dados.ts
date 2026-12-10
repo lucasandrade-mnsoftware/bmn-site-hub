@@ -38,6 +38,7 @@ import type {
   ServicoCatalogo,
   SimplesDoCliente,
   SincronizacaoCliente,
+  UsuarioPainel,
 } from "./tipos";
 
 export async function obterOrigem(): Promise<Origem> {
@@ -178,4 +179,9 @@ export async function listarDctfweb(): Promise<ClienteDctfweb[]> {
 /** Meses consultados e guias da DCTFWeb de um cliente. */
 export async function obterDctfweb(cnpj: string): Promise<DctfwebDoCliente> {
   return buscarApi<DctfwebDoCliente>(`/dctfweb/${encodeURIComponent(cnpj)}`);
+}
+
+/** Usuários do painel (só admin; a API responde 403 para colaborador). */
+export async function listarUsuariosPainel(): Promise<UsuarioPainel[]> {
+  return buscarApi<UsuarioPainel[]>("/usuarios");
 }

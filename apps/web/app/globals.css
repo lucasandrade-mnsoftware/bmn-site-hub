@@ -69,3 +69,30 @@ body {
 .rolagem-lateral::-webkit-scrollbar-thumb:hover {
   background: rgb(255 255 255 / 0.4);
 }
+
+/*
+ * Cursor de "mãozinha" em tudo que é clicável (o Tailwind 4 tirou o padrão dos botões).
+ * Desabilitado mostra que não dá para clicar.
+ */
+@layer base {
+  button,
+  [role="button"],
+  summary,
+  select,
+  label:has(> input[type="checkbox"]),
+  label:has(> input[type="radio"]),
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="file"],
+  input[type="month"],
+  input[type="date"] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}

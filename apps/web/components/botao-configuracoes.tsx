@@ -1,20 +1,24 @@
-import Link from "next/link";
-
 import { usuarioAtual } from "@/lib/api";
-import { IconeEngrenagem } from "./icones";
+import { IconeEngrenagem, IconePessoa } from "./icones";
+import { LinkIconeLateral } from "./link-icone-lateral";
 
-/** Engrenagem ao lado do "Sair": só aparece para administradores. */
+/**
+ * Ícones ao lado do "Sair": Minha conta (todo usuário logado) e a engrenagem de
+ * Configurações (só administradores).
+ */
 export async function BotaoConfiguracoes() {
   const usuario = await usuarioAtual();
-  if (!usuario?.admin) return null;
+  if (!usuario) return null;
   return (
-    <Link
-      href="/configuracoes"
-      aria-label="Configurações"
-      title="Configurações"
-      className="rounded-xl p-2 text-white/70 transition-colors hover:bg-white/10 hover:text-white"
-    >
-      <IconeEngrenagem className="size-5" />
-    </Link>
+    <>
+      <LinkIconeLateral href="/conta" rotulo={`Minha conta (${usuario.nome})`}>
+        <IconePessoa className="size-5" />
+      </LinkIconeLateral>
+      {usuario.admin && (
+        <LinkIconeLateral href="/configuracoes" rotulo="Configurações">
+          <IconeEngrenagem className="size-5" />
+        </LinkIconeLateral>
+      )}
+    </>
   );
 }

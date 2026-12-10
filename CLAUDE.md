@@ -249,7 +249,14 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   Páginas que capturam erro da API chamam `unstable_rethrow` para o redirecionamento passar.
   Usuários: `pnpm --filter @zen/api usuario:criar|usuario:senha|usuario:desativar|usuario:admin|usuario:comum` (senha pedida
   na hora, nunca em argumento). `usuarios.admin` libera a engrenagem ao lado do "Sair" (`/configuracoes`,
-  hoje só o certificado do escritório); certificado sem cliente (do escritório) só admin envia (403). Senha nunca vai para código, log ou repositório.
+  com o certificado do escritório e os **usuários**); certificado sem cliente (do escritório) só admin envia (403).
+  Usuários pelo painel (`/usuarios`, só admin; `routes/usuarios.ts`): criar com senha inicial (mesmas regras do
+  login), papel admin ou colaborador (`usuarios.admin`), desativar/reativar e redefinir senha. Desativar, trocar a
+  senha ou o papel apaga as sessões da pessoa. Ninguém tira o próprio admin nem se desativa, e o painel nunca fica
+  sem admin ativo. Redefinir a senha de **outra** pessoa exige a senha do admin (`senhaAdmin`, conferida na API);
+  a própria senha se troca em **Minha conta** (`/conta`, ícone ao lado do "Sair" para todos; `POST /auth/senha` pede a
+  senha atual, conta erros no limite do login e derruba as outras sessões, mantendo a atual).
+  Senha nunca vai para código, log ou repositório.
 - **Certificados digitais** (`/certificados`): upload do A1 (.pfx + senha) no painel. A API abre o
   certificado para conferir a senha e ler titular/validade/impressão digital, e guarda `.pfx` e senha
   **só cifrados** pelo KMS do Infisical (`apps/api/src/services/cofre.ts`; self-hosted no Easypanel, banco

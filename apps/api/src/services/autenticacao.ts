@@ -4,7 +4,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import { type Db, sessoes, usuarios } from "@zen/db";
-import { and, eq, gt, lt } from "drizzle-orm";
+import { and, eq, gt, lt, ne } from "drizzle-orm";
 import { conferirSenha, gerarHashSenha } from "./senha.ts";
 
 export const DURACAO_SESSAO_MS = 12 * 60 * 60 * 1000;
@@ -75,4 +75,35 @@ export function limitadorDeTentativas(maximo = 5, janelaMs = 15 * 60 * 1000) {
     errou: (chave: string) => erros.set(chave, [...recentes(chave), Date.now()]),
     acertou: (chave: string) => erros.delete(chave),
   };
+}
+
+/** A senha confere com a do usuário (ativo)? Usada como confirmação em ações sensíveis. */
+export async function senhaDoUsuarioConfere(db: Db, id: number, senha: string): Promise<boolean> {
+  const [u] = await db
+    .select({ senhaHash: usuarios.senhaHash, ativo: usuarios.ativo })
+    .from(usuarios)
+    .where(eq(usuarios.id, id));
+  return Boolean(u?.ativo) && (await conferirSenha(senha, u?.senhaHash ?? ""));
+}
+
+/**
+ * Troca a própria senha (confere a atual). As outras sessões da pessoa caem; a sessão em
+ * uso (`tokenAtual`) continua. false = senha atual errada.
+ */
+export async function trocarPropriaSenha(
+  db: Db,
+  id: number,
+  atual: string,
+  nova: string,
+  tokenAtual: string,
+): Promise<boolean> {
+  if (!(await senhaDoUsuarioConfere(db, id, atual))) return false;
+  await db
+    .update(usuarios)
+    .set({ senhaHash: await gerarHashSenha(nova) })
+    .where(eq(usuarios.id, id));
+  await db
+    .delete(sessoes)
+    .where(and(eq(sessoes.usuarioId, id), ne(sessoes.tokenHash, sha256(tokenAtual))));
+  return true;
 }

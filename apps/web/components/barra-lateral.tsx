@@ -76,7 +76,7 @@ const classeItem = (ativo: boolean) =>
 
 /**
  * Navegação: lateral fixa em telas largas, faixa no topo no celular.
- * `configuracoes`: a engrenagem (vem do servidor, que sabe se o usuário é admin).
+ * `configuracoes`: Minha conta e a engrenagem (vem do servidor, que sabe quem está logado).
  */
 export function BarraLateral({ configuracoes }: { configuracoes?: ReactNode }) {
   return (

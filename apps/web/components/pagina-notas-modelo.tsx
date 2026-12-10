@@ -79,10 +79,8 @@ async function Conteudo({ modelo, searchParams }: { modelo: Modelo; searchParams
         <p className="font-medium text-critico">Não foi possível carregar as notas.</p>
         <p className="mt-1">
           {erro instanceof ApiIndisponivel
-            ? "A API não está rodando. Inicie com: pnpm dev"
-            : erro instanceof Error
-              ? erro.message
-              : String(erro)}
+            ? "O servidor do painel não respondeu. Tente de novo em instantes."
+            : "Tente de novo em instantes. Se continuar, avise o suporte."}
         </p>
       </div>
     );
@@ -92,9 +90,12 @@ async function Conteudo({ modelo, searchParams }: { modelo: Modelo; searchParams
   if (painel.meses.length === 0) {
     return (
       <div className="px-6 py-10 text-center text-sm text-suave">
-        <p>Nenhuma {TEXTOS[modelo].titulo} no banco ainda.</p>
+        <p className="font-medium text-tinta">
+          {/* CT-e é masculino (conhecimento de transporte). */}
+          {modelo === "cte" ? "Nenhum" : "Nenhuma"} {TEXTOS[modelo].titulo} por aqui ainda.
+        </p>
         <p className="mt-1">
-          Traga do Zen com: pnpm --filter @zen/ingest sync:notas --modelo {modelo}
+          As notas aparecem automaticamente quando os clientes são sincronizados com o Zen.
         </p>
       </div>
     );

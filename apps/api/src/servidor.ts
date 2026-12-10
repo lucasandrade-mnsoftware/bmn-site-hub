@@ -11,6 +11,7 @@ import { rotasNotas } from "./routes/notas.ts";
 import { rotasParcelamentos } from "./routes/parcelamentos.ts";
 import { rotasSimples } from "./routes/simples.ts";
 import { rotasTarefas } from "./routes/tarefas.ts";
+import { rotasUsuarios } from "./routes/usuarios.ts";
 import type { ValidarSessao } from "./services/autenticacao.ts";
 import type { FilaSync } from "./services/fila.ts";
 import type { FonteCnpj } from "./services/receita-cnpj.ts";
@@ -49,6 +50,7 @@ export function criarServidor(
   rotasSimples(app, db, opcoes.integra);
   rotasMei(app, db, opcoes.integra);
   rotasDctfweb(app, db, opcoes.integra);
+  rotasUsuarios(app, db);
   rotasTarefas(app, db);
   rotasClientes(app, db, opcoes.fonteCnpj, opcoes.fila);
   rotasCertificados(app, db, opcoes.cofre);
