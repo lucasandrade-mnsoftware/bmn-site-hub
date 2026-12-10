@@ -1,18 +1,19 @@
-import type { Db } from "@zen/db";
+import { type Db, registrarGuia } from "@zen/db";
 import type { ClienteIntegra } from "@zen/dfe-client";
 import {
   ehSistemaParcelamento,
   limparCnpj,
   type SistemaParcelamento,
+  tipoGuiaParcelamento,
   validarCnpj,
 } from "@zen/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import {
   guiaDaParcela,
   listarParcelamentos,
+  parcelamentoAtivoNumero,
   parcelamentosDoCliente,
   parcelasParaEmitir,
-  temParcelamentoAtivo,
 } from "../services/parcelamentos.ts";
 import { enviarPdf, erro, INTEGRA_NAO_CONFIGURADO, responderErroIntegra } from "./erros-integra.ts";
 
@@ -81,7 +82,12 @@ export function rotasParcelamentos(app: FastifyInstance, db: Db, integra?: Clien
   async function prepararChamada(
     params: ParamsModalidade,
     res: FastifyReply,
-  ): Promise<{ cliente: string; sistema: SistemaParcelamento; integra: ClienteIntegra } | null> {
+  ): Promise<{
+    cliente: string;
+    sistema: SistemaParcelamento;
+    numero: number;
+    integra: ClienteIntegra;
+  } | null> {
     const cliente = limparCnpj(params.cnpj);
     const sistema = params.sistema.toUpperCase();
     if (!validarCnpj(cliente)) {
@@ -96,13 +102,14 @@ export function rotasParcelamentos(app: FastifyInstance, db: Db, integra?: Clien
       erro(res, 503, INTEGRA_NAO_CONFIGURADO);
       return null;
     }
-    if (!(await temParcelamentoAtivo(db, cliente, sistema))) {
+    const numero = await parcelamentoAtivoNumero(db, cliente, sistema);
+    if (numero === null) {
       erro(res, 404, {
         erro: "Não há parcelamento ativo do cliente nessa modalidade no banco. Rode o sync.",
       });
       return null;
     }
-    return { cliente, sistema, integra };
+    return { cliente, sistema, numero, integra };
   }
 
   // POST porque cada chamada é cobrada: não pode ser disparada por um prefetch ou robô.
@@ -143,6 +150,16 @@ export function rotasParcelamentos(app: FastifyInstance, db: Db, integra?: Clien
             erro: r.avisos.join(" ") || "A Receita não emitiu a guia desta parcela.",
           });
         }
+        // A guia da parcela só traz o PDF: número, vencimento e valores ficam nulos.
+        await registrarGuia(db, {
+          cliente: alvo.cliente,
+          tipo: tipoGuiaParcelamento(alvo.sistema),
+          sistema: alvo.sistema,
+          numeroParcelamento: alvo.numero,
+          periodo: req.body.parcela,
+          origem: "painel",
+          geradoPor: req.usuario?.id ?? null,
+        });
         const nome = `das-${alvo.sistema.toLowerCase()}-${req.body.parcela}.pdf`;
         return enviarPdf(res, nome, r.pdf);
       } catch (e) {

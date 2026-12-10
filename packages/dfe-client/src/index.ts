@@ -73,6 +73,14 @@ export {
   SERVICOS_PGDASD,
 } from "./pgdasd.ts";
 export {
+  CNPJ_TRIAL_PGMEI,
+  consultarDividaAtivaMei,
+  type DasMei,
+  type DividaAtivaMei,
+  gerarDasMei,
+  SERVICOS_PGMEI,
+} from "./pgmei.ts";
+export {
   type AmbienteSefaz,
   type ConsultaDistribuicao,
   criarDistribuicao,

@@ -76,7 +76,9 @@ await boss.work<PedidoSyncCliente>(FILA_SYNC_CLIENTE, { batchSize: 1 }, async (j
     console.log(
       `[fila] ${rotulo}: pronto. Cadastro ${r.cadastro}; NF-e ${n.nfe}, NFC-e ${n.nfce}, ` +
         `CT-e ${n.cte}, NFS-e ${n.nfse}; ${r.falhasNotas} mês(es) com falha; ` +
-        `Simples ${r.simples?.situacao}; parcelamentos ${r.parcelamentos?.situacao} ` +
+        `Simples ${r.simples?.situacao}; MEI ${r.mei?.situacao} ` +
+        `(${r.mei?.dividas ?? 0} dívida(s)); parcelamentos ${r.parcelamentos?.situacao}` +
+        `${r.parcelamentos?.grupo ? ` ${r.parcelamentos.grupo}` : ""} ` +
         `(${r.parcelamentos?.ativos ?? 0} ativo(s)).`,
     );
   }

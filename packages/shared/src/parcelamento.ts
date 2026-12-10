@@ -32,6 +32,25 @@ export function ehSistemaParcelamento(valor: string): valor is SistemaParcelamen
   return (SISTEMAS_PARCELAMENTO as readonly string[]).includes(valor);
 }
 
+/** Grupo da modalidade: as quatro *MEI são do MEI; as outras quatro, do Simples Nacional. */
+export type GrupoParcelamento = "simples" | "mei";
+
+export function grupoParcelamento(sistema: SistemaParcelamento): GrupoParcelamento {
+  return sistema.includes("MEI") ? "mei" : "simples";
+}
+
+export const SISTEMAS_POR_GRUPO: Record<GrupoParcelamento, SistemaParcelamento[]> = {
+  simples: SISTEMAS_PARCELAMENTO.filter((s) => grupoParcelamento(s) === "simples"),
+  mei: SISTEMAS_PARCELAMENTO.filter((s) => grupoParcelamento(s) === "mei"),
+};
+
+/** Tipo da guia (tabela `guias`) de uma parcela desta modalidade. */
+export function tipoGuiaParcelamento(
+  sistema: SistemaParcelamento,
+): "parcelamento_simples" | "parcelamento_mei" {
+  return grupoParcelamento(sistema) === "mei" ? "parcelamento_mei" : "parcelamento_simples";
+}
+
 /**
  * Se o parcelamento ainda está em curso, pela situação que a Receita informa.
  *

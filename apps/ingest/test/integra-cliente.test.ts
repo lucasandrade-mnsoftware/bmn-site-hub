@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Db } from "@zen/db";
-import { type ClienteIntegra, DfeError } from "@zen/dfe-client";
+import { type ClienteIntegra, DfeError, type PedidoIntegra } from "@zen/dfe-client";
 import {
+  anosDividaMei,
   anosSimples,
-  sincronizarParcelamentosCliente,
+  sincronizarIntegraCliente,
   sincronizarSimplesCliente,
 } from "../src/integra-cliente.ts";
 
@@ -15,87 +16,71 @@ const semBanco = new Proxy({} as Db, {
   },
 });
 
-/** Integra falso: conta as consultas e responde com `resposta`. */
-function integraFalso(resposta: () => Promise<{ dados: unknown }>) {
-  let consultas = 0;
+/** Integra falso: registra os serviços chamados e responde com `resposta(pedido)`. */
+function integraFalso(resposta: (p: PedidoIntegra) => Promise<{ dados: unknown }>) {
+  const chamados: string[] = [];
   const integra = {
     ambiente: "producao",
-    consultar: async () => {
-      consultas++;
-      return resposta();
+    consultar: async (_c: string, p: PedidoIntegra) => {
+      chamados.push(`${p.idSistema}/${p.idServico}`);
+      return { mensagens: [], ...(await resposta(p)) };
     },
   } as unknown as ClienteIntegra;
-  return { integra, consultas: () => consultas };
+  return { integra, chamados };
 }
 
 const CNPJ = "11222333000181";
-const recusa = new DfeError("Integra Contador: contribuinte não optante.", {
-  servico: "Integra Contador",
-});
+const HOJE = "2026-12-10";
 const temporario = new DfeError("Integra Contador: HTTP 503", {
   servico: "Integra Contador",
   temporario: true,
 });
+const recusa = new DfeError("Integra Contador: contribuinte não optante.", {
+  servico: "Integra Contador",
+});
 
-describe("sincronizarSimplesCliente", () => {
-  it("nenhum período: fora-do-simples, nada gravado (não entra na página)", async () => {
-    const f = integraFalso(async () => ({ dados: null }));
-    const r = await sincronizarSimplesCliente(semBanco, f.integra, CNPJ, "simples", [2026]);
-    assert.equal(r.situacao, "fora-do-simples");
-    assert.equal(f.consultas(), 1);
+describe("cascata Simples → MEI → nenhum", () => {
+  it("presumido, real e outro: nenhuma consulta", async () => {
+    for (const regime of ["presumido", "real", "outro"] as const) {
+      const f = integraFalso(async () => ({ dados: null }));
+      const r = await sincronizarIntegraCliente(semBanco, f.integra, CNPJ, regime, HOJE);
+      assert.equal(f.chamados.length, 0, regime);
+      assert.equal(r.parcelamentos.situacao, "nao-simples");
+    }
   });
 
-  it("Receita recusa: fora-do-simples com o motivo, nada gravado", async () => {
-    const f = integraFalso(async () => {
-      throw recusa;
-    });
-    const r = await sincronizarSimplesCliente(semBanco, f.integra, CNPJ, null, [2026, 2025]);
-    assert.equal(r.situacao, "fora-do-simples");
-    assert.match(r.erro ?? "", /não optante/);
-  });
-
-  it("erro temporário: falhou (não confunde com fora do Simples)", async () => {
+  it("Simples falhou (temporário): para na hora, sem gastar consulta do MEI", async () => {
     const f = integraFalso(async () => {
       throw temporario;
     });
-    const r = await sincronizarSimplesCliente(semBanco, f.integra, CNPJ, "simples", [2026]);
-    assert.equal(r.situacao, "falhou");
-  });
-
-  it("presumido, real, outro e MEI: nenhuma consulta (cobrada)", async () => {
-    for (const regime of ["presumido", "real", "outro", "mei"] as const) {
-      const f = integraFalso(async () => ({ dados: null }));
-      const r = await sincronizarSimplesCliente(semBanco, f.integra, CNPJ, regime, [2026]);
-      assert.equal(r.situacao, "nao-simples", regime);
-      assert.equal(f.consultas(), 0, regime);
-    }
+    const r = await sincronizarIntegraCliente(semBanco, f.integra, CNPJ, null, HOJE);
+    assert.deepEqual(f.chamados, ["PGDASD/CONSDECLARACAO13"]);
+    assert.equal(r.simples.situacao, "falhou");
+    assert.equal(r.mei.situacao, "pulado");
+    assert.equal(r.parcelamentos.situacao, "falhou");
   });
 });
 
-describe("sincronizarParcelamentosCliente", () => {
-  it("presumido/real/outro: nenhuma consulta", async () => {
-    for (const regime of ["presumido", "real", "outro"] as const) {
-      const f = integraFalso(async () => ({ dados: null }));
-      const r = await sincronizarParcelamentosCliente(semBanco, f.integra, CNPJ, regime);
-      assert.equal(r.situacao, "nao-simples", regime);
-      assert.equal(f.consultas(), 0, regime);
-    }
-  });
-
-  it("modalidades recusadas: segue para a próxima e termina como consultado", async () => {
-    const f = integraFalso(async () => {
+describe("sincronizarSimplesCliente", () => {
+  it("nenhum período ou recusa: fora-do-simples, nada gravado", async () => {
+    const vazio = integraFalso(async () => ({ dados: null }));
+    const r1 = await sincronizarSimplesCliente(semBanco, vazio.integra, CNPJ, [2026]);
+    assert.equal(r1.situacao, "fora-do-simples");
+    const recusado = integraFalso(async () => {
       throw recusa;
     });
-    const r = await sincronizarParcelamentosCliente(semBanco, f.integra, CNPJ, "mei");
-    assert.equal(r.situacao, "consultado");
-    assert.equal(r.total, 0);
-    assert.equal(f.consultas(), 8);
+    const r2 = await sincronizarSimplesCliente(semBanco, recusado.integra, CNPJ, [2026]);
+    assert.equal(r2.situacao, "fora-do-simples");
+    assert.match(r2.erro ?? "", /não optante/);
   });
 });
 
-describe("anosSimples", () => {
-  it("o ano atual; em janeiro, também o anterior", () => {
+describe("anos consultados", () => {
+  it("Simples: o ano atual; em janeiro, também o anterior", () => {
     assert.deepEqual(anosSimples("2026-12-09"), [2026]);
     assert.deepEqual(anosSimples("2027-01-15"), [2027, 2026]);
+  });
+  it("dívida ativa do MEI: os últimos 5 anos", () => {
+    assert.deepEqual(anosDividaMei("2026-12-10"), [2026, 2025, 2024, 2023, 2022]);
   });
 });

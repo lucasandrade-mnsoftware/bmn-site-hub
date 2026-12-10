@@ -1,4 +1,4 @@
-import type { Db } from "@zen/db";
+import { type Db, registrarGuia } from "@zen/db";
 import { type ClienteIntegra, CNPJ_TRIAL_INTEGRA } from "@zen/dfe-client";
 import {
   ehAtividadeSimples,
@@ -163,6 +163,17 @@ export function rotasSimples(app: FastifyInstance, db: Db, integra?: ClienteInte
         );
         if ("avisos" in r)
           return semDocumento(res, r.avisos, "A Receita não emitiu o DAS deste mês.");
+        await registrarGuia(db, {
+          cliente: alvo.cliente,
+          tipo: "das_simples",
+          periodo: req.body.periodo,
+          numeroDocumento: r.numeroDocumento,
+          vencimento: r.vencimento,
+          pagarAte: r.pagarAte,
+          valores: r.valores,
+          origem: "painel",
+          geradoPor: req.usuario?.id ?? null,
+        });
         return enviarPdf(res, `das-simples-${req.body.periodo}.pdf`, r.pdf);
       } catch (e) {
         return responderErroIntegra(res, e);

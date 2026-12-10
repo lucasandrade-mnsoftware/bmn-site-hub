@@ -464,9 +464,23 @@ export type ResumoSincronizacao = {
     anos: number[];
     erro?: string;
   };
-  /** Parcelamentos do Simples/MEI (cobrado). Regime presumido/real/outro: nao-simples. */
+  /**
+   * Dívida ativa do MEI (PGMEI, cobrado). Só se o cliente não caiu no Simples: consultado |
+   * pulado (caiu no Simples, ou a consulta do Simples falhou) | nao-simples (regime
+   * presumido/real/outro) | sem-integra | falhou.
+   */
+  mei?: {
+    situacao: "consultado" | "pulado" | "nao-simples" | "sem-integra" | "falhou";
+    dividas: number;
+    erro?: string;
+  };
+  /**
+   * Parcelamentos (cobrado), só as 4 modalidades do grupo em que o cliente caiu (`grupo`).
+   * fora = não caiu em nenhum dos dois; nao-simples = regime presumido/real/outro.
+   */
   parcelamentos?: {
-    situacao: "consultado" | "nao-simples" | "sem-integra" | "falhou";
+    situacao: "consultado" | "fora" | "nao-simples" | "sem-integra" | "falhou";
+    grupo?: "simples" | "mei";
     total: number;
     ativos: number;
     erro?: string;
@@ -531,4 +545,59 @@ export type NovoCertificado = {
   pfxBase64: string;
   senha: string;
   cliente?: string | null;
+};
+
+// ---------------------------------------------------------------------------
+// Guias emitidas (DAS do Simples, DAS-MEI e parcelamento; nenhuma diz se foi paga)
+// ---------------------------------------------------------------------------
+
+export type TipoGuia = "das_simples" | "das_mei" | "parcelamento_simples" | "parcelamento_mei";
+
+/** Uma guia emitida. Datas AAAA-MM-DD; geradoEm ISO com hora; nulo = a Receita não devolveu. */
+export type GuiaResumo = {
+  id: number;
+  tipo: TipoGuia;
+  /** Só parcelamento: a modalidade (PARCSN, PARCMEI...). */
+  sistema: string | null;
+  numeroParcelamento: number | null;
+  /** AAAA-MM: mês de apuração (DAS) ou da parcela. */
+  periodo: string;
+  numeroDocumento: string | null;
+  vencimento: string | null;
+  pagarAte: string | null;
+  principal: number | null;
+  multa: number | null;
+  juros: number | null;
+  total: number | null;
+  /** Só DAS-MEI: INSS, ICMS e/ou ISS. */
+  composicao: { codigo: string; denominacao: string; total: number }[];
+  origem: "painel" | "envio";
+  geradoEm: string;
+  geradoPor: string | null;
+};
+
+/** GET /mei: clientes com regime MEI no cadastro. */
+export type ClienteMei = {
+  cnpj: string;
+  nome: string;
+  ativo: boolean;
+  ultimoDas: Pick<GuiaResumo, "periodo" | "total" | "vencimento" | "geradoEm"> | null;
+};
+
+/** GET /mei/:cnpj: os DAS-MEI já gerados. */
+export type MeiDoCliente = {
+  cnpj: string;
+  nome: string;
+  guias: GuiaResumo[];
+  /** Débitos em dívida ativa, da última sincronização (mais recentes primeiro). */
+  dividas: {
+    /** AAAA-MM */
+    periodo: string;
+    tributo: string;
+    valor: number;
+    ente: string;
+    situacao: string;
+  }[];
+  /** ISO com hora: quando os débitos acima foram consultados; null = nenhum registrado. */
+  dividasConsultadasEm: string | null;
 };

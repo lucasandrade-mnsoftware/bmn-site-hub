@@ -29,7 +29,6 @@ type ItemLink = { href: string; rotulo: string; Icone: Icone };
 type Grupo = {
   rotulo: string;
   Icone: Icone;
-  prefixo: string;
   filhos: { href: string; rotulo: string }[];
 };
 
@@ -40,7 +39,6 @@ const ITENS: (ItemLink | Grupo)[] = [
   {
     rotulo: "Notas",
     Icone: IconeNota,
-    prefixo: "/notas",
     filhos: [
       { href: "/notas/nfse", rotulo: "NFS-e" },
       { href: "/notas/nfe", rotulo: "NF-e" },
@@ -48,8 +46,22 @@ const ITENS: (ItemLink | Grupo)[] = [
       { href: "/notas/cte", rotulo: "CT-e" },
     ],
   },
-  { href: "/simples", rotulo: "Simples Nacional", Icone: IconeSimples },
-  { href: "/parcelamentos", rotulo: "Parcelamentos", Icone: IconeParcelamento },
+  {
+    rotulo: "Guias",
+    Icone: IconeSimples,
+    filhos: [
+      { href: "/simples", rotulo: "Simples Nacional" },
+      { href: "/mei", rotulo: "MEI" },
+    ],
+  },
+  {
+    rotulo: "Parcelamentos",
+    Icone: IconeParcelamento,
+    filhos: [
+      { href: "/parcelamentos/simples", rotulo: "Simples Nacional" },
+      { href: "/parcelamentos/mei", rotulo: "MEI" },
+    ],
+  },
   { href: "/clientes", rotulo: "Clientes", Icone: IconeClientes },
   { href: "/certificados", rotulo: "Certificados", Icone: IconeChave },
 ];
@@ -157,7 +169,7 @@ function Itens({ caminho }: { caminho: string | null }) {
  */
 function ItemGrupo({ grupo, ativo }: { grupo: Grupo; ativo: (href: string) => boolean }) {
   const id = useId();
-  const dentro = ativo(grupo.prefixo);
+  const dentro = grupo.filhos.some((f) => ativo(f.href));
   const [aberto, setAberto] = useState<boolean | null>(null);
   const expandido = aberto ?? dentro;
 

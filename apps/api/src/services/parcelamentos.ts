@@ -162,16 +162,17 @@ export async function parcelamentosDoCliente(
  * Só consulta o Integra (cobrado) se o banco tiver um parcelamento ativo do cliente na
  * modalidade: evita gastar consulta com CNPJ ou modalidade digitados à toa.
  */
-export async function temParcelamentoAtivo(
+/** Número do parcelamento ativo do cliente na modalidade, ou null se não houver. */
+export async function parcelamentoAtivoNumero(
   db: Db,
   cliente: string,
   sistema: SistemaParcelamento,
-): Promise<boolean> {
+): Promise<number | null> {
   const linhas = await db
-    .select({ situacao: parcelamentos.situacao })
+    .select({ numero: parcelamentos.numero, situacao: parcelamentos.situacao })
     .from(parcelamentos)
     .where(and(eq(parcelamentos.cliente, cliente), eq(parcelamentos.sistema, sistema)));
-  return linhas.some((l) => parcelamentoAtivo(l.situacao));
+  return linhas.find((l) => parcelamentoAtivo(l.situacao))?.numero ?? null;
 }
 
 export async function parcelasParaEmitir(

@@ -20,9 +20,11 @@ import type {
   Cliente,
   ClienteCadastro,
   ClienteLista,
+  ClienteMei,
   Colaborador,
   DocumentoFiscal,
   FaturamentoNotas,
+  MeiDoCliente,
   NotaResumo,
   Origem,
   PainelNfse,
@@ -154,4 +156,14 @@ export async function listarCertificados(cliente?: string): Promise<CertificadoR
   return buscarApi<CertificadoResumo[]>(
     cliente ? `/certificados?cliente=${encodeURIComponent(cliente)}` : "/certificados",
   );
+}
+
+/** Clientes de regime MEI e a última guia gerada. */
+export async function listarMei(): Promise<ClienteMei[]> {
+  return buscarApi<ClienteMei[]>("/mei");
+}
+
+/** Guias DAS-MEI já geradas de um cliente. */
+export async function obterMei(cnpj: string): Promise<MeiDoCliente> {
+  return buscarApi<MeiDoCliente>(`/mei/${encodeURIComponent(cnpj)}`);
 }

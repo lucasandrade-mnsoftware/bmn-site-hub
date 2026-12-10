@@ -4,6 +4,7 @@ import {
   calcularPgdas,
   consultarExtratoDas,
   consultarUltimaDeclaracaoPgdas,
+  type DasGerado,
   gerarDasPgdas,
 } from "@zen/dfe-client";
 import {
@@ -177,9 +178,9 @@ export async function gerarDas(
   cliente: string,
   periodo: string,
   dataConsolidacao?: string,
-): Promise<{ pdf: Buffer } | { avisos: string[] }> {
+): Promise<DasGerado | { avisos: string[] }> {
   const r = await gerarDasPgdas(integra, cliente, periodo, dataConsolidacao);
-  return r.das ? { pdf: r.das.pdf } : { avisos: r.avisos.map((a) => a.texto) };
+  return r.das ?? { avisos: r.avisos.map((a) => a.texto) };
 }
 
 export async function extratoDas(

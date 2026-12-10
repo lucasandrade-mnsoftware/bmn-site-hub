@@ -6,6 +6,7 @@ import {
   clientes,
   cursoresDistribuicao,
   type Db,
+  dividasMei,
   documentosFiscais,
   type NovaNfseZen,
   type NovaSimplesOperacao,
@@ -243,5 +244,32 @@ export async function gravarSimples(
         target: [simplesConsultas.cliente, simplesConsultas.ano],
         set: { sincronizadoEm: sql`now()` },
       });
+  });
+}
+
+/** Dívida ativa do MEI: substitui as linhas dos anos consultados (o que saiu da lista foi pago). */
+export async function gravarDividasMei(
+  db: Db,
+  cliente: string,
+  anos: number[],
+  dividas: { periodo: string; tributo: string; valor: number; ente: string; situacao: string }[],
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    for (const ano of anos) {
+      await tx
+        .delete(dividasMei)
+        .where(and(eq(dividasMei.cliente, cliente), sql`${dividasMei.periodo} like ${`${ano}-%`}`));
+    }
+    // Um débito por mês e tributo (a mesma chave duas vezes no lote derruba o upsert).
+    const unicas = [...new Map(dividas.map((d) => [`${d.periodo}|${d.tributo}`, d])).values()];
+    if (unicas.length > 0) {
+      await tx
+        .insert(dividasMei)
+        .values(unicas.map((d) => ({ cliente, ...d })))
+        .onConflictDoUpdate({
+          target: [dividasMei.cliente, dividasMei.periodo, dividasMei.tributo],
+          set: atualizarComExcluded(dividasMei, ["cliente", "periodo", "tributo"]),
+        });
+    }
   });
 }

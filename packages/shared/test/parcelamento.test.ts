@@ -35,3 +35,13 @@ describe("sistemas de parcelamento", () => {
     assert.equal(ehSistemaParcelamento("PGFN"), false);
   });
 });
+
+describe("grupoParcelamento", () => {
+  it("as quatro *MEI são do MEI; as outras, do Simples", async () => {
+    const { SISTEMAS_POR_GRUPO, tipoGuiaParcelamento } = await import("../src/parcelamento.ts");
+    assert.deepEqual(SISTEMAS_POR_GRUPO.mei, ["PARCMEI", "PARCMEI-ESP", "PERTMEI", "RELPMEI"]);
+    assert.deepEqual(SISTEMAS_POR_GRUPO.simples, ["PARCSN", "PARCSN-ESP", "PERTSN", "RELPSN"]);
+    assert.equal(tipoGuiaParcelamento("PERTMEI"), "parcelamento_mei");
+    assert.equal(tipoGuiaParcelamento("RELPSN"), "parcelamento_simples");
+  });
+});

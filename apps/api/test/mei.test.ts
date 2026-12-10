@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { Db } from "@zen/db";
+import { criarServidor } from "../src/servidor.ts";
+
+const semBanco = new Proxy({} as Db, {
+  get() {
+    throw new Error("o teste não deveria acessar o banco");
+  },
+});
+
+describe("POST /mei/:cnpj/das", () => {
+  const app = () => criarServidor(semBanco);
+
+  it("mês no formato AAAA-MM passa da validação (sem Integra: 503, sem tocar no banco)", async () => {
+    const r = await app().inject({
+      method: "POST",
+      url: "/mei/11222333000181/das",
+      payload: { periodo: "2026-12" },
+    });
+    assert.equal(r.statusCode, 503);
+  });
+
+  it("mês fora do formato: 400", async () => {
+    for (const periodo of ["202612", "2026-13", "26-12"]) {
+      const r = await app().inject({
+        method: "POST",
+        url: "/mei/11222333000181/das",
+        payload: { periodo },
+      });
+      assert.equal(r.statusCode, 400, periodo);
+    }
+  });
+});

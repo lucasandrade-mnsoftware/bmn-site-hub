@@ -152,37 +152,61 @@ const TEXTO_PARCELAMENTOS: Record<
   string
 > = {
   consultado: "consultados",
+  fora: "não é Simples nem MEI (ignorado)",
   "nao-simples": "não consultados (regime não é Simples/MEI)",
   "sem-integra": "não consultados (Integra não configurado)",
   falhou: "falhou em alguma modalidade",
 };
 
+const TEXTO_MEI: Record<NonNullable<ResumoSincronizacao["mei"]>["situacao"], string> = {
+  consultado: "consultado",
+  pulado: "não consultado (é do Simples)",
+  "nao-simples": "não consultado (regime não é Simples/MEI)",
+  "sem-integra": "não consultado (Integra não configurado)",
+  falhou: "falhou (tente de novo mais tarde)",
+};
+
 /** Simples e parcelamentos (Integra Contador), só na sincronização do cadastro. */
 function LinhaIntegra({ resumo }: { resumo: ResumoSincronizacao | null }) {
-  const { simples, parcelamentos } = resumo ?? {};
-  if (!simples && !parcelamentos) return null;
+  const { simples, mei, parcelamentos } = resumo ?? {};
+  if (!simples && !mei && !parcelamentos) return null;
+  const partes: { rotulo: string; texto: string }[] = [];
+  if (simples) {
+    partes.push({
+      rotulo: "Simples",
+      texto:
+        TEXTO_SIMPLES[simples.situacao] +
+        (simples.situacao === "consultado" ? ` (${simples.anos.join(", ")})` : ""),
+    });
+  }
+  if (mei) {
+    partes.push({
+      rotulo: "MEI",
+      texto:
+        mei.situacao === "consultado"
+          ? `${mei.dividas} débito(s) em dívida ativa`
+          : TEXTO_MEI[mei.situacao],
+    });
+  }
+  if (parcelamentos) {
+    const grupo =
+      parcelamentos.grupo === "mei" ? " do MEI" : parcelamentos.grupo ? " do Simples" : "";
+    partes.push({
+      rotulo: `Parcelamentos${grupo}`,
+      texto:
+        parcelamentos.situacao === "consultado"
+          ? `${parcelamentos.total} encontrado(s), ${parcelamentos.ativos} ativo(s)`
+          : TEXTO_PARCELAMENTOS[parcelamentos.situacao],
+    });
+  }
   return (
     <p className="text-suave">
-      {simples && (
-        <>
-          Simples:{" "}
-          <span className="text-tinta">
-            {TEXTO_SIMPLES[simples.situacao]}
-            {simples.situacao === "consultado" && ` (${simples.anos.join(", ")})`}
-          </span>
-        </>
-      )}
-      {simples && parcelamentos && " · "}
-      {parcelamentos && (
-        <>
-          Parcelamentos:{" "}
-          <span className="text-tinta">
-            {parcelamentos.situacao === "consultado"
-              ? `${parcelamentos.total} encontrado(s), ${parcelamentos.ativos} ativo(s)`
-              : TEXTO_PARCELAMENTOS[parcelamentos.situacao]}
-          </span>
-        </>
-      )}
+      {partes.map((p, i) => (
+        <span key={p.rotulo}>
+          {i > 0 && " · "}
+          {p.rotulo}: <span className="text-tinta">{p.texto}</span>
+        </span>
+      ))}
     </p>
   );
 }

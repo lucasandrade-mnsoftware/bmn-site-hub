@@ -144,6 +144,17 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   útil, com feriados nacionais de `shared/src/feriados.ts`). Na página do cliente, a situação
   separa pago, pendente (no prazo), DAS vencido, sem declaração e malha; o faturamento vem da
   soma das notas de saída (`GET /simples/:cnpj/faturamento`), ainda sem a receita declarada.
+- Guias do MEI (`src/pgmei.ts`, PGMEI no Integra): `gerarDasMei` (GERARDASPDF21, endpoint **Emitir**,
+  `periodoApuracao` AAAAMM; formato confirmado no trial, contribuinte `00000000000100`). Cobrado; o PGMEI não
+  informa pagamento. `consultarDividaAtivaMei` (DIVIDAATIVA24, endpoint **Consultar**, `anoCalendario` em texto;
+  no trial só responde para `00000000000100`, com dados fixos) grava em `dividas_mei`. Painel: menu **Guias**
+  (Simples Nacional, MEI) e menu **Parcelamentos** (`/parcelamentos/simples` e `/parcelamentos/mei`, pelas
+  modalidades: `grupoParcelamento` em `shared/src/parcelamento.ts`); `/mei` lista clientes de regime `mei`,
+  `/mei/[cnpj]` gera o DAS (`POST /mei/:cnpj/das`, só para regime MEI) e mostra o histórico.
+- **Tabela `guias`** (única para toda guia emitida; `registrarGuia`/`listarGuias` em `packages/db/src/guias.ts`):
+  `tipo` das_simples | das_mei | parcelamento_simples | parcelamento_mei; `sistema` (modalidade) só em parcelamento,
+  coerente com o tipo (check no banco); `origem` painel | envio. Registrada no DAS do Simples, no DAS-MEI, na guia
+  de parcela do painel e no envio do dia 10. O PDF não é guardado; nada diz se a guia foi paga.
 - FGTS Digital não tem API oficial (só o portal); fica para depois.
 - Tarefas (agenda do escritório, no estilo do Tareffa): `/tarefas` e `/tarefas/configurar`.
   Regras puras em `shared/src/tarefas.ts` (prazo = dia X, N meses após a competência,
@@ -182,7 +193,7 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   (NF-e, NFC-e e CT-e juntas, chave primária `cliente` + `chave`), `nfse` (chave
   primária `cliente` + `chave`, com o XML original), `nfse_eventos` (da nota, não do
   cliente; `nfse.cancelada` é recalculada a partir deles) e `cursores_distribuicao`
-  (último NSU por fonte e documento consultado) e `parcelamentos` (chave primária
+  (último NSU por fonte e documento consultado), `guias` (toda guia emitida), `dividas_mei` e `parcelamentos` (chave primária
   `cliente` + `sistema` + `numero`, detalhe em jsonb), `simples_operacoes` (declarações
   e DAS do PGDAS-D, chave `cliente` + `declaracao` + `numero`) e `simples_consultas`
   (anos já consultados por cliente), `colaboradores`, `servicos` (catálogo, código único),
@@ -202,9 +213,11 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   (`na_fila`) e publica na fila `sync-cliente` (pg-boss, no mesmo Postgres; nome e formato em
   `shared/src/filas.ts`). O worker do ingest pega o pedido, traz cadastro (só vazios) e notas
   desde 1º/jan do ano anterior (`sincronizarCliente`) e marca `ok`/`falhou`. Na sincronização do **cadastro** (não no botão) o worker também consulta, pelo
-  Integra (cobrado), o Simples e os parcelamentos (`integra-cliente.ts`): regime presumido/real/outro não consulta
-  nada; MEI só parcelamentos; Simples ou em branco, os dois. Cliente sem período no PGDAS-D ou recusado pela
-  Receita fica `fora-do-simples`: nada é gravado e ele não entra em `/simples`. A API só publica:
+  Integra (cobrado), em **cascata que para no primeiro grupo** (`sincronizarIntegraCliente` em `integra-cliente.ts`):
+  presumido/real/outro não consulta nada; Simples ou em branco consulta o PGDAS-D e, se achar declaração, só os 4
+  parcelamentos do Simples (o MEI fica `pulado`); senão (ou regime MEI) consulta a dívida ativa do MEI (5 anos) e os 4
+  parcelamentos do MEI; se não for nenhum dos dois, `fora` (passa direto). Erro temporário interrompe a cascata.
+  Risco aceito: ex-MEI que virou Simples não tem os parcelamentos antigos do MEI consultados. A API só publica:
   não tem o token. Fila com política `short` (um pedido esperando por CNPJ). Na ficha,
   `/clientes/[cnpj]` mostra o status e o botão "Sincronizar com o Zen"
   (`POST /clientes/:cnpj/sincronizar`, só Zen: Simples e parcelamentos são cobrados).

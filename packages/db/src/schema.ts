@@ -12,6 +12,7 @@ import {
   bigserial,
   boolean,
   char,
+  check,
   date,
   index,
   integer,
@@ -679,6 +680,89 @@ export type SincronizacaoLinha = typeof sincronizacoes.$inferSelect;
 export type EnvioGuiaLinha = typeof enviosGuia.$inferSelect;
 export type UsuarioLinha = typeof usuarios.$inferSelect;
 export type TarefaLinha = typeof tarefas.$inferSelect;
+
+/**
+ * Débitos do MEI em dívida ativa (PGMEI, DIVIDAATIVA24), da sincronização do cliente.
+ * Cada consulta de um ano substitui as linhas daquele ano.
+ */
+export const dividasMei = pgTable(
+  "dividas_mei",
+  {
+    cliente: documento()
+      .notNull()
+      .references(() => clientes.cnpj),
+    /** AAAA-MM */
+    periodo: char({ length: 7 }).notNull(),
+    /** INSS, ICMS, ISS. */
+    tributo: text().notNull(),
+    valor: numeric({ precision: 15, scale: 2, mode: "number" }).notNull(),
+    /** União, estado ou município. */
+    ente: text().notNull(),
+    /** Texto da Receita, ex.: "ENVIADO A PFN". */
+    situacao: text().notNull(),
+    sincronizadoEm: sincronizadoEm(),
+  },
+  (t) => [primaryKey({ columns: [t.cliente, t.periodo, t.tributo] })],
+);
+
+export type DividaMeiLinha = typeof dividasMei.$inferSelect;
+
+export const tipoGuia = pgEnum("tipo_guia", [
+  "das_simples",
+  "das_mei",
+  "parcelamento_simples",
+  "parcelamento_mei",
+]);
+export const origemGuia = pgEnum("origem_guia", ["painel", "envio"]);
+
+/**
+ * Guias emitidas pelo sistema no Integra Contador (cada emissão é cobrada): DAS do Simples,
+ * DAS-MEI e guias de parcelamento (no painel ou no envio automático do dia 10). O PDF não
+ * fica guardado: gerar de novo é outra emissão. Nada aqui diz se a guia foi paga.
+ * Parcelamento: `sistema` (modalidade) obrigatório e coerente com o tipo (modalidades *MEI só
+ * em parcelamento_mei) e `numeroParcelamento` quando conhecido; DAS: sem `sistema`. Campos que a Receita não devolve (a guia de parcela só traz o PDF) ficam nulos.
+ */
+export const guias = pgTable(
+  "guias",
+  {
+    id: serial().primaryKey(),
+    cliente: documento()
+      .notNull()
+      .references(() => clientes.cnpj),
+    tipo: tipoGuia().notNull(),
+    sistema: sistemaParcelamento(),
+    numeroParcelamento: integer(),
+    /** AAAA-MM: mês de apuração (DAS) ou da parcela. */
+    periodo: char({ length: 7 }).notNull(),
+    numeroDocumento: text(),
+    vencimento: date(),
+    /** Até quando pode ser paga (multa e juros recalculados). */
+    pagarAte: date(),
+    principal: numeric({ precision: 15, scale: 2, mode: "number" }),
+    multa: numeric({ precision: 15, scale: 2, mode: "number" }),
+    juros: numeric({ precision: 15, scale: 2, mode: "number" }),
+    total: numeric({ precision: 15, scale: 2, mode: "number" }),
+    /** O que muda por tipo (ex.: composição INSS/ICMS/ISS do DAS-MEI). */
+    detalhe: jsonb(),
+    origem: origemGuia().notNull(),
+    geradoPor: integer().references(() => usuarios.id),
+    geradoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("guias_cliente_tipo_periodo_idx").on(t.cliente, t.tipo, t.periodo),
+    check(
+      "guias_sistema_coerente_com_tipo",
+      sql`case ${t.tipo}
+        when 'parcelamento_simples' then ${t.sistema} in ('PARCSN', 'PARCSN-ESP', 'PERTSN', 'RELPSN')
+        when 'parcelamento_mei' then ${t.sistema} in ('PARCMEI', 'PARCMEI-ESP', 'PERTMEI', 'RELPMEI')
+        else ${t.sistema} is null
+      end`,
+    ),
+  ],
+);
+
+export type GuiaLinha = typeof guias.$inferSelect;
+export type NovaGuia = typeof guias.$inferInsert;
 
 /**
  * Certificados digitais (A1, .pfx). O arquivo e a senha só entram aqui cifrados pelo KMS
