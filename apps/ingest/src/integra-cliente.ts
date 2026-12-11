@@ -22,12 +22,14 @@ import {
   DfeError,
   type DividaAtivaMei,
   ehDeclaracaoEmAndamento,
+  ehSemProcuracao,
   listarPedidosParcelamento,
   mascararDocumentos,
   obterParcelamento,
 } from "@zen/dfe-client";
 import {
   AVISO_DCTFWEB_EM_ANDAMENTO,
+  AVISO_DCTFWEB_SEM_PROCURACAO,
   type GrupoParcelamento,
   parcelamentoAtivo,
   type Regime,
@@ -243,7 +245,11 @@ export async function sincronizarDctfwebCliente(
   } catch (e) {
     if (temporario(e)) return { situacao: "falhou", periodo, erro: mensagem(e) };
     const emAndamento = ehDeclaracaoEmAndamento(e);
-    const aviso = emAndamento ? AVISO_DCTFWEB_EM_ANDAMENTO : mensagem(e);
+    const aviso = emAndamento
+      ? AVISO_DCTFWEB_EM_ANDAMENTO
+      : ehSemProcuracao(e)
+        ? AVISO_DCTFWEB_SEM_PROCURACAO
+        : mensagem(e);
     await gravarMesDctfweb(db, cnpj, periodo, false, aviso);
     return { situacao: "consultado", periodo, declarada: false, emAndamento };
   }

@@ -74,3 +74,19 @@ describe("ehDeclaracaoEmAndamento", () => {
     assert.equal(ehDeclaracaoEmAndamento(new Error("em andamento")), false);
   });
 });
+
+describe("ehSemProcuracao", () => {
+  it("reconhece o 403 ICGERENCIADOR-022 e só ele", async () => {
+    const { ehSemProcuracao } = await import("../src/dctfweb.ts");
+    const semProcuracao = new DfeError(
+      "Integra Contador DCTFWEB/CONSRECIBO32: HTTP 403: AcessoNegado-ICGERENCIADOR-022 Acesso negado. O autor do pedido não tem procuração autorizada no Portal eCAC",
+      { servico: "Integra Contador", status: 403, codigo: "AcessoNegado-ICGERENCIADOR-022" },
+    );
+    assert.equal(ehSemProcuracao(semProcuracao), true);
+    const outro = new DfeError("Integra Contador: HTTP 400", {
+      servico: "Integra Contador",
+      status: 400,
+    });
+    assert.equal(ehSemProcuracao(outro), false);
+  });
+});

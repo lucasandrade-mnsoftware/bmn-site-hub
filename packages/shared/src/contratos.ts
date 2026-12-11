@@ -629,8 +629,11 @@ export type MesDctfweb = {
   /** AAAA-MM */
   periodo: string;
   declarada: boolean;
-  /** declarada = há recibo; em_andamento = aberta e não transmitida; sem_recibo = o resto. */
-  situacao: "declarada" | "em_andamento" | "sem_recibo";
+  /**
+   * declarada = há recibo; em_andamento = aberta e não transmitida; sem_procuracao = a
+   * Receita negou acesso (procuração no e-CAC); sem_recibo = o resto.
+   */
+  situacao: "declarada" | "em_andamento" | "sem_procuracao" | "sem_recibo";
   aviso: string | null;
   consultadoEm: string;
 };

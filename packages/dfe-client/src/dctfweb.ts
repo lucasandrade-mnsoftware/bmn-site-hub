@@ -90,3 +90,15 @@ export async function gerarGuiaDctfweb(
 export function ehDeclaracaoEmAndamento(e: unknown): boolean {
   return e instanceof DfeError && (/MG10$/.test(e.codigo ?? "") || /em andamento/i.test(e.message));
 }
+
+/**
+ * A Receita recusa quando o cliente não deu procuração no e-CAC ao escritório (ou a
+ * procuração não cobre o serviço): HTTP 403, AcessoNegado-ICGERENCIADOR-022. Visto em
+ * produção 11/12/2026.
+ */
+export function ehSemProcuracao(e: unknown): boolean {
+  return (
+    e instanceof DfeError &&
+    (e.status === 403 || /ICGERENCIADOR-022|procura[cç][aã]o autorizada/i.test(e.message))
+  );
+}

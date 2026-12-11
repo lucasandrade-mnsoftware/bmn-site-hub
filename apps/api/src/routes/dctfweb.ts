@@ -3,9 +3,15 @@ import {
   type ClienteIntegra,
   consultarReciboDctfweb,
   ehDeclaracaoEmAndamento,
+  ehSemProcuracao,
   gerarGuiaDctfweb,
 } from "@zen/dfe-client";
-import { AVISO_DCTFWEB_EM_ANDAMENTO, limparCnpj, validarCnpj } from "@zen/shared";
+import {
+  AVISO_DCTFWEB_EM_ANDAMENTO,
+  AVISO_DCTFWEB_SEM_PROCURACAO,
+  limparCnpj,
+  validarCnpj,
+} from "@zen/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { clienteDctfweb, dctfwebDoCliente, listarDctfweb } from "../services/dctfweb.ts";
 import { enviarPdf, erro, INTEGRA_NAO_CONFIGURADO, responderErroIntegra } from "./erros-integra.ts";
@@ -85,6 +91,11 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
           await gravarMesDctfweb(db, alvo.cnpj, periodo, false, AVISO_DCTFWEB_EM_ANDAMENTO);
           return erro(res, 422, { erro: AVISO_DCTFWEB_EM_ANDAMENTO });
         }
+        // Cliente sem procuração no e-CAC para a BMN: registra o mês com o aviso claro.
+        if (ehSemProcuracao(e)) {
+          await gravarMesDctfweb(db, alvo.cnpj, periodo, false, AVISO_DCTFWEB_SEM_PROCURACAO);
+          return erro(res, 422, { erro: AVISO_DCTFWEB_SEM_PROCURACAO });
+        }
         return responderErroIntegra(res, e);
       }
     },
@@ -122,6 +133,11 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
         if (ehDeclaracaoEmAndamento(e)) {
           await gravarMesDctfweb(db, alvo.cnpj, periodo, false, AVISO_DCTFWEB_EM_ANDAMENTO);
           return erro(res, 422, { erro: AVISO_DCTFWEB_EM_ANDAMENTO });
+        }
+        // Cliente sem procuração no e-CAC para a BMN: registra o mês com o aviso claro.
+        if (ehSemProcuracao(e)) {
+          await gravarMesDctfweb(db, alvo.cnpj, periodo, false, AVISO_DCTFWEB_SEM_PROCURACAO);
+          return erro(res, 422, { erro: AVISO_DCTFWEB_SEM_PROCURACAO });
         }
         return responderErroIntegra(res, e);
       }

@@ -44,7 +44,12 @@ export function AcoesDctfweb({ cnpj }: { cnpj: string }) {
       });
       if (!r.ok) {
         const d = (await r.json().catch(() => null)) as RespostaErroIntegra | null;
-        setErro(d?.erro ?? `Falha (HTTP ${r.status}).`);
+        setErro(
+          d?.erro ??
+            (r.status >= 500
+              ? "A Receita ou o servidor não respondeu agora. Tente de novo em instantes."
+              : `Não foi possível concluir (HTTP ${r.status}).`),
+        );
         router.refresh();
         return;
       }

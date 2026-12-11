@@ -16,13 +16,15 @@ export function responderErroIntegra(res: FastifyReply, e: unknown) {
       codigo: e.codigo,
     });
   }
+  // 422 (e não 502) para recusa da Receita: proxies tratam 502 como "servidor fora" e podem
+  // trocar a resposta, e a mensagem não chegaria à tela.
   if (e.status === 403) {
-    return erro(res, 502, {
+    return erro(res, 422, {
       erro: "A Receita negou o acesso: confira a procuração do cliente no e-CAC para a BMN.",
       codigo: e.codigo,
     });
   }
-  return erro(res, e.temporario ? 503 : 502, { erro: e.message, codigo: e.codigo });
+  return erro(res, e.temporario ? 503 : 422, { erro: e.message, codigo: e.codigo });
 }
 
 /** Resposta de PDF para download. */

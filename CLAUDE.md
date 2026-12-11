@@ -161,7 +161,10 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   nem vencimento em campos (o XML, CONSXMLDECLARACAO38, o trial recusa). Recibo existir = mês declarado
   (`dctfweb_meses`, `gravarMesDctfweb`). Declaração mais recente aberta e não transmitida: HTTP 400
   `...-DCTFWEB-MG10` "Em Andamento" (visto em produção; `ehDeclaracaoEmAndamento`), gravado com o aviso padrão
-  `AVISO_DCTFWEB_EM_ANDAMENTO` → situação `em_andamento` (`situacaoMesDctfweb`, shared). Nunca transmite (TRANSDECLARACAO310 não é usado). Painel: Guias → DCTFWeb
+  `AVISO_DCTFWEB_EM_ANDAMENTO` → situação `em_andamento` (`situacaoMesDctfweb`, shared). Cliente sem procuração no
+  e-CAC: HTTP 403 `AcessoNegado-ICGERENCIADOR-022` (`ehSemProcuracao`) → `AVISO_DCTFWEB_SEM_PROCURACAO`, situação
+  `sem_procuracao` (também reconhece o texto cru gravado antes). Recusa da Receita sai como **422**, não 502
+  (`responderErroIntegra`): proxies tratam 502 como "servidor fora" e a mensagem não chegava à tela. Nunca transmite (TRANSDECLARACAO310 não é usado). Painel: Guias → DCTFWeb
   (`/dctfweb`: clientes com "Tem funcionários"; `/dctfweb/[cnpj]`: Recibo e Gerar guia, cobrados). Sincronização do
   cadastro: recibo do **mês anterior** para quem tem funcionários, paralelo à cascata. O **MIT** (IRPJ, CSLL, PIS,
   COFINS do Presumido/Real) fica para a próxima etapa; a guia em andamento (GERARGUIAANDAMENTO313) não foi incluída.

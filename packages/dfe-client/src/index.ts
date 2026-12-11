@@ -15,6 +15,7 @@ export {
 export {
   consultarReciboDctfweb,
   ehDeclaracaoEmAndamento,
+  ehSemProcuracao,
   gerarGuiaDctfweb,
   SERVICOS_DCTFWEB,
 } from "./dctfweb.ts";

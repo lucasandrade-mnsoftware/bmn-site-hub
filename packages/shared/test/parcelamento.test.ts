@@ -54,3 +54,14 @@ describe("situacaoMesDctfweb", () => {
     assert.equal(situacaoMesDctfweb(false, "Outro motivo"), "sem_recibo");
   });
 });
+
+describe("situacaoMesDctfweb: sem procuração", () => {
+  it("pelo aviso padrão e pelo texto cru da Receita (meses antigos)", async () => {
+    const { AVISO_DCTFWEB_SEM_PROCURACAO, situacaoMesDctfweb } = await import("../src/dctfweb.ts");
+    assert.equal(situacaoMesDctfweb(false, AVISO_DCTFWEB_SEM_PROCURACAO), "sem_procuracao");
+    assert.equal(
+      situacaoMesDctfweb(false, "HTTP 403: AcessoNegado-ICGERENCIADOR-022 Acesso negado."),
+      "sem_procuracao",
+    );
+  });
+});

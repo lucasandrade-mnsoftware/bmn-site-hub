@@ -3,6 +3,7 @@ import type { MesDctfweb } from "@/lib/tipos";
 const ESTILO: Record<MesDctfweb["situacao"], { classe: string; texto: string }> = {
   declarada: { classe: "bg-ok-suave text-ok", texto: "Declarada" },
   em_andamento: { classe: "bg-alerta-suave text-alerta-texto", texto: "Em andamento" },
+  sem_procuracao: { classe: "bg-critico-suave text-critico", texto: "Sem procuração" },
   sem_recibo: { classe: "bg-critico-suave text-critico", texto: "Sem recibo" },
 };
 
