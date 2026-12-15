@@ -1,5 +1,12 @@
-import type { Db } from "@zen/db";
-import { type DadosCliente, limparCnpj, REGIMES, validarCnpj, validarCpf } from "@zen/shared";
+import { type Db, pdfCndFederal, ultimaCndFederal } from "@zen/db";
+import {
+  type CndFederal,
+  type DadosCliente,
+  limparCnpj,
+  REGIMES,
+  validarCnpj,
+  validarCpf,
+} from "@zen/shared";
 import type { FastifyInstance } from "fastify";
 import {
   alterarCliente,
@@ -151,6 +158,50 @@ export function rotasClientes(
       if (!cnpj) return res.code(400).send({ erro: "CPF/CNPJ inválido." });
       const s = await ultimaSincronizacao(db, cnpj);
       return s ?? res.code(404).send({ erro: "Este cliente ainda não foi sincronizado." });
+    },
+  );
+
+  // Certidão federal mais recente (Consulta CND, gravada na sincronização do cadastro).
+  app.get<{ Params: { cnpj: string } }>(
+    "/clientes/:cnpj/cnd",
+    { schema: { params: paramsCnpj } },
+    async (req, res) => {
+      const cnpj = documento(req.params.cnpj);
+      if (!cnpj) return res.code(400).send({ erro: "CPF/CNPJ inválido." });
+      const c = await ultimaCndFederal(db, cnpj);
+      if (!c) return res.code(404).send({ erro: "Certidão federal ainda não consultada." });
+      return {
+        ...c,
+        emitidaEm: c.emitidaEm?.toISOString() ?? null,
+        consultadaEm: c.consultadaEm.toISOString(),
+      } satisfies CndFederal;
+    },
+  );
+
+  app.get<{ Params: { cnpj: string; id: string } }>(
+    "/clientes/:cnpj/cnd/:id/pdf",
+    {
+      schema: {
+        params: {
+          type: "object",
+          properties: {
+            cnpj: { type: "string", maxLength: 18 },
+            id: { type: "string", pattern: "^\\d{1,9}$" },
+          },
+          required: ["cnpj", "id"],
+        },
+      },
+    },
+    async (req, res) => {
+      const cnpj = documento(req.params.cnpj);
+      if (!cnpj) return res.code(400).send({ erro: "CPF/CNPJ inválido." });
+      const pdf = await pdfCndFederal(db, cnpj, Number(req.params.id));
+      if (!pdf) return res.code(404).send({ erro: "PDF da certidão não encontrado." });
+      return res
+        .type("application/pdf")
+        .header("Content-Disposition", `attachment; filename="cnd-federal-${cnpj}.pdf"`)
+        .header("Cache-Control", "no-store")
+        .send(pdf);
     },
   );
 

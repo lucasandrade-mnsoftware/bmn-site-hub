@@ -10,3 +10,9 @@ probe-output/
 *.p12
 cerificado-digital/
 graphify-out/
+# FGTS Digital: PDFs das guias e evidências de erro (dados de clientes)
+fgts-guias/
+apps/ingest/fgts-guias/
+
+# PDFs de guias/recibos (dados de clientes)
+*.pdf

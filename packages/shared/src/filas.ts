@@ -39,3 +39,18 @@ export type PedidoEnvioGuia = {
   /** AAAA-MM da parcela a enviar. */
   mes: string;
 };
+
+/**
+ * Fila: emitir as guias do FGTS Digital de um cliente (robô no portal, só no worker: precisa
+ * do Chromium e do certificado). A API grava a linha em `fgts_emissoes` ("na_fila") e publica.
+ */
+export const FILA_FGTS = "fgts-guias";
+
+export type PedidoFgts = {
+  /** Linha de `fgts_emissoes` que o worker atualiza. */
+  emissaoId: number;
+  /** CNPJ sem máscara. */
+  cnpj: string;
+  /** AAAA-MM */
+  competencia: string;
+};

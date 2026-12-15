@@ -5,6 +5,7 @@ import { rotasAutenticacao } from "./routes/autenticacao.ts";
 import { rotasCertificados } from "./routes/certificados.ts";
 import { rotasClientes } from "./routes/clientes.ts";
 import { rotasDctfweb } from "./routes/dctfweb.ts";
+import { rotasFgts } from "./routes/fgts.ts";
 import { rotasMei } from "./routes/mei.ts";
 import { rotasNfse } from "./routes/nfse.ts";
 import { rotasNotas } from "./routes/notas.ts";
@@ -13,7 +14,7 @@ import { rotasSimples } from "./routes/simples.ts";
 import { rotasTarefas } from "./routes/tarefas.ts";
 import { rotasUsuarios } from "./routes/usuarios.ts";
 import type { ValidarSessao } from "./services/autenticacao.ts";
-import type { FilaSync } from "./services/fila.ts";
+import type { FilaFgts, FilaSync } from "./services/fila.ts";
 import type { FonteCnpj } from "./services/receita-cnpj.ts";
 
 /**
@@ -32,6 +33,7 @@ export function criarServidor(
     integra?: ClienteIntegra;
     fonteCnpj?: FonteCnpj;
     fila?: FilaSync;
+    filaFgts?: FilaFgts;
     sessao?: ValidarSessao;
     cofre?: Cofre;
   } = {},
@@ -50,6 +52,7 @@ export function criarServidor(
   rotasSimples(app, db, opcoes.integra);
   rotasMei(app, db, opcoes.integra);
   rotasDctfweb(app, db, opcoes.integra);
+  rotasFgts(app, db, opcoes.filaFgts);
   rotasUsuarios(app, db);
   rotasTarefas(app, db);
   rotasClientes(app, db, opcoes.fonteCnpj, opcoes.fila);

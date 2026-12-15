@@ -7,6 +7,8 @@ RUN corepack enable
 WORKDIR /app
 COPY . .
 RUN pnpm install --frozen-lockfile
+# O navegador do robô do FGTS não fica aqui: é um serviço próprio no Easypanel (imagem do
+# Playwright rodando run-server) e o worker conecta nele por PLAYWRIGHT_WS.
 ENV API_HOST=0.0.0.0
 EXPOSE 3333
 CMD ["sh", "-c", "if [ \"$SERVICO\" = worker ]; then exec node apps/ingest/src/worker.ts; else pnpm migrate && exec node apps/api/src/index.ts; fi"]

@@ -77,7 +77,8 @@ describe("sincronizarSimplesCliente", () => {
 
 describe("anos consultados", () => {
   it("Simples: o ano atual; em janeiro, também o anterior", () => {
-    assert.deepEqual(anosSimples("2026-12-09"), [2026]);
+    // 12 meses para trás sempre alcançam o ano anterior.
+    assert.deepEqual(anosSimples("2026-12-09"), [2026, 2025]);
     assert.deepEqual(anosSimples("2027-01-15"), [2027, 2026]);
   });
   it("dívida ativa do MEI: os últimos 5 anos", () => {
@@ -90,6 +91,16 @@ describe("DCTFWeb na sincronização", () => {
     const { mesAnteriorDctfweb } = await import("../src/integra-cliente.ts");
     assert.equal(mesAnteriorDctfweb("2026-12-10"), "2026-11");
     assert.equal(mesAnteriorDctfweb("2027-01-05"), "2026-12");
+  });
+
+  it("12 meses para trás, do mais recente, atravessando o ano", async () => {
+    const { mesesDctfweb } = await import("../src/integra-cliente.ts");
+    const m = mesesDctfweb("2026-03-10");
+    assert.equal(m.length, 12);
+    assert.equal(m[0], "2026-02");
+    assert.equal(m[1], "2026-01");
+    assert.equal(m[2], "2025-12");
+    assert.equal(m[11], "2025-03");
   });
 
   it("sem funcionários (ou não informado): nenhuma consulta", async () => {

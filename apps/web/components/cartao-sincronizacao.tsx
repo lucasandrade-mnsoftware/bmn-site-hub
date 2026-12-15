@@ -168,7 +168,7 @@ const TEXTO_MEI: Record<NonNullable<ResumoSincronizacao["mei"]>["situacao"], str
 
 /** Simples e parcelamentos (Integra Contador), só na sincronização do cadastro. */
 function LinhaIntegra({ resumo }: { resumo: ResumoSincronizacao | null }) {
-  const { simples, mei, parcelamentos, dctfweb } = resumo ?? {};
+  const { simples, mei, parcelamentos, dctfweb, cnd } = resumo ?? {};
   if (!simples && !mei && !parcelamentos && !dctfweb) return null;
   const partes: { rotulo: string; texto: string }[] = [];
   if (simples) {
@@ -177,6 +177,23 @@ function LinhaIntegra({ resumo }: { resumo: ResumoSincronizacao | null }) {
       texto:
         TEXTO_SIMPLES[simples.situacao] +
         (simples.situacao === "consultado" ? ` (${simples.anos.join(", ")})` : ""),
+    });
+  }
+  if (cnd) {
+    partes.push({
+      rotulo: "CND federal",
+      texto:
+        cnd.situacao === "emitida"
+          ? `emitida${cnd.validaAte ? ` (válida até ${cnd.validaAte.split("-").reverse().join("/")})` : ""}`
+          : cnd.situacao === "nao_emitida"
+            ? "não emitida (há pendência na Receita ou PGFN)"
+            : cnd.situacao === "impeditiva"
+              ? "não emitida (situação cadastral impeditiva)"
+              : cnd.situacao === "nao_cadastrado"
+                ? "CNPJ não cadastrado na Receita"
+                : cnd.situacao === "sem-cnd"
+                  ? "não consultada (Consulta CND não configurada)"
+                  : "falhou (tente de novo mais tarde)",
     });
   }
   if (mei) {
@@ -194,7 +211,10 @@ function LinhaIntegra({ resumo }: { resumo: ResumoSincronizacao | null }) {
       rotulo: "DCTFWeb",
       texto:
         dctfweb.situacao === "consultado"
-          ? `${mes} ${dctfweb.declarada ? "declarada" : dctfweb.emAndamento ? "em andamento (não transmitida)" : "sem recibo"}`
+          ? `${mes} ${dctfweb.declarada ? "declarada" : dctfweb.emAndamento ? "em andamento (não transmitida)" : "sem recibo"}` +
+            (dctfweb.meses && dctfweb.meses > 1
+              ? ` · ${dctfweb.declarados ?? 0} de ${dctfweb.meses} meses declarados`
+              : "")
           : dctfweb.situacao === "sem-funcionarios"
             ? "não consultada (sem funcionários no cadastro)"
             : dctfweb.situacao === "sem-integra"

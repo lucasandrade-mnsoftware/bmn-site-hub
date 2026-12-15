@@ -1,5 +1,13 @@
 export { lerCertificadoIntegra, temCertificadoIntegra } from "./certificado.ts";
 export {
+  type AmbienteCnd,
+  type ClienteCnd,
+  type ConfigCnd,
+  configCnd,
+  criarCnd,
+  type ResultadoCnd,
+} from "./cnd.ts";
+export {
   type Cofre,
   CofreIndisponivel,
   configCofre,
@@ -19,6 +27,16 @@ export {
   gerarGuiaDctfweb,
   SERVICOS_DCTFWEB,
 } from "./dctfweb.ts";
+export {
+  type ItemGuiaDctfweb,
+  type LeituraGuiaDctfweb,
+  type LeituraReciboDctfweb,
+  lerGuiaDctfweb,
+  lerPdfGuiaDctfweb,
+  lerPdfReciboDctfweb,
+  lerReciboDctfweb,
+  type TributoReciboDctfweb,
+} from "./dctfweb-pdf.ts";
 export { ConsumoIndevidoError, DfeError } from "./erros.ts";
 export {
   type AmbienteIntegra,

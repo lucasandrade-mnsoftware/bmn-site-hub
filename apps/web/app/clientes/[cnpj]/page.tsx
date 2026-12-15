@@ -10,8 +10,15 @@ import { FormCliente } from "@/components/form-cliente";
 import { CabecalhoPagina, Cartao, Etiqueta } from "@/components/ui";
 import { ValidadeCertificado } from "@/components/validade-certificado";
 import { ApiIndisponivel } from "@/lib/api";
-import { listarCertificados, listarEquipe, obterCliente, sincronizacaoCliente } from "@/lib/dados";
+import {
+  cndFederalCliente,
+  listarCertificados,
+  listarEquipe,
+  obterCliente,
+  sincronizacaoCliente,
+} from "@/lib/dados";
 import { documento } from "@/lib/formatar";
+import type { CndFederal } from "@/lib/tipos";
 
 export const metadata: Metadata = { title: "Cadastro do cliente" };
 
@@ -50,12 +57,17 @@ async function Conteudo({ params, searchParams }: Props) {
       unstable_rethrow(e);
       return [];
     }),
+    cndFederalCliente(cnpj).catch((e: unknown) => {
+      unstable_rethrow(e);
+      return null;
+    }),
   ]).then(
-    ([cliente, equipe, sincronizacao, certificados]) => ({
+    ([cliente, equipe, sincronizacao, certificados, cnd]) => ({
       cliente,
       equipe,
       sincronizacao,
       certificados,
+      cnd,
     }),
     (erro: unknown) => {
       // Deixa passar o redirecionamento para /login (sessão vencida).
@@ -105,6 +117,13 @@ async function Conteudo({ params, searchParams }: Props) {
         descricao="Cadastro e notas trazidos do Zen pelo worker. Acontece sozinho ao cadastrar."
       >
         <CartaoSincronizacao cnpj={cliente.cnpj} sincronizacao={sincronizacao} />
+      </Cartao>
+      <Cartao
+        className="mb-6"
+        titulo="Certidão federal (RFB/PGFN)"
+        descricao="Consulta CND do SERPRO, feita ao cadastrar o cliente. Válida por 180 dias."
+      >
+        <CndFederalResumo cnpj={cliente.cnpj} cnd={resultado.cnd} />
       </Cartao>
       <Cartao
         className="mb-6"
@@ -158,5 +177,53 @@ async function Conteudo({ params, searchParams }: Props) {
         </div>
       </Cartao>
     </>
+  );
+}
+
+const TEXTO_CND: Record<CndFederal["situacao"], string> = {
+  emitida: "Emitida",
+  nao_emitida: "Não emitida: há pendência na Receita ou na PGFN",
+  impeditiva: "Não emitida: situação cadastral impeditiva",
+  nao_cadastrado: "CNPJ não cadastrado na Receita",
+};
+
+function CndFederalResumo({ cnpj, cnd }: { cnpj: string; cnd: CndFederal | null }) {
+  if (!cnd) {
+    return (
+      <p className="text-sm text-suave">
+        Ainda não consultada. A consulta acontece na sincronização do cadastro.
+      </p>
+    );
+  }
+  const hoje = new Date().toISOString().slice(0, 10);
+  const vencida = cnd.validaAte !== null && cnd.validaAte < hoje;
+  const ok = cnd.situacao === "emitida" && !vencida;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <span
+        className={`rounded-full px-2 py-0.5 text-xs font-medium ${ok ? "bg-ok-suave text-ok" : "bg-critico-suave text-critico"}`}
+      >
+        {vencida ? "Vencida" : TEXTO_CND[cnd.situacao]}
+      </span>
+      {cnd.tipo && (
+        <span className="text-suave">
+          {cnd.tipo === "negativa" ? "Negativa" : "Positiva com efeitos de negativa"}
+        </span>
+      )}
+      {cnd.validaAte && (
+        <span className="text-suave">válida até {cnd.validaAte.split("-").reverse().join("/")}</span>
+      )}
+      <span className="text-xs text-apagado">
+        consultada em {new Date(cnd.consultadaEm).toLocaleDateString("pt-BR")}
+      </span>
+      {cnd.temPdf && (
+        <a
+          href={`/clientes/${cnpj}/cnd/${cnd.id}/pdf`}
+          className="ml-auto rounded-full border border-linha px-3 py-1 text-xs font-medium text-tinta hover:border-turquesa hover:text-turquesa"
+        >
+          Baixar PDF
+        </a>
+      )}
+    </div>
   );
 }

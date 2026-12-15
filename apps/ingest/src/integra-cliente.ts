@@ -23,6 +23,7 @@ import {
   type DividaAtivaMei,
   ehDeclaracaoEmAndamento,
   ehSemProcuracao,
+  lerPdfReciboDctfweb,
   listarPedidosParcelamento,
   mascararDocumentos,
   obterParcelamento,
@@ -53,10 +54,16 @@ export type ResumoIntegra = {
 const temporario = (e: unknown) => e instanceof DfeError && e.temporario;
 const mensagem = (e: unknown) => mascararDocumentos((e as Error).message).slice(0, 200);
 
-/** Anos do PGDAS-D: o atual e, em janeiro, também o anterior (dezembro se declara em janeiro). */
+/** Meses de histórico trazidos no cadastro de um cliente novo (Simples e DCTFWeb). */
+export const MESES_RETROATIVOS = 12;
+
+/**
+ * Anos do PGDAS-D que cobrem os últimos 12 meses: o atual e o anterior (uma consulta por
+ * ano; qualquer mês do ano, 12 meses para trás caem no ano anterior).
+ */
 export function anosSimples(hoje: string): number[] {
   const ano = Number(hoje.slice(0, 4));
-  return hoje.slice(5, 7) === "01" ? [ano, ano - 1] : [ano];
+  return [ano, ano - 1];
 }
 
 /** Anos da dívida ativa do MEI: os últimos 5, do atual para trás (uma consulta por ano). */
@@ -223,9 +230,22 @@ export function mesAnteriorDctfweb(hoje: string): string {
   return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;
 }
 
+/** Os `n` meses antes de hoje (AAAA-MM), do mais recente para o mais antigo. */
+export function mesesDctfweb(hoje: string, n = MESES_RETROATIVOS): string[] {
+  const meses: string[] = [];
+  let mes = mesAnteriorDctfweb(hoje);
+  for (let i = 0; i < n; i++) {
+    meses.push(mes);
+    mes = mesAnteriorDctfweb(`${mes}-01`);
+  }
+  return meses;
+}
+
 /**
- * Recibo da DCTFWeb do mês anterior, só para quem tem funcionários no cadastro (1 consulta).
- * Sem recibo (avisos ou recusa da Receita) = não declarada, com o motivo em `aviso`.
+ * Recibos da DCTFWeb dos últimos 12 meses (um por mês, cobrado), só para quem tem
+ * funcionários no cadastro. Sem recibo = não declarada, com o motivo em `aviso`. Para no
+ * erro temporário e na falta de procuração (os outros meses dariam o mesmo).
+ * `periodo`/`declarada`/`emAndamento` do resumo são do mês mais recente.
  */
 export async function sincronizarDctfwebCliente(
   db: Db,
@@ -235,24 +255,48 @@ export async function sincronizarDctfwebCliente(
   hoje: string,
 ): Promise<ResumoDctfweb> {
   if (temFuncionarios !== true) return { situacao: "sem-funcionarios" };
-  const periodo = mesAnteriorDctfweb(hoje);
-  try {
-    const r = await consultarReciboDctfweb(integra, cnpj, periodo);
-    const declarada = r.pdf !== null;
-    const aviso = declarada ? null : r.avisos.map((a) => a.texto).join(" ") || null;
-    await gravarMesDctfweb(db, cnpj, periodo, declarada, aviso);
-    return { situacao: "consultado", periodo, declarada };
-  } catch (e) {
-    if (temporario(e)) return { situacao: "falhou", periodo, erro: mensagem(e) };
-    const emAndamento = ehDeclaracaoEmAndamento(e);
-    const aviso = emAndamento
-      ? AVISO_DCTFWEB_EM_ANDAMENTO
-      : ehSemProcuracao(e)
-        ? AVISO_DCTFWEB_SEM_PROCURACAO
-        : mensagem(e);
-    await gravarMesDctfweb(db, cnpj, periodo, false, aviso);
-    return { situacao: "consultado", periodo, declarada: false, emAndamento };
+  const meses = mesesDctfweb(hoje);
+  let resumo: ResumoDctfweb | null = null;
+  let consultados = 0;
+  let declarados = 0;
+  for (const periodo of meses) {
+    let declarada = false;
+    let emAndamento = false;
+    try {
+      const r = await consultarReciboDctfweb(integra, cnpj, periodo);
+      declarada = r.pdf !== null;
+      const aviso = declarada ? null : r.avisos.map((a) => a.texto).join(" ") || null;
+      const lido = r.pdf ? await lerPdfReciboDctfweb(r.pdf) : null;
+      await gravarMesDctfweb(db, cnpj, periodo, declarada, aviso, lido);
+    } catch (e) {
+      if (temporario(e)) {
+        return {
+          ...(resumo ?? { periodo }),
+          situacao: "falhou",
+          meses: consultados,
+          declarados,
+          erro: mensagem(e),
+        };
+      }
+      emAndamento = ehDeclaracaoEmAndamento(e);
+      const semProcuracao = !emAndamento && ehSemProcuracao(e);
+      const aviso = emAndamento
+        ? AVISO_DCTFWEB_EM_ANDAMENTO
+        : semProcuracao
+          ? AVISO_DCTFWEB_SEM_PROCURACAO
+          : mensagem(e);
+      await gravarMesDctfweb(db, cnpj, periodo, false, aviso);
+      if (semProcuracao) {
+        consultados++;
+        resumo ??= { situacao: "consultado", periodo, declarada: false, emAndamento: false };
+        break;
+      }
+    }
+    consultados++;
+    if (declarada) declarados++;
+    resumo ??= { situacao: "consultado", periodo, declarada, emAndamento };
   }
+  return { ...(resumo ?? { situacao: "consultado" }), meses: consultados, declarados };
 }
 
 export async function temFuncionariosDoCliente(db: Db, cnpj: string): Promise<boolean | null> {

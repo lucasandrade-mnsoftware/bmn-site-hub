@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import type { RespostaErroIntegra } from "@/lib/tipos";
+import type { GuiaComReciboDctfweb, RespostaErroIntegra } from "@/lib/tipos";
 
 const campo =
   "rounded-lg border border-linha bg-white px-3 py-2 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
@@ -22,6 +22,21 @@ function mesAnterior(): string {
 }
 
 type Acao = "recibo" | "guia";
+
+function base64ParaBlob(b64: string): Blob {
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  return new Blob([bytes], { type: "application/pdf" });
+}
+
+function salvar(blob: Blob, nome: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = nome;
+  link.click();
+  // Dá tempo ao navegador de começar o download antes de liberar a URL.
+  setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
 
 /**
  * Recibo (consulta) e guia (emissão) da DCTFWeb de um mês, na hora, pelo Integra (ambos
@@ -53,12 +68,14 @@ export function AcoesDctfweb({ cnpj }: { cnpj: string }) {
         router.refresh();
         return;
       }
-      const url = URL.createObjectURL(await r.blob());
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${acao}-dctfweb-${cnpj}-${periodo}.pdf`;
-      link.click();
-      URL.revokeObjectURL(url);
+      if (acao === "guia") {
+        // A guia vem com o recibo quando ele foi consultado agora (mês ainda sem recibo).
+        const d = (await r.json()) as GuiaComReciboDctfweb;
+        if (d.recibo) salvar(base64ParaBlob(d.recibo), `recibo-dctfweb-${cnpj}-${periodo}.pdf`);
+        salvar(base64ParaBlob(d.guia), `guia-dctfweb-${cnpj}-${periodo}.pdf`);
+      } else {
+        salvar(await r.blob(), `recibo-dctfweb-${cnpj}-${periodo}.pdf`);
+      }
       router.refresh();
     } catch {
       setErro("Sem conexão com o painel.");
@@ -87,7 +104,7 @@ export function AcoesDctfweb({ cnpj }: { cnpj: string }) {
           disabled={rodando !== null || !periodo}
           className={`${botao} border border-linha text-tinta hover:border-turquesa hover:text-turquesa`}
         >
-          {rodando === "recibo" ? "Consultando…" : "Recibo (declarou?)"}
+          {rodando === "recibo" ? "Consultando…" : "Recibo"}
         </button>
         <button
           type="button"
@@ -99,8 +116,9 @@ export function AcoesDctfweb({ cnpj }: { cnpj: string }) {
         </button>
       </div>
       <p className="text-xs text-suave">
-        Recibo é consulta e guia é emissão: as duas são cobradas no Integra Contador. A guia só sai
-        de declaração já transmitida.
+        Gerar a guia consulta o recibo antes: sem recibo (mês não declarado), a guia não é pedida e
+        o mês fica como não declarado. Recibo é consulta e guia é emissão, ambas cobradas no Integra
+        Contador.
       </p>
       {erro && (
         <p role="alert" className="text-sm text-critico">

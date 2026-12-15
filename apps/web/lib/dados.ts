@@ -1,34 +1,26 @@
 /**
  * Ponto único de acesso aos dados do dashboard.
  *
- * Hoje devolve os DADOS DE EXEMPLO. Quando o apps/api existir, troque o corpo de cada
- * função por uma chamada à API (fetch no Server Component) — as páginas não mudam,
- * porque só dependem destas assinaturas e dos tipos em ./tipos.
+ * Tudo vem do apps/api (fetch no Server Component); as páginas só dependem destas
+ * assinaturas e dos tipos em ./tipos.
  */
 
 import { buscarApi } from "./api";
-import {
-  CERTIDOES_EXEMPLO,
-  CLIENTES_EXEMPLO,
-  NOTAS_EXEMPLO,
-  ORIGEM_EXEMPLO,
-} from "./dados-exemplo";
 import type {
   Atribuicao,
-  Certidao,
   CertificadoResumo,
-  Cliente,
+  CndFederal,
   ClienteCadastro,
   ClienteDctfweb,
+  ClienteFgts,
   ClienteLista,
   ClienteMei,
   Colaborador,
   DctfwebDoCliente,
-  DocumentoFiscal,
   FaturamentoNotas,
+  FgtsDoCliente,
   MeiDoCliente,
   NotaResumo,
-  Origem,
   PainelNfse,
   PainelNotas,
   PainelTarefas,
@@ -40,23 +32,6 @@ import type {
   SincronizacaoCliente,
   UsuarioPainel,
 } from "./tipos";
-
-export async function obterOrigem(): Promise<Origem> {
-  return ORIGEM_EXEMPLO;
-}
-
-export async function listarClientes(): Promise<Cliente[]> {
-  return CLIENTES_EXEMPLO;
-}
-
-export async function listarCertidoes(): Promise<Certidao[]> {
-  return CERTIDOES_EXEMPLO;
-}
-
-/** Notas mais recentes primeiro. */
-export async function listarNotas(): Promise<DocumentoFiscal[]> {
-  return NOTAS_EXEMPLO;
-}
 
 /** NF-e, NFC-e ou CT-e de um mês (sem mês: o mais recente com notas), do banco via apps/api. */
 export async function painelNotas(
@@ -129,6 +104,16 @@ export async function listarClientesCadastrados(): Promise<ClienteLista[]> {
 }
 
 /** Última sincronização do cliente com o Zen. null se nunca foi sincronizado. */
+/** Certidão federal mais recente do cliente, ou null se nunca consultada. */
+export async function cndFederalCliente(cnpj: string): Promise<CndFederal | null> {
+  try {
+    return await buscarApi<CndFederal>(`/clientes/${encodeURIComponent(cnpj)}/cnd`);
+  } catch (erro) {
+    if (erro instanceof Error && /respondeu (404|400)/.test(erro.message)) return null;
+    throw erro;
+  }
+}
+
 export async function sincronizacaoCliente(cnpj: string): Promise<SincronizacaoCliente | null> {
   try {
     return await buscarApi<SincronizacaoCliente>(
@@ -184,4 +169,14 @@ export async function obterDctfweb(cnpj: string): Promise<DctfwebDoCliente> {
 /** Usuários do painel (só admin; a API responde 403 para colaborador). */
 export async function listarUsuariosPainel(): Promise<UsuarioPainel[]> {
   return buscarApi<UsuarioPainel[]>("/usuarios");
+}
+
+/** Clientes com funcionários (FGTS Digital) e a última emissão pedida. */
+export async function listarFgts(): Promise<ClienteFgts[]> {
+  return buscarApi<ClienteFgts[]>("/fgts");
+}
+
+/** Emissões e guias do FGTS de um cliente. */
+export async function obterFgts(cnpj: string): Promise<FgtsDoCliente> {
+  return buscarApi<FgtsDoCliente>(`/fgts/${encodeURIComponent(cnpj)}`);
 }

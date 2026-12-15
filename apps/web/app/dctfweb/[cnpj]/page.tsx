@@ -8,7 +8,7 @@ import { SeloDctfweb } from "@/components/selo-dctfweb";
 import { CabecalhoPagina, Cartao } from "@/components/ui";
 import { ApiIndisponivel } from "@/lib/api";
 import { obterDctfweb } from "@/lib/dados";
-import { dataLocal, documento } from "@/lib/formatar";
+import { data, dataLocal, documento, reais } from "@/lib/formatar";
 
 export const metadata: Metadata = { title: "DCTFWeb" };
 
@@ -92,6 +92,29 @@ async function Conteudo({ params }: Pick<Props, "params">) {
                     </span>
                   </div>
                   {!m.declarada && m.aviso && <p className="mt-1 text-xs text-suave">{m.aviso}</p>}
+                  {m.declarada && m.saldoPagar !== null && (
+                    <div className="mt-1.5 space-y-1 pl-[4.75rem]">
+                      <p className="text-xs text-suave">
+                        <span className="font-medium text-tinta tabular-nums">
+                          {reais(m.saldoPagar)}
+                        </span>{" "}
+                        a pagar de {reais(m.debitosApurados ?? 0)} apurados
+                        {m.retificadora ? " · retificadora" : ""}
+                        {m.transmitidaEm ? ` · transmitida ${dataLocal(m.transmitidaEm)}` : ""}
+                      </p>
+                      {m.tributos.some((t) => t.saldo > 0) && (
+                        <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-apagado">
+                          {m.tributos
+                            .filter((t) => t.saldo > 0)
+                            .map((t) => (
+                              <li key={t.tributo} className="tabular-nums">
+                                {t.tributo}: {reais(t.saldo)}
+                              </li>
+                            ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -103,8 +126,24 @@ async function Conteudo({ params }: Pick<Props, "params">) {
           ) : (
             <ul className="divide-y divide-grade text-sm">
               {d.guias.map((g) => (
-                <li key={g.id} className="flex items-center gap-3 py-2.5">
+                <li key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
                   <span className="w-16 font-medium">{mesBr(g.periodo)}</span>
+                  {g.total !== null ? (
+                    <span className="flex flex-col">
+                      <span className="font-medium tabular-nums">{reais(g.total)}</span>
+                      <span className="text-xs text-suave">
+                        {g.vencimento ? `vence ${data(g.vencimento)}` : ""}
+                        {g.pagarAte && g.pagarAte !== g.vencimento
+                          ? ` · pagar até ${data(g.pagarAte)}`
+                          : ""}
+                        {g.multa || g.juros
+                          ? ` · com multa e juros de ${reais((g.multa ?? 0) + (g.juros ?? 0))}`
+                          : ""}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="text-xs text-apagado">valor não lido do PDF</span>
+                  )}
                   <span className="ml-auto text-right text-xs text-apagado">
                     {dataLocal(g.geradoEm)}
                     {g.geradoPor ? ` · ${g.geradoPor}` : ""}

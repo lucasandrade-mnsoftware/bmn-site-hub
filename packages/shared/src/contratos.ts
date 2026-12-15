@@ -451,6 +451,17 @@ export type SincronizacaoCliente = {
 
 export type ResumoSincronizacao = {
   cadastro: "trazido" | "fora-do-zen" | "falhou";
+  /**
+   * Certidão federal (Consulta CND do SERPRO; 1 consulta, cobrada) no cadastro.
+   * emitida = certidão válida; nao_emitida = pendência; impeditiva = situação cadastral;
+   * sem-cnd = chaves CND_* ausentes. Ausente em sincronizações antigas.
+   */
+  cnd?: {
+    situacao: "emitida" | "nao_emitida" | "impeditiva" | "nao_cadastrado" | "sem-cnd" | "falhou";
+    /** AAAA-MM-DD */
+    validaAte?: string;
+    erro?: string;
+  };
   notas: { nfe: number; nfce: number; cte: number; nfse: number };
   falhasNotas: number;
   /**
@@ -475,12 +486,15 @@ export type ResumoSincronizacao = {
     erro?: string;
   };
   /**
-   * DCTFWeb previdenciária do mês anterior (recibo; cobrado), só para quem tem funcionários
-   * no cadastro. Independe da cascata Simples/MEI.
+   * DCTFWeb previdenciária dos últimos 12 meses (um recibo por mês; cobrado), só para quem
+   * tem funcionários no cadastro. Independe da cascata Simples/MEI.
    */
   dctfweb?: {
     situacao: "consultado" | "sem-funcionarios" | "sem-integra" | "falhou";
-    /** AAAA-MM */
+    /** Meses consultados e quantos tinham recibo. */
+    meses?: number;
+    declarados?: number;
+    /** AAAA-MM: o mês mais recente (o resto do resumo é dele). */
     periodo?: string;
     declarada?: boolean;
     /** Declaração do mês aberta e não transmitida. */
@@ -569,7 +583,8 @@ export type TipoGuia =
   | "das_mei"
   | "parcelamento_simples"
   | "parcelamento_mei"
-  | "dctfweb";
+  | "dctfweb"
+  | "fgts";
 
 /** Uma guia emitida. Datas AAAA-MM-DD; geradoEm ISO com hora; nulo = a Receita não devolveu. */
 export type GuiaResumo = {
@@ -635,6 +650,14 @@ export type MesDctfweb = {
    */
   situacao: "declarada" | "em_andamento" | "sem_procuracao" | "sem_recibo";
   aviso: string | null;
+  /** Lidos do PDF do recibo; null quando não há recibo ou a leitura falhou. */
+  numeroRecibo: string | null;
+  retificadora: boolean | null;
+  transmitidaEm: string | null;
+  debitosApurados: number | null;
+  saldoPagar: number | null;
+  /** Só os tributos com débito ou saldo. */
+  tributos: { tributo: string; debito: number; saldo: number }[];
   consultadoEm: string;
 };
 /** GET /dctfweb: clientes com funcionários no cadastro (ou com mês já consultado). */
@@ -647,6 +670,12 @@ export type ClienteDctfweb = {
 };
 
 /** GET /dctfweb/:cnpj */
+/**
+ * POST /dctfweb/:cnpj/guia: a guia e, se o recibo foi consultado agora, o recibo (PDFs em
+ * base64). `recibo` null: o mês já tinha recibo gravado e não foi consultado de novo.
+ */
+export type GuiaComReciboDctfweb = { recibo: string | null; guia: string };
+
 export type DctfwebDoCliente = {
   cnpj: string;
   nome: string;
@@ -684,4 +713,76 @@ export type AlteracaoUsuario = {
   ativo?: boolean;
   senha?: string;
   senhaAdmin?: string;
+};
+
+// ---------------------------------------------------------------------------
+// FGTS Digital (GFD): robô no portal, no worker; o PDF fica guardado em guias_pdf
+// ---------------------------------------------------------------------------
+
+export type StatusLinhaFgts =
+  | "EMITIDA"
+  | "SEM DEBITO"
+  | "SEM PROCURACAO"
+  | "CERTIFICADO VENCIDO"
+  | "LOGIN BLOQUEADO"
+  | "ERRO";
+
+/** Uma linha do resultado da emissão (uma por guia, ou uma por empresa sem guia). */
+export type LinhaFgts = {
+  tipo: string | null;
+  /** DD/MM/AAAA, como no portal. */
+  vencimento: string | null;
+  valor: number | null;
+  via: "PROCURACAO" | "ECNPJ" | null;
+  status: StatusLinhaFgts;
+  detalhe: string | null;
+  comoPdf?: "download" | "aba" | "embutido";
+  /** Guia registrada (PDF para baixar), quando há. */
+  guiaId?: number | null;
+};
+
+/** Um pedido de emissão. Datas ISO com hora. */
+export type EmissaoFgts = {
+  id: number;
+  /** AAAA-MM */
+  competencia: string;
+  status: "na_fila" | "rodando" | "ok" | "falhou";
+  linhas: LinhaFgts[];
+  erro: string | null;
+  pedidoEm: string;
+  terminadoEm: string | null;
+  pedidoPor: string | null;
+};
+
+/** GET /fgts: clientes com funcionários (ou com emissão feita). */
+export type ClienteFgts = {
+  cnpj: string;
+  nome: string;
+  ativo: boolean;
+  temFuncionarios: boolean | null;
+  ultimaEmissao: Pick<EmissaoFgts, "competencia" | "status" | "pedidoEm"> | null;
+};
+
+/** GET /fgts/:cnpj */
+export type FgtsDoCliente = {
+  cnpj: string;
+  nome: string;
+  temFuncionarios: boolean | null;
+  emissoes: EmissaoFgts[];
+  /** Guias do FGTS registradas; `temPdf` = dá para baixar sem rodar o robô. */
+  guias: (GuiaResumo & { temPdf: boolean })[];
+};
+
+/** GET /clientes/:cnpj/cnd: a certidão federal mais recente (Consulta CND do SERPRO). */
+export type CndFederal = {
+  id: number;
+  situacao: "emitida" | "nao_emitida" | "impeditiva" | "nao_cadastrado";
+  mensagem: string | null;
+  tipo: string | null;
+  codigoControle: string | null;
+  emitidaEm: string | null;
+  /** AAAA-MM-DD */
+  validaAte: string | null;
+  temPdf: boolean;
+  consultadaEm: string;
 };

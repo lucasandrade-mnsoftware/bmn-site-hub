@@ -110,13 +110,6 @@ async function Conteudo({ params, searchParams }: Props) {
         }
       />
 
-      {/* Número fixo do trial do Integra Contador (sync:simples --trial). */}
-      {dados.cliente === "00000000000000" && (
-        <p className="mb-6 rounded-xl border border-dashed border-turquesa/50 bg-turquesa-suave/60 px-4 py-2.5 text-sm text-oceano">
-          <strong className="font-semibold">Demonstração do SERPRO.</strong> Dados fictícios do
-          trial do Integra Contador; os botões só funcionam com clientes reais.
-        </p>
-      )}
       {dados.anosSincronizados.length > 1 && (
         <nav aria-label="Ano" className="mb-5 flex flex-wrap gap-2">
           {dados.anosSincronizados.map((a) => (

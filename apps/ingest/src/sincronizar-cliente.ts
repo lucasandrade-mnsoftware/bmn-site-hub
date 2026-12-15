@@ -6,11 +6,12 @@
  * resultado na linha de `sincronizacoes`. Separado do worker para ser testável sem pg-boss.
  */
 import { type Db, sincronizacoes } from "@zen/db";
-import { type ClienteIntegra, mascararDocumentos } from "@zen/dfe-client";
+import { type ClienteCnd, type ClienteIntegra, mascararDocumentos } from "@zen/dfe-client";
 import type { PedidoSyncCliente, ResumoSincronizacao } from "@zen/shared";
 import type { createZen } from "@zen/zen-client";
 import { eq, sql } from "drizzle-orm";
 import { trazerCadastroDoZen } from "./cadastro-zen.ts";
+import { sincronizarCndCliente } from "./cnd-cliente.ts";
 import {
   type ResumoIntegra,
   regimeDoCliente,
@@ -29,6 +30,8 @@ export type DependenciasSync = {
   hoje: string;
   /** Sem ele (INTEGRA_* ausentes), Simples e parcelamentos ficam como "sem-integra". */
   integra?: ClienteIntegra;
+  /** Sem ele (CND_* ausentes), a certidão federal fica como "sem-cnd". */
+  cnd?: ClienteCnd;
 };
 
 export async function sincronizarCliente(
@@ -86,6 +89,12 @@ export async function sincronizarCliente(
             erro: mascararDocumentos((e as Error).message).slice(0, 200),
           }))
         : { situacao: "sem-integra" };
+    // Certidão federal: independe do regime (1 consulta, cobrada; só no cadastro).
+    const cnd: ResumoSincronizacao["cnd"] = !doCadastro
+      ? undefined
+      : deps.cnd
+        ? await sincronizarCndCliente(db, deps.cnd, pedido.cnpj)
+        : { situacao: "sem-cnd" };
     const resumo: ResumoSincronizacao = {
       cadastro:
         cadastro.gravados > 0 ? "trazido" : cadastro.ausentes > 0 ? "fora-do-zen" : "falhou",
@@ -93,6 +102,7 @@ export async function sincronizarCliente(
       falhasNotas: notas.falhas.length,
       ...integra,
       dctfweb,
+      cnd,
     };
     await db
       .update(sincronizacoes)

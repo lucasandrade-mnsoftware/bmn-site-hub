@@ -13,6 +13,12 @@ const paraMes = (l: typeof dctfwebMeses.$inferSelect): MesDctfweb => ({
   declarada: l.declarada,
   situacao: situacaoMesDctfweb(l.declarada, l.aviso),
   aviso: l.aviso,
+  numeroRecibo: l.numeroRecibo,
+  retificadora: l.retificadora,
+  transmitidaEm: l.transmitidaEm?.toISOString() ?? null,
+  debitosApurados: l.debitosApurados,
+  saldoPagar: l.saldoPagar,
+  tributos: (l.detalhe as { tributos?: MesDctfweb["tributos"] } | null)?.tributos ?? [],
   consultadoEm: l.consultadoEm.toISOString(),
 });
 

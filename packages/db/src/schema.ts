@@ -13,6 +13,7 @@ import {
   boolean,
   char,
   check,
+  customType,
   date,
   index,
   integer,
@@ -722,6 +723,16 @@ export const dctfwebMeses = pgTable(
     periodo: char({ length: 7 }).notNull(),
     declarada: boolean().notNull(),
     aviso: text(),
+    /** Lidos do PDF do recibo (null se não leu ou se não há recibo). */
+    numeroRecibo: text(),
+    retificadora: boolean(),
+    transmitidaEm: timestamp({ withTimezone: true }),
+    /** Total dos débitos apurados no mês. */
+    debitosApurados: numeric({ precision: 15, scale: 2, mode: "number" }),
+    /** Total do saldo a pagar (o que vira guia). */
+    saldoPagar: numeric({ precision: 15, scale: 2, mode: "number" }),
+    /** { tributos: [{ tributo, debito, saldo }] (só os não zerados), origens: ["eSocial", ...] } */
+    detalhe: jsonb(),
     consultadoEm: sincronizadoEm(),
   },
   (t) => [primaryKey({ columns: [t.cliente, t.periodo] })],
@@ -735,6 +746,8 @@ export const tipoGuia = pgEnum("tipo_guia", [
   "parcelamento_simples",
   "parcelamento_mei",
   "dctfweb",
+  /** GFD do FGTS Digital (portal, sem API); o tipo da guia (Mensal...) fica em `detalhe`. */
+  "fgts",
 ]);
 export const origemGuia = pgEnum("origem_guia", ["painel", "envio"]);
 
@@ -787,6 +800,45 @@ export const guias = pgTable(
 export type GuiaLinha = typeof guias.$inferSelect;
 export type NovaGuia = typeof guias.$inferInsert;
 
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+/**
+ * PDF guardado de uma guia. Só para as emitidas fora do pedido (FGTS: o robô roda no worker
+ * e o painel baixa depois); as do SERPRO saem na hora e não ficam guardadas.
+ */
+export const guiasPdf = pgTable("guias_pdf", {
+  guiaId: integer()
+    .primaryKey()
+    .references(() => guias.id, { onDelete: "cascade" }),
+  pdf: bytea().notNull(),
+});
+
+/**
+ * Pedido de emissão das guias do FGTS Digital (painel → fila `fgts-guias` → worker). As
+ * linhas do resultado (sem o PDF; o PDF fica em `guias_pdf`) vão em `linhas`.
+ */
+export const fgtsEmissoes = pgTable(
+  "fgts_emissoes",
+  {
+    id: serial().primaryKey(),
+    cliente: documento()
+      .notNull()
+      .references(() => clientes.cnpj),
+    /** AAAA-MM */
+    competencia: char({ length: 7 }).notNull(),
+    status: statusSync().notNull().default("na_fila"),
+    /** Linhas do resultado (status, tipo, vencimento, valor, via, guiaId...). */
+    linhas: jsonb(),
+    erro: text(),
+    pedidoPor: integer().references(() => usuarios.id),
+    pedidoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    terminadoEm: timestamp({ withTimezone: true }),
+  },
+  (t) => [index("fgts_emissoes_cliente_idx").on(t.cliente, t.pedidoEm)],
+);
+
+export type FgtsEmissaoLinha = typeof fgtsEmissoes.$inferSelect;
+
 /**
  * Certificados digitais (A1, .pfx). O arquivo e a senha só entram aqui cifrados pelo KMS
  * do Infisical (`kms_key_id` = chave usada); o banco nunca vê o .pfx nem a senha em claro.
@@ -832,3 +884,37 @@ export const certificadosDigitais = pgTable(
 );
 
 export type CertificadoDigitalLinha = typeof certificadosDigitais.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Certidão federal (RFB/PGFN) pela Consulta CND do SERPRO: uma linha por consulta
+// ---------------------------------------------------------------------------
+
+export const situacaoCnd = pgEnum("situacao_cnd", [
+  "emitida",
+  "nao_emitida",
+  "impeditiva",
+  "nao_cadastrado",
+]);
+
+export const cndFederais = pgTable(
+  "cnd_federais",
+  {
+    id: serial().primaryKey(),
+    cliente: documento()
+      .notNull()
+      .references(() => clientes.cnpj),
+    situacao: situacaoCnd().notNull(),
+    /** Status da Consulta CND (1 encontrada, 2 emitida, 3, 4, 8). */
+    status: integer().notNull(),
+    mensagem: text(),
+    /** negativa | positiva_efeito_negativa (só quando emitida). */
+    tipo: text(),
+    codigoControle: text(),
+    emitidaEm: timestamp(),
+    validaAte: date(),
+    /** PDF da certidão (pública; ~80 KB). */
+    pdf: bytea(),
+    consultadaEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("cnd_federais_cliente_idx").on(t.cliente, t.consultadaEm)],
+);

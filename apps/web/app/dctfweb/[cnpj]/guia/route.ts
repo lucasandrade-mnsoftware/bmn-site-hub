@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 
 import { repassarApi } from "@/lib/api";
 
-/** POST { periodo: "AAAA-MM" } → PDF da guia da DCTFWeb (emissão cobrada no Integra). */
+/** POST { periodo: "AAAA-MM" } → recibo e guia da DCTFWeb em base64 (cobrados no Integra). */
 export async function POST(req: NextRequest, ctx: RouteContext<"/dctfweb/[cnpj]/guia">) {
   const { cnpj } = await ctx.params;
   const corpo = (await req.json().catch(() => null)) as { periodo?: unknown } | null;

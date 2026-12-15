@@ -158,7 +158,11 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
 - **DCTFWeb previdenciária** (`src/dctfweb.ts`; formato confirmado no trial, contribuinte `00000000000000`, mês 2027-11):
   `consultarReciboDctfweb` (CONSRECIBO32, Consultar) e `gerarGuiaDctfweb` (GERARGUIA31, Emitir; vinda do eSocial é o
   DAE, que inclui o FGTS), `dados: { categoria: "GERAL_MENSAL", anoPA, mesPA }`. A API **só devolve PDF**: sem valores
-  nem vencimento em campos (o XML, CONSXMLDECLARACAO38, o trial recusa). Recibo existir = mês declarado
+  nem vencimento em campos (o XML, CONSXMLDECLARACAO38, o trial recusa). Da **guia**, número, vencimento, pagar até e
+  valores saem do texto do PDF (`lerPdfGuiaDctfweb` em `dctfweb-pdf.ts`, unpdf, regras fixas; principal/multa/juros pela
+  soma da composição conferida com o total; falhou = nulos e a guia sai igual). Do **recibo**, débitos apurados, saldo a
+  pagar, tributos, retificadora, nº e data da transmissão (`lerPdfReciboDctfweb`) vão para `dctfweb_meses`. "Gerar guia"
+  consulta o recibo antes (sem recibo não emite) e pula essa consulta se o mês já está declarado. Recibo existir = mês declarado
   (`dctfweb_meses`, `gravarMesDctfweb`). Declaração mais recente aberta e não transmitida: HTTP 400
   `...-DCTFWEB-MG10` "Em Andamento" (visto em produção; `ehDeclaracaoEmAndamento`), gravado com o aviso padrão
   `AVISO_DCTFWEB_EM_ANDAMENTO` → situação `em_andamento` (`situacaoMesDctfweb`, shared). Cliente sem procuração no
@@ -166,9 +170,33 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   `sem_procuracao` (também reconhece o texto cru gravado antes). Recusa da Receita sai como **422**, não 502
   (`responderErroIntegra`): proxies tratam 502 como "servidor fora" e a mensagem não chegava à tela. Nunca transmite (TRANSDECLARACAO310 não é usado). Painel: Guias → DCTFWeb
   (`/dctfweb`: clientes com "Tem funcionários"; `/dctfweb/[cnpj]`: Recibo e Gerar guia, cobrados). Sincronização do
-  cadastro: recibo do **mês anterior** para quem tem funcionários, paralelo à cascata. O **MIT** (IRPJ, CSLL, PIS,
+  cadastro: recibos dos **12 meses anteriores** (um por mês; para em erro temporário ou sem procuração) para quem tem funcionários, paralelo à cascata. O **MIT** (IRPJ, CSLL, PIS,
   COFINS do Presumido/Real) fica para a próxima etapa; a guia em andamento (GERARGUIAANDAMENTO313) não foi incluída.
-- FGTS Digital não tem API oficial (só o portal); fica para depois.
+- **FGTS Digital (GFD)**: não há API (nem no SERPRO); `apps/ingest/src/fgts/` usa **Playwright** headless no portal.
+  `emitirGuiasFgts(deps, cnpjs, "MM/AAAA")` devolve uma linha por guia (cnpj, razão social, competência, tipo,
+  vencimento, valor, PDF, `via` PROCURACAO|ECNPJ, status EMITIDA | SEM DEBITO | SEM PROCURACAO | CERTIFICADO VENCIDO |
+  LOGIN BLOQUEADO | ERRO). Login gov.br pelo `.pfx` no contexto (`clientCertificates`, origem
+  `certificado.sso.acesso.gov.br`; PFX antigo RC2/3DES vira PEM em memória com node-forge, `prepararCertificado`).
+  Certificado do escritório primeiro (Trocar Perfil → Procurador); se a troca falhar, o e-CNPJ da empresa em contexto
+  separado. Só role/label/texto (ids mudam). CAPTCHA = LOGIN BLOQUEADO (não contorna). SEM DEBITO só com a frase
+  explícita; sessão que cai loga de novo (até 2x). Guia já registrada em `guias` (tipo `fgts`, `detalhe.tipoGuia`, mesmo
+  vencimento) não é reemitida. PDF por download, aba (http/blob) ou embutido (`emitirBloco`, validado com `%PDF`;
+  simulado localmente nos três casos). Erro: screenshot + HTML em `fgts-guias/evidencias` (fora do git, dados de
+  clientes). Comando: `pnpm --filter @zen/ingest fgts:guias --cnpj <CNPJ> --competencia MM/AAAA` (precisa do Chromium:
+  `pnpm --filter @zen/ingest exec playwright install chromium`). **Painel**: Guias → FGTS (`/fgts`, `/fgts/[cnpj]`):
+  `POST /fgts/:cnpj/emitir` só grava em `fgts_emissoes` (na_fila) e publica na fila `fgts-guias` (pg-boss, sem nova
+  tentativa); o **worker** roda o robô (`processarPedidoFgts`), grava as linhas e guarda cada PDF em `guias_pdf`
+  (só o FGTS guarda PDF: sai depois, no worker); o painel atualiza sozinho a cada 5 s e baixa por
+  `GET /fgts/guias/:id/pdf`. **Navegador**: serviço próprio no Easypanel com a imagem oficial do Playwright **na mesma
+  versão** (1.65.1) rodando `run-server`, só na rede interna; o worker conecta por `PLAYWRIGHT_WS`
+  (`chromium.connect`; o browserless/CDP não serve: não aceita `clientCertificates`). Sem `PLAYWRIGHT_WS`, abre o
+  Chromium local. O `Dockerfile` da api/worker não leva navegador.
+- **Certidão federal** (`src/cnd.ts`, Consulta CND do SERPRO; produto separado do Integra, OAuth com
+  `CND_CONSUMER_KEY`/`SECRET`, sem certificado nem procuração; `CND_AMBIENTE=trial` = demonstração pública, CNPJs
+  `00000000000001` a `...03`). Formato confirmado no trial (15/12/2026): status 1/2 emitida, 3 não emitida, 4 impeditiva,
+  7 = repetir com a `Chave`, 5/6 = tentar de novo. Na sincronização do **cadastro** (1 consulta, cobrada; independe do
+  regime) grava em `cnd_federais` com o PDF; ficha do cliente mostra situação, validade e "Baixar PDF". A tela
+  /certidoes (dados de exemplo) foi removida, assim como a Visão geral.
 - Tarefas (agenda do escritório, no estilo do Tareffa): `/tarefas` e `/tarefas/configurar`.
   Regras puras em `shared/src/tarefas.ts` (prazo = dia X, N meses após a competência,
   sem ajuste de feriado; trimestral nos meses 3/6/9/12; anual no mês configurado).
@@ -227,7 +255,7 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   `shared/src/filas.ts`). O worker do ingest pega o pedido, traz cadastro (só vazios) e notas
   desde 1º/jan do ano anterior (`sincronizarCliente`) e marca `ok`/`falhou`. Na sincronização do **cadastro** (não no botão) o worker também consulta, pelo
   Integra (cobrado), em **cascata que para no primeiro grupo** (`sincronizarIntegraCliente` em `integra-cliente.ts`):
-  presumido/real/outro não consulta nada; Simples ou em branco consulta o PGDAS-D e, se achar declaração, só os 4
+  presumido/real/outro não consulta nada; Simples ou em branco consulta o PGDAS-D (ano atual e anterior, cobrindo 12 meses) e, se achar declaração, só os 4
   parcelamentos do Simples (o MEI fica `pulado`); senão (ou regime MEI) consulta a dívida ativa do MEI (5 anos) e os 4
   parcelamentos do MEI; se não for nenhum dos dois, `fora` (passa direto). Erro temporário interrompe a cascata.
   Risco aceito: ex-MEI que virou Simples não tem os parcelamentos antigos do MEI consultados. A API só publica:
@@ -305,6 +333,7 @@ pnpm --filter @zen/ingest sync:parcelamentos --cnpj <CNPJ> [--sistema PARCSN] # 
 pnpm --filter @zen/ingest sync:parcelamentos --trial   # demonstração do SERPRO, sem contrato
 pnpm --filter @zen/ingest worker                # só o worker das filas (cliente novo → Zen; guias dia 10)
 pnpm --filter @zen/ingest envio:guias [--cnpj <CNPJ>] [--mes AAAA-MM]  # manda as guias do mês agora
+pnpm --filter @zen/ingest fgts:guias --cnpj <CNPJ> --competencia MM/AAAA  # emite as GFD do FGTS Digital (Playwright)
 pnpm --filter @zen/ingest sync:clientes --cnpj <CNPJ>   # Zen → clientes (só preenche campos vazios)
 pnpm --filter @zen/ingest sync:notas [--cnpj <CNPJ>] [--inicio AAAA-MM-DD] [--fim ...] [--modelo nfe|nfce|cte|nfse]  # Q-Drive → banco
 pnpm --filter @zen/ingest sync:simples --cnpj <CNPJ> [--ano 2026]  # PGDAS-D → banco (1 consulta/ano)

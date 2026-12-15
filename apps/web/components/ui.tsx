@@ -133,13 +133,3 @@ export function Etiqueta({ children }: { children: ReactNode }) {
     </span>
   );
 }
-
-/** Aviso fixo enquanto o dashboard mostra dados de exemplo. */
-export function AvisoExemplo() {
-  return (
-    <p className="mb-6 rounded-xl border border-dashed border-turquesa/50 bg-turquesa-suave/60 px-4 py-2.5 text-sm text-oceano">
-      <strong className="font-semibold">Dados de exemplo.</strong> Empresas e valores fictícios, até
-      a API do painel ser conectada.
-    </p>
-  );
-}

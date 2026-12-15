@@ -68,13 +68,13 @@ const fila = await criarFilaPgBoss(DATABASE_URL).catch((e) => {
   console.warn(`Fila de sincronização desligada: ${(e as Error).message}`);
   return null;
 });
-console.warn("Infisical não configurado (INFISICAL_*): upload de certificados desligado.");
 const app = criarServidor(db, {
   log: true,
   integra: integra ?? undefined,
   // BrasilAPI recusa (403) IPs de datacenter: a Minha Receita (mesma base) fica de reserva.
   fonteCnpj: fonteComReserva(fonteBrasilApi(), fonteMinhaReceita()),
   fila: fila?.fila,
+  filaFgts: fila?.filaFgts,
   cofre,
   // Login obrigatório em toda rota (menos /saude e /auth/entrar).
   sessao: validadorDeSessao(db),

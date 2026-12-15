@@ -17,6 +17,8 @@ const PERMITIDOS = new Set([
   "certificados",
   // Só admin (a API confere e responde 403 para colaborador).
   "usuarios",
+  // FGTS: só publica o pedido na fila (o robô roda no worker).
+  "fgts",
 ]);
 
 async function repassar(req: NextRequest, ctx: RouteContext<"/painel-api/[...caminho]">) {

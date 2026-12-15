@@ -99,6 +99,34 @@
       "when": 1796912624086,
       "tag": "0013_dctfweb",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796993190402,
+      "tag": "0014_guias_fgts",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796994417843,
+      "tag": "0015_fgts_emissoes",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796999202686,
+      "tag": "0016_dctfweb_recibo_valores",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797355183669,
+      "tag": "0017_cnd_federais",
+      "breakpoints": true
     }
   ]
 }

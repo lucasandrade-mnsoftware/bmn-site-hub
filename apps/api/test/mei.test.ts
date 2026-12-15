@@ -52,3 +52,21 @@ describe("POST /dctfweb/:cnpj/recibo e /guia", () => {
     }
   });
 });
+
+describe("POST /fgts/:cnpj/emitir", () => {
+  it("sem fila do worker: 503; competência fora do formato: 400 (sem tocar no banco)", async () => {
+    const app = criarServidor(semBanco);
+    const ok = await app.inject({
+      method: "POST",
+      url: "/fgts/11222333000181/emitir",
+      payload: { competencia: "2026-11" },
+    });
+    assert.equal(ok.statusCode, 503);
+    const ruim = await app.inject({
+      method: "POST",
+      url: "/fgts/11222333000181/emitir",
+      payload: { competencia: "11/2026" },
+    });
+    assert.equal(ruim.statusCode, 400);
+  });
+});

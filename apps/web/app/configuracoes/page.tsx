@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { FormCertificado } from "@/components/form-certificado";
+import { FormCliente } from "@/components/form-cliente";
 import { GestaoUsuarios } from "@/components/gestao-usuarios";
 import { CabecalhoPagina, Cartao } from "@/components/ui";
 import { ValidadeCertificado } from "@/components/validade-certificado";
 import { usuarioAtual } from "@/lib/api";
-import { listarCertificados, listarUsuariosPainel } from "@/lib/dados";
+import { listarCertificados, listarEquipe, listarUsuariosPainel, obterCliente } from "@/lib/dados";
+import { documento } from "@/lib/formatar";
 
 export const metadata: Metadata = { title: "Configurações" };
 
@@ -63,7 +66,71 @@ async function Conteudo() {
         )}
       </Cartao>
       <CertificadoEscritorio certificados={certificados} />
+      <MinhaEmpresa certificados={certificados} />
     </div>
+  );
+}
+
+/**
+ * A empresa do escritório é um cliente como os outros (aparece nas guias pelo regime e por
+ * "Tem funcionários"). Qual é: o CNPJ do certificado do escritório.
+ */
+async function MinhaEmpresa({
+  certificados,
+}: {
+  certificados: Awaited<ReturnType<typeof listarCertificados>> | null;
+}) {
+  const atual = certificados?.find(
+    (c) => c.cliente === null && (c.status === "ativo" || c.status === "vencido"),
+  );
+  const cnpj = atual?.titularDocumento?.length === 14 ? atual.titularDocumento : null;
+  const titulo = "Minha empresa";
+  const descricao =
+    "Os dados do escritório, editados como um cliente: entra nas guias (Simples, MEI, DCTFWeb) pelo regime e por Tem funcionários.";
+  if (!cnpj) {
+    return (
+      <Cartao titulo={titulo} descricao={descricao}>
+        <p className="text-sm text-suave">
+          Envie acima o e-CNPJ do escritório: é por ele que o painel sabe qual é a sua empresa.
+        </p>
+      </Cartao>
+    );
+  }
+  const [cliente, equipe] = await Promise.all([
+    obterCliente(cnpj).catch((e: unknown) => {
+      unstable_rethrow(e);
+      return undefined;
+    }),
+    listarEquipe().catch((e: unknown) => {
+      unstable_rethrow(e);
+      return [];
+    }),
+  ]);
+  return (
+    <Cartao titulo={titulo} descricao={descricao}>
+      {cliente === undefined ? (
+        <p className="text-sm text-critico">Não foi possível carregar os dados da empresa.</p>
+      ) : cliente === null ? (
+        <div className="space-y-3">
+          <p className="text-sm text-suave">
+            {documento(cnpj)} ainda não está no cadastro. Busque os dados e salve: a empresa passa a
+            aparecer nas guias e é sincronizada como um cliente novo.
+          </p>
+          <FormCliente modo="novo" equipe={equipe} cnpjInicial={cnpj} />
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-xs text-suave">
+            Também na{" "}
+            <Link href={`/clientes/${cnpj}`} className="text-turquesa hover:underline">
+              ficha do cliente
+            </Link>
+            .
+          </p>
+          <FormCliente modo="editar" cliente={cliente} equipe={equipe} />
+        </div>
+      )}
+    </Cartao>
   );
 }
 

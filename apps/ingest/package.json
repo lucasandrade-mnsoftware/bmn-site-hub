@@ -14,7 +14,8 @@
     "worker": "node --env-file-if-exists=../../.env src/worker.ts",
     "envio:guias": "node --env-file-if-exists=../../.env src/envio-guias-cli.ts",
     "envio:teste": "node --env-file-if-exists=../../.env src/envio-teste.ts",
-    "dev": "node --env-file-if-exists=../../.env --watch src/worker.ts"
+    "dev": "node --env-file-if-exists=../../.env --watch src/worker.ts",
+    "fgts:guias": "node --env-file-if-exists=../../.env src/fgts-guias-cli.ts"
   },
   "dependencies": {
     "@opentelemetry/api": "catalog:",
@@ -23,10 +24,13 @@
     "@zen/shared": "workspace:*",
     "@zen/zen-client": "workspace:*",
     "drizzle-orm": "catalog:",
-    "pg-boss": "catalog:"
+    "node-forge": "1.4.3",
+    "pg-boss": "catalog:",
+    "playwright": "1.65.1"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@types/node-forge": "1.3.14",
     "typescript": "catalog:"
   }
 }

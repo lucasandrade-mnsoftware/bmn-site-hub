@@ -121,7 +121,11 @@ async function lerErro(r: Response): Promise<string> {
 }
 
 type Props =
-  | { modo: "novo"; equipe: Colaborador[] }
+  | {
+      modo: "novo";
+      equipe: Colaborador[] /** CNPJ já preenchido (ex.: a empresa do escritório). */;
+      cnpjInicial?: string;
+    }
   | { modo: "editar"; equipe: Colaborador[]; cliente: ClienteCadastro };
 
 /**
@@ -131,7 +135,13 @@ type Props =
 export function FormCliente(props: Props) {
   const router = useRouter();
   const original = props.modo === "editar" ? props.cliente : null;
-  const [cnpj, setCnpj] = useState(original ? documento(original.cnpj) : "");
+  const [cnpj, setCnpj] = useState(
+    original
+      ? documento(original.cnpj)
+      : props.modo === "novo" && props.cnpjInicial
+        ? documento(props.cnpjInicial)
+        : "",
+  );
   const [form, setForm] = useState<Form>(() => paraForm(original));
   const [consulta, setConsulta] = useState<ConsultaCnpj | null>(null);
   const [alterados, setAlterados] = useState<Set<CampoTexto>>(new Set());

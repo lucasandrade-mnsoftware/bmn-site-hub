@@ -1,14 +1,17 @@
-import { type Db, gravarMesDctfweb, registrarGuia } from "@zen/db";
+import { type Db, gravarMesDctfweb, mesDctfwebDeclarado, registrarGuia } from "@zen/db";
 import {
   type ClienteIntegra,
   consultarReciboDctfweb,
   ehDeclaracaoEmAndamento,
   ehSemProcuracao,
   gerarGuiaDctfweb,
+  lerPdfGuiaDctfweb,
+  lerPdfReciboDctfweb,
 } from "@zen/dfe-client";
 import {
   AVISO_DCTFWEB_EM_ANDAMENTO,
   AVISO_DCTFWEB_SEM_PROCURACAO,
+  type GuiaComReciboDctfweb,
   limparCnpj,
   validarCnpj,
 } from "@zen/shared";
@@ -83,7 +86,14 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
           await gravarMesDctfweb(db, alvo.cnpj, periodo, false, aviso);
           return erro(res, 422, { erro: aviso ?? "Não há recibo da DCTFWeb deste mês." });
         }
-        await gravarMesDctfweb(db, alvo.cnpj, periodo, true, null);
+        await gravarMesDctfweb(
+          db,
+          alvo.cnpj,
+          periodo,
+          true,
+          null,
+          await lerPdfReciboDctfweb(r.pdf),
+        );
         return enviarPdf(res, `recibo-dctfweb-${alvo.cnpj}-${periodo}.pdf`, r.pdf);
       } catch (e) {
         // Declaração aberta e não transmitida: sem recibo nem guia. Registra o mês assim.
@@ -109,6 +119,29 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
       if (!alvo) return res;
       const { periodo } = req.body;
       try {
+        // Primeiro o recibo: sem ele o mês não foi declarado e a guia nem é pedida (não
+        // gasta a emissão). Com ele, o mês fica como declarado e os dois PDFs voltam juntos.
+        // Mês com recibo já gravado: não consulta de novo (é cobrado) e volta só a guia.
+        let reciboPdf: Buffer | null = null;
+        if (!(await mesDctfwebDeclarado(db, alvo.cnpj, periodo))) {
+          const recibo = await consultarReciboDctfweb(alvo.integra, alvo.cnpj, periodo);
+          if (!recibo.pdf) {
+            const aviso = recibo.avisos.map((a) => a.texto).join(" ") || null;
+            await gravarMesDctfweb(db, alvo.cnpj, periodo, false, aviso);
+            return erro(res, 422, {
+              erro: `Sem recibo da DCTFWeb deste mês (não declarada): a guia não foi gerada.${aviso ? ` ${aviso}` : ""}`,
+            });
+          }
+          await gravarMesDctfweb(
+            db,
+            alvo.cnpj,
+            periodo,
+            true,
+            null,
+            await lerPdfReciboDctfweb(recibo.pdf),
+          );
+          reciboPdf = recibo.pdf;
+        }
         const r = await gerarGuiaDctfweb(alvo.integra, alvo.cnpj, periodo);
         if (!r.pdf) {
           return erro(res, 422, {
@@ -117,17 +150,36 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
               "A Receita não emitiu a guia: a declaração do mês foi transmitida?",
           });
         }
-        // A API só devolve o PDF: número, vencimento e valores ficam nulos.
+        // A API só devolve o PDF: número, vencimento e valores saem do texto dele. Se a
+        // leitura falhar (layout novo), ficam nulos e a guia sai do mesmo jeito.
+        const lido = await lerPdfGuiaDctfweb(r.pdf);
         await registrarGuia(db, {
           cliente: alvo.cnpj,
           tipo: "dctfweb",
           periodo,
+          numeroDocumento: lido?.numeroDocumento ?? null,
+          vencimento: lido?.vencimento ?? null,
+          pagarAte: lido?.pagarAte ?? null,
+          // Só os valores lidos (os que não se acharam ficam fora e viram null no banco).
+          valores: lido
+            ? Object.fromEntries(
+                (["principal", "multa", "juros", "total"] as const).flatMap((k) =>
+                  lido[k] === null ? [] : [[k, lido[k]]],
+                ),
+              )
+            : null,
+          detalhe:
+            lido && (lido.reciboDeclaracao || lido.itens.length > 0)
+              ? { reciboDeclaracao: lido.reciboDeclaracao, itens: lido.itens }
+              : null,
           origem: "painel",
           geradoPor: req.usuario?.id ?? null,
         });
-        // Se emitiu a guia, a declaração existe.
-        await gravarMesDctfweb(db, alvo.cnpj, periodo, true, null);
-        return enviarPdf(res, `guia-dctfweb-${alvo.cnpj}-${periodo}.pdf`, r.pdf);
+        // Os dois PDFs juntos (o painel baixa os dois).
+        return res.header("Cache-Control", "no-store").send({
+          recibo: reciboPdf ? reciboPdf.toString("base64") : null,
+          guia: r.pdf.toString("base64"),
+        } satisfies GuiaComReciboDctfweb);
       } catch (e) {
         // Declaração aberta e não transmitida: sem recibo nem guia. Registra o mês assim.
         if (ehDeclaracaoEmAndamento(e)) {

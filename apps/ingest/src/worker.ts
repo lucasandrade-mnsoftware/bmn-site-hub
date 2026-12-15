@@ -12,22 +12,31 @@
  * Usa ZEN_URL, ZEN_TOKEN e DATABASE_URL do .env; para o envio, INTEGRA_*, EVOLUTION_* e
  * ENVIO_GUIAS_MODO (sem "real", tudo vai para EVOLUTION_NUMERO_ENSAIO). No console, só contagens e CNPJ mascarado.
  */
-import { createDb } from "@zen/db";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createDb, fgtsEmissoes } from "@zen/db";
+import { configCnd, configCofre, criarCnd, criarCofreInfisical } from "@zen/dfe-client";
 import {
   DIA_ENVIO_GUIAS_PADRAO,
   diaEnvioGuias,
   FILA_AGENDA_ENVIO_GUIAS,
   FILA_ENVIO_GUIA,
+  FILA_FGTS,
   FILA_SYNC_CLIENTE,
   lerDiaEnvioGuias,
   type PedidoEnvioGuia,
+  type PedidoFgts,
   type PedidoSyncCliente,
 } from "@zen/shared";
 import { createZen } from "@zen/zen-client";
+import { eq } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
+import { chromium } from "playwright";
 import { rotuloCnpj } from "./cadastro-zen.ts";
 import { configurarEnvio, configurarIntegra, pausaEntreEnvios } from "./config-envio.ts";
 import { enviarGuia, pedidosDoMes } from "./envio-guias.ts";
+import { emitirGuiasFgts } from "./fgts/emitir.ts";
+import { processarPedidoFgts } from "./fgts/pedido.ts";
 import { sincronizarCliente } from "./sincronizar-cliente.ts";
 
 const { ZEN_URL, ZEN_TOKEN, DATABASE_URL } = process.env;
@@ -47,6 +56,15 @@ const zen = createZen(configZen);
 const integraSync = await configurarIntegra(process.env, db);
 if (!integraSync.ok) {
   console.warn(`[fila] Simples e parcelamentos fora da sincronização: ${integraSync.motivo}.`);
+}
+
+// Consulta CND do SERPRO (certidão federal no cadastro). Sem CND_*, fica de fora.
+const configDaCnd = configCnd(process.env);
+const cnd = configDaCnd ? criarCnd(configDaCnd) : undefined;
+if (!configDaCnd) {
+  console.warn("[fila] Certidão federal fora da sincronização: faltam CND_CONSUMER_KEY/SECRET.");
+} else if (configDaCnd.ambiente === "trial") {
+  console.warn("[fila] Consulta CND em demonstração (CND_AMBIENTE=trial): só CNPJs de teste.");
 }
 
 const boss = new PgBoss(DATABASE_URL);
@@ -71,6 +89,7 @@ await boss.work<PedidoSyncCliente>(FILA_SYNC_CLIENTE, { batchSize: 1 }, async (j
         configZen,
         hoje: hojeRecife(),
         integra: integraSync.ok ? integraSync.integra : undefined,
+        cnd,
       },
       job.data,
     );
@@ -82,11 +101,66 @@ await boss.work<PedidoSyncCliente>(FILA_SYNC_CLIENTE, { batchSize: 1 }, async (j
         `(${r.mei?.dividas ?? 0} dívida(s)); parcelamentos ${r.parcelamentos?.situacao}` +
         `${r.parcelamentos?.grupo ? ` ${r.parcelamentos.grupo}` : ""} ` +
         `(${r.parcelamentos?.ativos ?? 0} ativo(s)); DCTFWeb ${r.dctfweb?.situacao}` +
-        `${r.dctfweb?.periodo ? ` ${r.dctfweb.periodo} ${r.dctfweb.declarada ? "declarada" : r.dctfweb.emAndamento ? "em andamento" : "sem recibo"}` : ""}.`,
+        `${r.dctfweb?.periodo ? ` ${r.dctfweb.periodo} ${r.dctfweb.declarada ? "declarada" : r.dctfweb.emAndamento ? "em andamento" : "sem recibo"}` : ""}` +
+        `${r.cnd ? ` CND federal ${r.cnd.situacao}${r.cnd.validaAte ? ` até ${r.cnd.validaAte}` : ""};` : ""}` +
+        `${r.dctfweb?.meses ? ` (${r.dctfweb.declarados ?? 0}/${r.dctfweb.meses} meses declarados)` : ""}.`,
     );
   }
 });
 console.log("[fila] Worker esperando pedidos de sincronização de clientes.");
+
+// ----- FGTS Digital: robô no portal (Playwright + Chromium), um pedido por vez
+const configDoCofreFgts = configCofre(process.env);
+// Navegador: serviço próprio no Easypanel (imagem do Playwright, mesma versão, run-server),
+// em PLAYWRIGHT_WS (ws://bmn-dashboard_navegador:3000/). Sem ela, abre o Chromium local.
+const { PLAYWRIGHT_WS } = process.env;
+const abrirNavegadorFgts = PLAYWRIGHT_WS ? () => chromium.connect(PLAYWRIGHT_WS) : undefined;
+console.log(
+  `[fgts] Navegador do robô: ${PLAYWRIGHT_WS ? "serviço remoto (PLAYWRIGHT_WS)" : "Chromium local"}.`,
+);
+if (!(await boss.getQueue(FILA_FGTS))) {
+  await boss.createQueue(FILA_FGTS, { policy: "short", retryLimit: 0 });
+}
+await boss.work<PedidoFgts>(FILA_FGTS, { batchSize: 1 }, async (jobs) => {
+  for (const job of jobs) {
+    const rotulo = `${rotuloCnpj(job.data.cnpj)} ${job.data.competencia}`;
+    if (!configDoCofreFgts) {
+      await marcarEmissaoSemCofre(job.data.emissaoId);
+      console.warn(`[fgts] ${rotulo}: sem INFISICAL_* (certificados), pedido marcado como falhou.`);
+      continue;
+    }
+    console.log(`[fgts] ${rotulo}: emitindo guias.`);
+    const linhas = await processarPedidoFgts(
+      {
+        db,
+        cofre: criarCofreInfisical(configDoCofreFgts),
+        evidencias: join(tmpdir(), "fgts-evidencias"),
+        abrirNavegador: abrirNavegadorFgts,
+        log: (m) => console.log(m),
+      },
+      job.data,
+      emitirGuiasFgts,
+    ).catch((e: unknown) => {
+      console.error(`[fgts] ${rotulo}: falhou (${(e as Error).message.slice(0, 120)}).`);
+      return null;
+    });
+    if (linhas) {
+      console.log(`[fgts] ${rotulo}: pronto (${linhas.map((l) => l.status).join(", ")}).`);
+    }
+  }
+});
+console.log("[fgts] Worker esperando pedidos de emissão das guias do FGTS Digital.");
+
+async function marcarEmissaoSemCofre(id: number) {
+  await db
+    .update(fgtsEmissoes)
+    .set({
+      status: "falhou",
+      erro: "Worker sem INFISICAL_*: não há como ler os certificados.",
+      terminadoEm: new Date(),
+    })
+    .where(eq(fgtsEmissoes.id, id));
+}
 
 // ----- Envio mensal das guias de parcelamento
 const envio = await configurarEnvio(process.env, db);

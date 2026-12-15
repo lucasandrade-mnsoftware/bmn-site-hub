@@ -13,12 +13,10 @@ import {
 } from "react";
 
 import {
-  IconeCertidao,
   IconeChave,
   IconeChevron,
   IconeClientes,
   IconeNota,
-  IconePainel,
   IconeParcelamento,
   IconeSimples,
   IconeTarefas,
@@ -33,9 +31,7 @@ type Grupo = {
 };
 
 const ITENS: (ItemLink | Grupo)[] = [
-  { href: "/", rotulo: "Visão geral", Icone: IconePainel },
   { href: "/tarefas", rotulo: "Tarefas", Icone: IconeTarefas },
-  { href: "/certidoes", rotulo: "Certidões", Icone: IconeCertidao },
   {
     rotulo: "Notas",
     Icone: IconeNota,
@@ -53,6 +49,7 @@ const ITENS: (ItemLink | Grupo)[] = [
       { href: "/simples", rotulo: "Simples Nacional" },
       { href: "/mei", rotulo: "MEI" },
       { href: "/dctfweb", rotulo: "DCTFWeb" },
+      // FGTS (/fgts) fora do menu até resolver o login do gov.br (CAPTCHA no robô).
     ],
   },
   {
