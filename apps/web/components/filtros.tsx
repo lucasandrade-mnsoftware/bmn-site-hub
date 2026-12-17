@@ -23,7 +23,7 @@ export function CampoBusca({
         value={valor}
         onChange={(e) => aoMudar(e.target.value)}
         placeholder={rotulo}
-        className="w-full rounded-full border border-linha bg-white py-2 pr-4 pl-9 text-sm text-tinta placeholder:text-apagado focus:border-turquesa focus:ring-2 focus:ring-turquesa/20 focus:outline-none"
+        className="w-full rounded-full border border-linha bg-(--color-superficie) py-2 pr-4 pl-9 text-sm text-tinta placeholder:text-apagado focus:border-turquesa focus:ring-2 focus:ring-turquesa/20 focus:outline-none"
       />
     </label>
   );
@@ -47,7 +47,7 @@ export function Selecao<T extends string>({
         value={valor}
         onChange={(e) => aoMudar(e.target.value as T)}
         aria-label={rotulo}
-        className="rounded-full border border-linha bg-white py-2 pr-8 pl-4 text-sm text-tinta focus:border-turquesa focus:ring-2 focus:ring-turquesa/20 focus:outline-none"
+        className="rounded-full border border-linha bg-(--color-superficie) py-2 pr-8 pl-4 text-sm text-tinta focus:border-turquesa focus:ring-2 focus:ring-turquesa/20 focus:outline-none"
       >
         {opcoes.map((o) => (
           <option key={o.valor} value={o.valor}>
@@ -82,7 +82,7 @@ export function Abas<T extends string>({
           className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${
             valor === o.valor
               ? "border-marinho bg-marinho text-white"
-              : "border-linha bg-white text-suave hover:border-turquesa hover:text-turquesa"
+              : "border-linha bg-(--color-superficie) text-suave hover:border-turquesa hover:text-turquesa"
           }`}
         >
           {o.rotulo}

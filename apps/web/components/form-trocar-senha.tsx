@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 const campo =
-  "w-full rounded-lg border border-linha bg-white px-3 py-2.5 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
+  "w-full rounded-lg border border-linha bg-(--color-superficie) px-3 py-2.5 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
 
 /** Troca a própria senha: pede a atual, a nova e a repetição. As outras sessões caem. */
 export function FormTrocarSenha() {

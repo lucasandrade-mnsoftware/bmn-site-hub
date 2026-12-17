@@ -18,7 +18,7 @@ import { dataLocal, documento } from "@/lib/formatar";
 import type { ClienteCadastro, Colaborador, ConsultaCnpj, DadosCliente } from "@/lib/tipos";
 
 const campo =
-  "w-full rounded-lg border border-linha bg-white px-3 py-2 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30 disabled:bg-papel disabled:text-suave";
+  "w-full rounded-lg border border-linha bg-(--color-superficie) px-3 py-2 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30 disabled:bg-papel disabled:text-suave";
 const botaoPrimario =
   "rounded-full bg-turquesa px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-oceano-claro disabled:opacity-60";
 const botaoSecundario =

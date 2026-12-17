@@ -45,7 +45,7 @@ export function GraficoFaturamento({ meses }: { meses: FaturamentoNotasMes[] }) 
             aria-pressed={fonte === "notas"}
             onClick={() => setFonte("notas")}
             className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
-              fonte === "notas" ? "bg-white text-tinta shadow-sm" : "text-suave"
+              fonte === "notas" ? "bg-(--color-superficie) text-tinta shadow-sm" : "text-suave"
             }`}
           >
             Notas fiscais
@@ -125,7 +125,7 @@ export function GraficoFaturamento({ meses }: { meses: FaturamentoNotasMes[] }) 
                     </span>
                   )}
                   {ativo === i && (
-                    <div className="pointer-events-none absolute bottom-full z-10 mb-2 w-max rounded-xl border border-linha bg-white px-3 py-2 text-xs shadow-md">
+                    <div className="pointer-events-none absolute bottom-full z-10 mb-2 w-max rounded-xl border border-linha bg-(--color-superficie) px-3 py-2 text-xs shadow-md">
                       <p className="mb-1 font-semibold text-tinta">{mesLongo(m.mes)}</p>
                       {(
                         [

@@ -16,7 +16,9 @@ export function CabecalhoPagina({
   return (
     <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-marinho sm:text-3xl">{titulo}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-(--color-titulo) sm:text-3xl">
+          {titulo}
+        </h1>
         {descricao && <p className="mt-1.5 text-sm text-suave">{descricao}</p>}
       </div>
       {acoes}
@@ -39,7 +41,7 @@ export function Cartao({
 }) {
   return (
     <section
-      className={`rounded-2xl border border-linha bg-white p-5 shadow-sm sm:p-6 ${className}`}
+      className={`rounded-2xl border border-linha bg-(--color-superficie) p-5 shadow-sm sm:p-6 ${className}`}
     >
       {titulo && (
         <div className="mb-5 flex items-start justify-between gap-4">
@@ -76,7 +78,7 @@ export function Indicador({
   tom?: keyof typeof TOM_INDICADOR;
 }) {
   return (
-    <div className="rounded-2xl border border-linha bg-white p-5 shadow-sm">
+    <div className="rounded-2xl border border-linha bg-(--color-superficie) p-5 shadow-sm">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-medium text-suave">{rotulo}</p>
         <span className={`grid size-9 place-items-center rounded-full ${TOM_INDICADOR[tom]}`}>

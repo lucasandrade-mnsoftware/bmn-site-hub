@@ -41,3 +41,20 @@ export async function pdfCndFederal(db: Db, cliente: string, id: number): Promis
     .where(and(eq(cndFederais.id, id), eq(cndFederais.cliente, cliente)));
   return l?.pdf ?? null;
 }
+
+/**
+ * Clientes ativos cuja certidão mais recente está emitida e vence até `ate` (AAAA-MM-DD,
+ * inclusive): os que a renovação automática consulta de novo.
+ */
+export async function clientesCndARenovar(db: Db, ate: string): Promise<string[]> {
+  const linhas = await db.execute<{ cliente: string }>(sql`
+    select u.cliente from (
+      select distinct on (cliente) cliente, situacao, valida_ate
+      from ${cndFederais}
+      order by cliente, consultada_em desc
+    ) u
+    join clientes c on c.cnpj = u.cliente and c.ativo
+    where u.situacao = 'emitida' and u.valida_ate <= ${ate}
+    order by u.valida_ate`);
+  return linhas.rows.map((l) => l.cliente);
+}

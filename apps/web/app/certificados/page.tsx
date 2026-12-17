@@ -18,7 +18,9 @@ export default function PaginaCertificados() {
         titulo="Certificados digitais"
         descricao="Certificados A1 do escritório e dos clientes. O arquivo e a senha ficam cifrados no Infisical; aqui só aparecem titular e validade."
       />
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-white" />}>
+      <Suspense
+        fallback={<div className="h-64 animate-pulse rounded-2xl bg-(--color-superficie)" />}
+      >
         <Conteudo />
       </Suspense>
     </>

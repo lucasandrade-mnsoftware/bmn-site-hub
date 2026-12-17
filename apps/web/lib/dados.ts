@@ -8,13 +8,14 @@
 import { buscarApi } from "./api";
 import type {
   Atribuicao,
+  CertidaoCliente,
   CertificadoResumo,
-  CndFederal,
   ClienteCadastro,
   ClienteDctfweb,
   ClienteFgts,
   ClienteLista,
   ClienteMei,
+  CndFederal,
   Colaborador,
   DctfwebDoCliente,
   FaturamentoNotas,
@@ -31,6 +32,7 @@ import type {
   SimplesDoCliente,
   SincronizacaoCliente,
   UsuarioPainel,
+  VisaoGeral,
 } from "./tipos";
 
 /** NF-e, NFC-e ou CT-e de um mês (sem mês: o mais recente com notas), do banco via apps/api. */
@@ -104,6 +106,16 @@ export async function listarClientesCadastrados(): Promise<ClienteLista[]> {
 }
 
 /** Última sincronização do cliente com o Zen. null se nunca foi sincronizado. */
+/** Resumo do escritório (dados reais do banco). */
+export async function obterVisaoGeral(): Promise<VisaoGeral> {
+  return buscarApi<VisaoGeral>("/visao-geral");
+}
+
+/** Certidão federal mais recente de cada cliente ativo. */
+export async function listarCertidoesClientes(): Promise<CertidaoCliente[]> {
+  return buscarApi<CertidaoCliente[]>("/certidoes");
+}
+
 /** Certidão federal mais recente do cliente, ou null se nunca consultada. */
 export async function cndFederalCliente(cnpj: string): Promise<CndFederal | null> {
   try {

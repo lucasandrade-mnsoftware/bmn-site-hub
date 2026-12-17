@@ -27,7 +27,9 @@ export default function PaginaFgtsCliente({ params }: Props) {
       >
         ← FGTS
       </Link>
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-white" />}>
+      <Suspense
+        fallback={<div className="h-96 animate-pulse rounded-2xl bg-(--color-superficie)" />}
+      >
         <Conteudo params={params} />
       </Suspense>
     </>

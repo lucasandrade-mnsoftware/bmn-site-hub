@@ -489,7 +489,7 @@ function LinhaTarefa({
                   value={t.status}
                   disabled={salvando}
                   onChange={(e) => salvar({ status: e.target.value as StatusTarefa })}
-                  className="rounded-lg border border-linha bg-white px-3 py-2 text-sm text-tinta"
+                  className="rounded-lg border border-linha bg-(--color-superficie) px-3 py-2 text-sm text-tinta"
                 >
                   {STATUS_TAREFA.map((s) => (
                     <option key={s} value={s}>
@@ -506,7 +506,7 @@ function LinhaTarefa({
                   onChange={(e) =>
                     salvar({ responsavelId: e.target.value ? Number(e.target.value) : null })
                   }
-                  className="rounded-lg border border-linha bg-white px-3 py-2 text-sm text-tinta"
+                  className="rounded-lg border border-linha bg-(--color-superficie) px-3 py-2 text-sm text-tinta"
                 >
                   <option value="">Sem responsável</option>
                   {equipe.map((c) => (
@@ -523,7 +523,7 @@ function LinhaTarefa({
                 value={observacao}
                 onChange={(e) => setObservacao(e.target.value)}
                 rows={2}
-                className="rounded-lg border border-linha bg-white px-3 py-2 text-sm text-tinta"
+                className="rounded-lg border border-linha bg-(--color-superficie) px-3 py-2 text-sm text-tinta"
               />
             </label>
             <div className="flex flex-wrap items-center gap-3">

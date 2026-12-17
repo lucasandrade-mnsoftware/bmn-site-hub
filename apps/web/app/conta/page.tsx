@@ -13,7 +13,9 @@ export default function PaginaConta() {
   return (
     <>
       <CabecalhoPagina titulo="Minha conta" />
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-white" />}>
+      <Suspense
+        fallback={<div className="h-64 animate-pulse rounded-2xl bg-(--color-superficie)" />}
+      >
         <Conteudo />
       </Suspense>
     </>

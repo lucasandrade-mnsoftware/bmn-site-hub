@@ -1,9 +1,10 @@
 import type { Db } from "@zen/db";
-import type { ClienteIntegra, Cofre } from "@zen/dfe-client";
+import type { ClienteCnd, ClienteIntegra, Cofre } from "@zen/dfe-client";
 import Fastify from "fastify";
 import { rotasAutenticacao } from "./routes/autenticacao.ts";
 import { rotasCertificados } from "./routes/certificados.ts";
 import { rotasClientes } from "./routes/clientes.ts";
+import { rotasCnd } from "./routes/cnd.ts";
 import { rotasDctfweb } from "./routes/dctfweb.ts";
 import { rotasFgts } from "./routes/fgts.ts";
 import { rotasMei } from "./routes/mei.ts";
@@ -13,6 +14,7 @@ import { rotasParcelamentos } from "./routes/parcelamentos.ts";
 import { rotasSimples } from "./routes/simples.ts";
 import { rotasTarefas } from "./routes/tarefas.ts";
 import { rotasUsuarios } from "./routes/usuarios.ts";
+import { rotasVisaoGeral } from "./routes/visao-geral.ts";
 import type { ValidarSessao } from "./services/autenticacao.ts";
 import type { FilaFgts, FilaSync } from "./services/fila.ts";
 import type { FonteCnpj } from "./services/receita-cnpj.ts";
@@ -36,6 +38,8 @@ export function criarServidor(
     filaFgts?: FilaFgts;
     sessao?: ValidarSessao;
     cofre?: Cofre;
+    /** Consulta CND do SERPRO (certidão federal). Sem ela, "Consultar agora" responde 503. */
+    cnd?: ClienteCnd;
   } = {},
 ) {
   const app = Fastify({
@@ -57,6 +61,8 @@ export function criarServidor(
   rotasTarefas(app, db);
   rotasClientes(app, db, opcoes.fonteCnpj, opcoes.fila);
   rotasCertificados(app, db, opcoes.cofre);
+  rotasCnd(app, db, opcoes.cnd);
+  rotasVisaoGeral(app, db);
 
   return app;
 }

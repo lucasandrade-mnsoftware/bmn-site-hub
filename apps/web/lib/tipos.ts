@@ -63,6 +63,7 @@ export type {
   AlteracaoTarefa,
   Atribuicao,
   CalculoSimples,
+  CertidaoCliente,
   CertificadoResumo,
   ClienteCadastro,
   ClienteDctfweb,
@@ -86,6 +87,7 @@ export type {
   LinhaFgts,
   MeiDoCliente,
   MesDctfweb,
+  MesNotas,
   MesSimples,
   NfseResumo,
   NotaResumo,
@@ -108,4 +110,5 @@ export type {
   SincronizacaoCliente,
   Tarefa,
   UsuarioPainel,
+  VisaoGeral,
 } from "@zen/shared";

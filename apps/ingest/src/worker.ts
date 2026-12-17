@@ -14,7 +14,7 @@
  */
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createDb, fgtsEmissoes } from "@zen/db";
+import { clientesCndARenovar, createDb, fgtsEmissoes } from "@zen/db";
 import { configCnd, configCofre, criarCnd, criarCofreInfisical } from "@zen/dfe-client";
 import {
   DIA_ENVIO_GUIAS_PADRAO,
@@ -33,6 +33,7 @@ import { eq } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
 import { chromium } from "playwright";
 import { rotuloCnpj } from "./cadastro-zen.ts";
+import { sincronizarCndCliente } from "./cnd-cliente.ts";
 import { configurarEnvio, configurarIntegra, pausaEntreEnvios } from "./config-envio.ts";
 import { enviarGuia, pedidosDoMes } from "./envio-guias.ts";
 import { emitirGuiasFgts } from "./fgts/emitir.ts";
@@ -108,6 +109,31 @@ await boss.work<PedidoSyncCliente>(FILA_SYNC_CLIENTE, { batchSize: 1 }, async (j
   }
 });
 console.log("[fila] Worker esperando pedidos de sincronização de clientes.");
+
+// ----- Certidão federal: renova sozinha as que vencem nos próximos 15 dias (todo dia, 7h)
+const FILA_RENOVA_CND = "renova-cnd";
+const DIAS_ANTES_RENOVAR_CND = 15;
+if (cnd) {
+  if (!(await boss.getQueue(FILA_RENOVA_CND))) {
+    await boss.createQueue(FILA_RENOVA_CND, { policy: "short", retryLimit: 1, retryDelay: 1800 });
+  }
+  await boss.schedule(FILA_RENOVA_CND, "0 7 * * *", null, { tz: "America/Recife" });
+  await boss.work(FILA_RENOVA_CND, async () => {
+    const limite = new Date(`${hojeRecife()}T12:00:00Z`);
+    limite.setUTCDate(limite.getUTCDate() + DIAS_ANTES_RENOVAR_CND);
+    const cnpjs = await clientesCndARenovar(db, limite.toISOString().slice(0, 10));
+    for (const cnpj of cnpjs) {
+      const r = await sincronizarCndCliente(db, cnd, cnpj);
+      console.log(
+        `[cnd] ${rotuloCnpj(cnpj)}: renovada (${r.situacao}${r.validaAte ? ` até ${r.validaAte}` : ""}).`,
+      );
+    }
+    if (cnpjs.length > 0) console.log(`[cnd] ${cnpjs.length} certidão(ões) renovada(s).`);
+  });
+  console.log(
+    `[cnd] Renovação da certidão federal ligada (7h, ${DIAS_ANTES_RENOVAR_CND} dias antes de vencer).`,
+  );
+}
 
 // ----- FGTS Digital: robô no portal (Playwright + Chromium), um pedido por vez
 const configDoCofreFgts = configCofre(process.env);

@@ -7,7 +7,7 @@ import type { ClienteLista } from "@/lib/tipos";
 import { CampoArquivoPfx } from "./campo-arquivo";
 
 const campo =
-  "w-full rounded-lg border border-linha bg-white px-3 py-2.5 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
+  "w-full rounded-lg border border-linha bg-(--color-superficie) px-3 py-2.5 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
 
 /** Arquivo → base64, sem o prefixo "data:...;base64,". */
 function base64(arquivo: File): Promise<string> {

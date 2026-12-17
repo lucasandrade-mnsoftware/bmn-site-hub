@@ -1,22 +1,16 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  type ComponentType,
-  type ReactNode,
-  Suspense,
-  type SVGProps,
-  useId,
-  useState,
-} from "react";
+import { type ComponentType, Suspense, type SVGProps, useId, useState } from "react";
 
 import {
+  IconeCertidao,
   IconeChave,
   IconeChevron,
   IconeClientes,
   IconeNota,
+  IconePainel,
   IconeParcelamento,
   IconeSimples,
   IconeTarefas,
@@ -31,7 +25,9 @@ type Grupo = {
 };
 
 const ITENS: (ItemLink | Grupo)[] = [
+  { href: "/", rotulo: "Visão geral", Icone: IconePainel },
   { href: "/tarefas", rotulo: "Tarefas", Icone: IconeTarefas },
+  { href: "/certidoes", rotulo: "Certidões", Icone: IconeCertidao },
   {
     rotulo: "Notas",
     Icone: IconeNota,
@@ -68,36 +64,21 @@ const ehGrupo = (i: ItemLink | Grupo): i is Grupo => "filhos" in i;
 
 const classeItem = (ativo: boolean) =>
   `flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-    ativo ? "bg-white/12 text-white shadow-sm" : "text-white/70 hover:bg-white/8 hover:text-white"
+    ativo
+      ? "bg-turquesa/20 text-white ring-1 ring-turquesa/40"
+      : "text-white/65 hover:bg-white/6 hover:text-white"
   }`;
 
 /**
- * Navegação: lateral fixa em telas largas, faixa no topo no celular.
- * `configuracoes`: Minha conta e a engrenagem (vem do servidor, que sabe quem está logado).
+ * Navegação (estilo da lateral da HubStrom): lateral fixa abaixo do cabeçalho em telas largas,
+ * faixa rolável no celular. Logo, conta, configurações e Sair ficam no cabeçalho.
  */
-export function BarraLateral({ configuracoes }: { configuracoes?: ReactNode }) {
+export function BarraLateral() {
   return (
-    <aside className="bg-linear-to-b from-marinho to-oceano text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col">
-      <div className="flex items-center justify-between px-5 py-4 lg:block lg:px-6 lg:py-8">
-        <Link href="/" aria-label="Painel BMN — visão geral">
-          {/* Proporção do SVG oficial: 395 × 203 */}
-          <Image
-            src="/logo-bmn-white.svg"
-            alt="BMN Contabilidade Estratégica"
-            width={395}
-            height={203}
-            priority
-            className="h-10 w-auto lg:h-16"
-          />
-        </Link>
-        <p className="text-xs font-medium tracking-wide text-ciano uppercase lg:mt-4">
-          Painel fiscal
-        </p>
-      </div>
-
+    <aside className="border-white/6 bg-[#06283f] text-white lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh-4rem)] lg:w-60 lg:shrink-0 lg:flex-col lg:border-r">
       <nav
         aria-label="Seções do painel"
-        className="rolagem-lateral overflow-x-auto px-3 pb-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-0"
+        className="rolagem-lateral overflow-x-auto px-3 py-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:py-5"
       >
         {/*
           Em rota com parâmetro dinâmico (ex.: /parcelamentos/[cnpj]) o caminho só existe na
@@ -108,18 +89,6 @@ export function BarraLateral({ configuracoes }: { configuracoes?: ReactNode }) {
           <ItensComDestaque />
         </Suspense>
       </nav>
-
-      <div className="flex items-center gap-1 px-3 pb-3 lg:border-t lg:border-white/10 lg:pt-3 lg:pb-0">
-        <form action="/sair" method="post" className="flex-1">
-          <button
-            type="submit"
-            className="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-white/70 transition-colors hover:bg-white/10 hover:text-white"
-          >
-            Sair
-          </button>
-        </form>
-        {configuracoes}
-      </div>
 
       <p className="hidden px-6 py-6 text-xs leading-relaxed text-white/50 lg:block">
         Clareza fiscal para decidir.

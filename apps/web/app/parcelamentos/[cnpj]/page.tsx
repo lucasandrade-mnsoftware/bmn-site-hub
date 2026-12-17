@@ -172,7 +172,7 @@ function CartaoParcelamento({ p, mesAtual }: { p: ParcelamentoDetalhado; mesAtua
           ) : (
             <div className="max-h-96 overflow-y-auto rounded-xl border border-linha">
               <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 bg-white text-xs text-suave">
+                <thead className="sticky top-0 bg-(--color-superficie) text-xs text-suave">
                   <tr className="border-b border-linha">
                     <th scope="col" className="px-4 py-2 font-medium">
                       Parcela
@@ -227,7 +227,7 @@ function CartaoParcelamento({ p, mesAtual }: { p: ParcelamentoDetalhado; mesAtua
           ) : (
             <div className="max-h-96 overflow-y-auto rounded-xl border border-linha">
               <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 bg-white text-xs text-suave">
+                <thead className="sticky top-0 bg-(--color-superficie) text-xs text-suave">
                   <tr className="border-b border-linha">
                     <th scope="col" className="px-4 py-2 font-medium">
                       Competência

@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Entrar" };
 export default function PaginaLogin() {
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-linear-to-b from-marinho to-oceano px-4">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-xl">
+      <div className="w-full max-w-sm rounded-2xl bg-(--color-superficie) p-8 shadow-xl">
         <Image
           src="/logo-bmn-black.svg"
           alt="BMN Contabilidade Estratégica"

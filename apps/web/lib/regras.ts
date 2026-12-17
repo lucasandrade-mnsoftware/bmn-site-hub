@@ -3,7 +3,7 @@
  * Quando o apps/api existir, estas regras devem ir para apps/api/src/services, e o
  * dashboard passa a receber o estado já calculado.
  */
-import type { Certidao, DocumentoFiscal, ParcelamentoResumo } from "./tipos";
+import type { Certidao, CertidaoCliente, DocumentoFiscal, ParcelamentoResumo } from "./tipos";
 
 /** A partir de quantos dias para o vencimento a certidão entra em alerta. */
 export const DIAS_ALERTA = 15;
@@ -27,6 +27,19 @@ export function diasEntre(inicio: string, fim: string): number {
 export function estadoCertidao(c: Certidao, hoje: string): EstadoCertidao {
   if (c.status !== "Regular") return "irregular";
   const dias = diasEntre(hoje, c.dataValidade);
+  if (dias < 0) return "vencida";
+  if (dias <= DIAS_ALERTA) return "vencendo";
+  return "regular";
+}
+
+/**
+ * Estado da certidão federal (Consulta CND): irregular = não emitida (pendência, situação
+ * cadastral ou CNPJ não cadastrado); depois validade como nas outras. null = nunca consultada.
+ */
+export function estadoCnd(cnd: CertidaoCliente["cnd"], hoje: string): EstadoCertidao | null {
+  if (!cnd) return null;
+  if (cnd.situacao !== "emitida" || !cnd.validaAte) return "irregular";
+  const dias = diasEntre(hoje, cnd.validaAte);
   if (dias < 0) return "vencida";
   if (dias <= DIAS_ALERTA) return "vencendo";
   return "regular";

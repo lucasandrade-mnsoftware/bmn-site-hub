@@ -27,7 +27,7 @@ Não crie os outros apps/packages sem pedido explícito.
 ## Regras de import
 
 - `web` → `shared` (o contrato JSON da API fica em `shared/src/contratos.ts`)
-- `api` → `db`, `dfe-client` (só o Integra Contador), `shared`
+- `api` → `db`, `dfe-client` (só Integra Contador e Consulta CND), `shared`
 - `ingest` → `zen-client`, `dfe-client`, `db`, `shared`
 - `zen-client` → `shared`
 - `dfe-client` → `shared`
@@ -195,8 +195,11 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   `CND_CONSUMER_KEY`/`SECRET`, sem certificado nem procuração; `CND_AMBIENTE=trial` = demonstração pública, CNPJs
   `00000000000001` a `...03`). Formato confirmado no trial (15/12/2026): status 1/2 emitida, 3 não emitida, 4 impeditiva,
   7 = repetir com a `Chave`, 5/6 = tentar de novo. Na sincronização do **cadastro** (1 consulta, cobrada; independe do
-  regime) grava em `cnd_federais` com o PDF; ficha do cliente mostra situação, validade e "Baixar PDF". A tela
-  /certidoes (dados de exemplo) foi removida, assim como a Visão geral.
+  regime) grava em `cnd_federais` com o PDF; ficha do cliente mostra situação, validade, "Baixar PDF" e "Consultar
+  agora" (`POST /clientes/:cnpj/cnd`, cobrado; a api também lê `CND_*`). O worker renova sozinho, todo dia às 7h (fila
+  `renova-cnd`), as certidões emitidas de clientes ativos que vencem em até 15 dias (`clientesCndARenovar`). `/certidoes` lista a
+  certidão federal de cada cliente ativo (`GET /certidoes`) e a Visão geral (`/`, `GET /visao-geral`) resume clientes,
+  CND, parcelamentos e notas dos últimos 12 meses (NF-e, NFC-e, CT-e e NFS-e do Zen; prestada = saída), tudo do banco (os dados de exemplo saíram).
 - Tarefas (agenda do escritório, no estilo do Tareffa): `/tarefas` e `/tarefas/configurar`.
   Regras puras em `shared/src/tarefas.ts` (prazo = dia X, N meses após a competência,
   sem ajuste de feriado; trimestral nos meses 3/6/9/12; anual no mês configurado).
@@ -246,7 +249,21 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   TypeScript, snake_case no banco (`casing: "snake_case"`).
 - O `db` não importa o `zen-client`; a conversão dos tipos do Zen para linhas
   do banco é papel do `apps/ingest`.
-- Cadastro de clientes (`/clientes`, `/clientes/novo`, `/clientes/[cnpj]`): **o painel manda**.
+- Cadastro de clientes (`/clientes`, `/clientes/novo`, `/clientes/[cnpj]/opcoes`): **o painel manda**.
+  `/clientes/[cnpj]` é o **painel do cliente** (estilo escuro novo, só nesta tela por enquanto): situação por processo
+  em que ele se enquadra (Simples, MEI, DCTFWeb, parcelamentos, CND, certificado; regras em `apps/web/lib/painel-cliente.ts`),
+  próximos vencimentos, faturamento pelas notas e enquadramento. Lê endpoints que já existem, sem API própria.
+  **Tema claro/escuro do site inteiro** (`apps/web/lib/tema.ts`, num `<style>` do layout): o modo escuro troca o valor
+  das cores do `@theme` (papel, tinta, suave, linha...), `--color-superficie` substitui o `bg-white` dos cartões e
+  `--color-titulo` o marinho dos títulos; o painel do cliente tem variáveis `--p-*`. Botão no topo de todas as páginas
+  (`AlternarModo`) grava o cookie `modo` e o `data-modo` do `<html>` (script no `<head>` evita piscar); sem escolha,
+  segue o sistema. Em cor nova, use os tokens (nunca `bg-white`/hex soltos).
+  **Layout no fluxo da HubStrom (MonitorHub)**: cabeçalho fino no topo (`CabecalhoApp`: logo, claro/escuro, conta,
+  configurações, Sair) e a navegação na barra lateral (`BarraLateral`); abas de topo só dentro de cada página, quando
+  fizer sentido. O Dashboard (`/`) segue o MonitorHub: rosca dos clientes pela pior situação, barras por processo,
+  próximas entregas (Todos/Atrasados/Entregues), clientes mais críticos e parcelamentos em risco (regras puras em
+  `apps/web/lib/monitor.ts`; peças visuais em `components/monitor-ui.tsx`). Próximas telas: mesmo padrão (indicadores,
+  ações, filtros, tabela de clientes com situação, lupa abrindo o histórico do cliente).
   O `sync:clientes` (`gravarCliente`) só preenche campos vazios (coalesce); `codigo`,
   `regime` e `grupos` são do Zen e sempre atualizados. O nome das empresas nas telas vem
   de `clientes`; o `sync:parcelamentos` busca no Zen os CNPJs que faltam.

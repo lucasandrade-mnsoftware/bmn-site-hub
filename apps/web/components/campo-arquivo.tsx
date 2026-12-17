@@ -45,7 +45,7 @@ export function CampoArquivoPfx({
       >
         <span
           aria-hidden
-          className="grid size-7 shrink-0 place-items-center rounded-md bg-white text-turquesa shadow-sm"
+          className="grid size-7 shrink-0 place-items-center rounded-md bg-(--color-superficie) text-turquesa shadow-sm"
         >
           <svg
             viewBox="0 0 24 24"
@@ -77,7 +77,7 @@ export function CampoArquivoPfx({
               e.preventDefault();
               aoMudar(null);
             }}
-            className="rounded-md px-2 py-1 text-xs text-suave hover:bg-white hover:text-critico"
+            className="rounded-md px-2 py-1 text-xs text-suave hover:bg-(--color-superficie) hover:text-critico"
           >
             Remover
           </button>

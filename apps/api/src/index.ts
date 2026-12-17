@@ -8,7 +8,9 @@
  */
 import { createDb, fonteCertificadoDoBanco } from "@zen/db";
 import {
+  configCnd,
   configCofre,
+  criarCnd,
   criarCofreInfisical,
   criarIntegraComFonte,
   fonteCertificadoIntegra,
@@ -63,6 +65,10 @@ function montarIntegra() {
 }
 
 const integra = montarIntegra();
+// Consulta CND do SERPRO (certidão federal, "Consultar agora" na ficha). Sem CND_*, 503.
+const configDaCnd = configCnd(env);
+if (!configDaCnd)
+  console.warn("Consulta CND não configurada (CND_*): certidão federal só pelo worker.");
 // Fila do pg-boss (mesmo Postgres). Se não ligar, a API sobe sem a sincronização automática.
 const fila = await criarFilaPgBoss(DATABASE_URL).catch((e) => {
   console.warn(`Fila de sincronização desligada: ${(e as Error).message}`);
@@ -76,6 +82,7 @@ const app = criarServidor(db, {
   fila: fila?.fila,
   filaFgts: fila?.filaFgts,
   cofre,
+  cnd: configDaCnd ? criarCnd(configDaCnd) : undefined,
   // Login obrigatório em toda rota (menos /saude e /auth/entrar).
   sessao: validadorDeSessao(db),
 });

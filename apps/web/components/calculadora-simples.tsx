@@ -33,7 +33,7 @@ function dozeMesesAntes(periodo: string): string[] {
 }
 
 const campo =
-  "rounded-lg border border-linha bg-white px-3 py-2 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
+  "rounded-lg border border-linha bg-(--color-superficie) px-3 py-2 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
 
 let proximaChave = 1;
 

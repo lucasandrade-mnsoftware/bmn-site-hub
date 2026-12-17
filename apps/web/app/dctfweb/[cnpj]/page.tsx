@@ -25,7 +25,9 @@ export default function PaginaDctfwebCliente({ params }: Props) {
       >
         ← DCTFWeb
       </Link>
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-white" />}>
+      <Suspense
+        fallback={<div className="h-96 animate-pulse rounded-2xl bg-(--color-superficie)" />}
+      >
         <Conteudo params={params} />
       </Suspense>
     </>

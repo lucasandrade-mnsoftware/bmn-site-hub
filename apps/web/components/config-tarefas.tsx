@@ -29,7 +29,7 @@ const NOME_RECORRENCIA: Record<Recorrencia, string> = {
 };
 
 const campo =
-  "rounded-lg border border-linha bg-white px-3 py-2 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
+  "rounded-lg border border-linha bg-(--color-superficie) px-3 py-2 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
 const botaoPrimario =
   "rounded-full bg-turquesa px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-oceano-claro disabled:opacity-60";
 const botaoSecundario =
@@ -523,7 +523,7 @@ function SecaoEquipe({ equipe }: { equipe: Colaborador[] }) {
               <div className="flex gap-2">
                 <select
                   aria-label={`Departamento de ${c.nome}`}
-                  className="rounded-full border border-linha bg-white px-3 py-1.5 text-xs text-tinta"
+                  className="rounded-full border border-linha bg-(--color-superficie) px-3 py-1.5 text-xs text-tinta"
                   value={c.departamento}
                   disabled={ocupado}
                   onChange={(e) =>
@@ -672,7 +672,7 @@ function SecaoAtribuicoes({
               </label>
               <select
                 aria-label={`Responsável por ${c.nome}`}
-                className="rounded-full border border-linha bg-white px-3 py-1.5 text-xs text-tinta disabled:opacity-50"
+                className="rounded-full border border-linha bg-(--color-superficie) px-3 py-1.5 text-xs text-tinta disabled:opacity-50"
                 value={a?.responsavelId ?? ""}
                 disabled={!tem || ocupado === c.cnpj}
                 onChange={(e) =>

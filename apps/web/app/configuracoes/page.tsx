@@ -22,7 +22,9 @@ export default function PaginaConfiguracoes() {
         titulo="Configurações"
         descricao="Opções do escritório. Só administradores."
       />
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-white" />}>
+      <Suspense
+        fallback={<div className="h-64 animate-pulse rounded-2xl bg-(--color-superficie)" />}
+      >
         <Conteudo />
       </Suspense>
     </>

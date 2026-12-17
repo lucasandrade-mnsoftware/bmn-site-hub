@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { RespostaErroIntegra } from "@/lib/tipos";
 
 const campo =
-  "rounded-lg border border-linha bg-white px-3 py-2 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
+  "rounded-lg border border-linha bg-(--color-superficie) px-3 py-2 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
 
 /** Mês atual em Recife (AAAA-MM). */
 function mesAtual(): string {

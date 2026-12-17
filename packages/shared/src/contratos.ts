@@ -786,3 +786,35 @@ export type CndFederal = {
   temPdf: boolean;
   consultadaEm: string;
 };
+
+/** Certidão federal de um cliente ativo (GET /certidoes e visão geral). */
+export type CertidaoCliente = {
+  cnpj: string;
+  nome: string;
+  regime: Regime | null;
+  /** Consulta mais recente; null = nunca consultada. */
+  cnd: {
+    id: number;
+    situacao: CndFederal["situacao"];
+    tipo: string | null;
+    /** AAAA-MM-DD */
+    validaAte: string | null;
+    temPdf: boolean;
+    consultadaEm: string;
+  } | null;
+};
+
+/** Notas (NF-e, NFC-e e CT-e) de um mês: quantidade e valores não cancelados. */
+export type MesNotas = { mes: string; quantidade: number; entradas: number; saidas: number };
+
+/** GET /visao-geral: resumo do escritório com dados reais. */
+export type VisaoGeral = {
+  /** AAAA-MM-DD (Recife). */
+  hoje: string;
+  clientesAtivos: number;
+  /** Últimos 12 meses com notas, do mais antigo ao mais recente. */
+  notasPorMes: MesNotas[];
+  certidoes: CertidaoCliente[];
+  parcelamentosAtivos: number;
+  clientesComParcelamento: number;
+};

@@ -7,7 +7,7 @@ import { dataLocal } from "@/lib/formatar";
 import type { UsuarioPainel } from "@/lib/tipos";
 
 const campo =
-  "w-full rounded-lg border border-linha bg-white px-3 py-2 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
+  "w-full rounded-lg border border-linha bg-(--color-superficie) px-3 py-2 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
 const botaoPequeno =
   "rounded-full border border-linha px-3 py-1 text-xs font-medium text-tinta transition-colors hover:border-turquesa hover:text-turquesa disabled:opacity-50";
 
