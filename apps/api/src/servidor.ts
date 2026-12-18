@@ -11,12 +11,13 @@ import { rotasMei } from "./routes/mei.ts";
 import { rotasNfse } from "./routes/nfse.ts";
 import { rotasNotas } from "./routes/notas.ts";
 import { rotasParcelamentos } from "./routes/parcelamentos.ts";
+import { rotasPgfn } from "./routes/pgfn.ts";
 import { rotasSimples } from "./routes/simples.ts";
 import { rotasTarefas } from "./routes/tarefas.ts";
 import { rotasUsuarios } from "./routes/usuarios.ts";
 import { rotasVisaoGeral } from "./routes/visao-geral.ts";
 import type { ValidarSessao } from "./services/autenticacao.ts";
-import type { FilaFgts, FilaSync } from "./services/fila.ts";
+import type { FilaFgts, FilaPgfn, FilaSync } from "./services/fila.ts";
 import type { FonteCnpj } from "./services/receita-cnpj.ts";
 
 /**
@@ -36,6 +37,7 @@ export function criarServidor(
     fonteCnpj?: FonteCnpj;
     fila?: FilaSync;
     filaFgts?: FilaFgts;
+    filaPgfn?: FilaPgfn;
     sessao?: ValidarSessao;
     cofre?: Cofre;
     /** Consulta CND do SERPRO (certidão federal). Sem ela, "Consultar agora" responde 503. */
@@ -57,6 +59,7 @@ export function criarServidor(
   rotasMei(app, db, opcoes.integra);
   rotasDctfweb(app, db, opcoes.integra);
   rotasFgts(app, db, opcoes.filaFgts);
+  rotasPgfn(app, db, opcoes.filaPgfn);
   rotasUsuarios(app, db);
   rotasTarefas(app, db);
   rotasClientes(app, db, opcoes.fonteCnpj, opcoes.fila);

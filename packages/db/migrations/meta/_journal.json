@@ -127,6 +127,13 @@
       "when": 1797355183669,
       "tag": "0017_cnd_federais",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797600608409,
+      "tag": "0018_pgfn_parcelamentos",
+      "breakpoints": true
     }
   ]
 }

@@ -22,10 +22,12 @@ import {
   FILA_AGENDA_ENVIO_GUIAS,
   FILA_ENVIO_GUIA,
   FILA_FGTS,
+  FILA_PGFN_PARCELA,
   FILA_SYNC_CLIENTE,
   lerDiaEnvioGuias,
   type PedidoEnvioGuia,
   type PedidoFgts,
+  type PedidoPgfnParcela,
   type PedidoSyncCliente,
 } from "@zen/shared";
 import { createZen } from "@zen/zen-client";
@@ -38,6 +40,7 @@ import { configurarEnvio, configurarIntegra, pausaEntreEnvios } from "./config-e
 import { enviarGuia, pedidosDoMes } from "./envio-guias.ts";
 import { emitirGuiasFgts } from "./fgts/emitir.ts";
 import { processarPedidoFgts } from "./fgts/pedido.ts";
+import { configJanelaPgfn, processarPedidoPgfn } from "./pgfn/janela.ts";
 import { sincronizarCliente } from "./sincronizar-cliente.ts";
 
 const { ZEN_URL, ZEN_TOKEN, DATABASE_URL } = process.env;
@@ -176,6 +179,27 @@ await boss.work<PedidoFgts>(FILA_FGTS, { batchSize: 1 }, async (jobs) => {
   }
 });
 console.log("[fgts] Worker esperando pedidos de emissão das guias do FGTS Digital.");
+
+// ----- PGFN: janela visível do SISPAR (captcha resolvido por uma pessoa). Só no worker
+// local (PGFN_ROBO_LOCAL=1): no servidor não há tela, e o pedido fica na fila até alguém abrir.
+if (!(await boss.getQueue(FILA_PGFN_PARCELA))) {
+  await boss.createQueue(FILA_PGFN_PARCELA, { retryLimit: 0 });
+}
+if (process.env.PGFN_ROBO_LOCAL === "1") {
+  const configPgfn = configJanelaPgfn(process.env);
+  await boss.work<PedidoPgfnParcela>(FILA_PGFN_PARCELA, { batchSize: 1 }, async (jobs) => {
+    for (const job of jobs) {
+      console.log(`[pgfn] Pedido ${job.data.emissaoId}: abrindo a janela do SISPAR.`);
+      const r = await processarPedidoPgfn(db, configPgfn, job.data);
+      console.log(`[pgfn] Pedido ${job.data.emissaoId}: ${r}.`);
+    }
+  });
+  console.log(`[pgfn] Janela da PGFN ligada; PDFs em ${configPgfn.pasta}.`);
+} else {
+  console.log(
+    "[pgfn] Janela da PGFN desligada (defina PGFN_ROBO_LOCAL=1 no worker desta máquina).",
+  );
+}
 
 async function marcarEmissaoSemCofre(id: number) {
   await db

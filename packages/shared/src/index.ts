@@ -8,5 +8,6 @@ export * from "./feriados.ts";
 export * from "./filas.ts";
 export * from "./moeda.ts";
 export * from "./parcelamento.ts";
+export * from "./pgfn.ts";
 export * from "./simples.ts";
 export * from "./tarefas.ts";

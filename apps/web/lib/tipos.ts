@@ -96,6 +96,7 @@ export type {
   PainelNotas,
   PainelTarefas,
   ParcelamentoDetalhado,
+  ParcelamentoPgfn,
   ParcelamentoResumo,
   ParcelamentosDoCliente,
   ParcelasParaEmitir,

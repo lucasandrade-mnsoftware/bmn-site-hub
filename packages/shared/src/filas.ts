@@ -54,3 +54,10 @@ export type PedidoFgts = {
   /** AAAA-MM */
   competencia: string;
 };
+
+/**
+ * Guia do mês de um parcelamento da PGFN: o worker local abre o SISPAR numa janela visível,
+ * já preenchido, e espera a pessoa resolver o captcha e gerar a guia.
+ */
+export const FILA_PGFN_PARCELA = "pgfn-parcela";
+export type PedidoPgfnParcela = { emissaoId: number };

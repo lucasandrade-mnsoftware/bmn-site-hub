@@ -19,6 +19,8 @@ const PERMITIDOS = new Set([
   "usuarios",
   // FGTS: só publica o pedido na fila (o robô roda no worker).
   "fgts",
+  // PGFN: cadastro do parcelamento e pedido de guia (janela local, captcha por uma pessoa).
+  "pgfn",
 ]);
 
 async function repassar(req: NextRequest, ctx: RouteContext<"/painel-api/[...caminho]">) {

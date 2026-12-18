@@ -61,7 +61,7 @@ const PESO: Record<EstadoProcesso, number> = { atencao: 3, pendente: 2, em_dia: 
 const pior = (estados: EstadoProcesso[]): EstadoProcesso =>
   estados.reduce<EstadoProcesso>((a, b) => (PESO[b] > PESO[a] ? b : a), "sem_dados");
 
-function situacaoSimples(d: DadosMonitor, cnpj: string): Situacao | null {
+export function situacaoSimples(d: DadosMonitor, cnpj: string): Situacao | null {
   const linha = d.simples?.clientes.find((c) => c.cliente === cnpj);
   if (!linha) return null;
   const ate = mesAnteriorSimples(d.hoje.slice(0, 7));
@@ -94,7 +94,7 @@ function situacaoSimples(d: DadosMonitor, cnpj: string): Situacao | null {
   return { estado: "em_dia", motivo: null };
 }
 
-function situacaoDctfweb(d: DadosMonitor, cnpj: string): Situacao | null {
+export function situacaoDctfweb(d: DadosMonitor, cnpj: string): Situacao | null {
   const c = d.dctfweb.find((x) => x.cnpj === cnpj);
   if (!c || (!c.temFuncionarios && !c.ultimoMes)) return null;
   const m = c.ultimoMes;
@@ -137,7 +137,7 @@ function situacaoCertificado(d: DadosMonitor, cnpj: string): Situacao {
   return { estado: "em_dia", motivo: null };
 }
 
-function situacaoMei(d: DadosMonitor, cliente: ClienteLista): Situacao | null {
+export function situacaoMei(d: DadosMonitor, cliente: ClienteLista): Situacao | null {
   if (cliente.regimeTributario !== "mei") return null;
   const m = d.mei.find((x) => x.cnpj === cliente.cnpj);
   const anterior = mesAnteriorSimples(d.hoje.slice(0, 7));

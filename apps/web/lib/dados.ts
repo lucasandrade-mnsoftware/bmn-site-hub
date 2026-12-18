@@ -25,6 +25,7 @@ import type {
   PainelNfse,
   PainelNotas,
   PainelTarefas,
+  ParcelamentoPgfn,
   ParcelamentoResumo,
   ParcelamentosDoCliente,
   QuadroSimples,
@@ -186,6 +187,11 @@ export async function listarUsuariosPainel(): Promise<UsuarioPainel[]> {
 /** Clientes com funcionários (FGTS Digital) e a última emissão pedida. */
 export async function listarFgts(): Promise<ClienteFgts[]> {
   return buscarApi<ClienteFgts[]>("/fgts");
+}
+
+/** Parcelamentos da PGFN ativos, com a última guia pedida. */
+export async function listarParcelamentosPgfn(): Promise<ParcelamentoPgfn[]> {
+  return buscarApi<ParcelamentoPgfn[]>("/pgfn/parcelamentos");
 }
 
 /** Emissões e guias do FGTS de um cliente. */

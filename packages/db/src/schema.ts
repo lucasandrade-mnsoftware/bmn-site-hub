@@ -918,3 +918,54 @@ export const cndFederais = pgTable(
   },
   (t) => [index("cnd_federais_cliente_idx").on(t.cliente, t.consultadaEm)],
 );
+
+// ---------------------------------------------------------------------------
+// Parcelamentos da PGFN (sem API): cadastrados no painel; a guia do mês sai pelo SISPAR,
+// numa janela aberta pelo robô local, com o captcha resolvido por uma pessoa.
+// ---------------------------------------------------------------------------
+
+export const naturezaPgfn = pgEnum("natureza_pgfn", [
+  "simples",
+  "previdenciario",
+  "demais",
+  "outro",
+]);
+
+export const pgfnParcelamentos = pgTable(
+  "pgfn_parcelamentos",
+  {
+    id: serial().primaryKey(),
+    cliente: documento()
+      .notNull()
+      .references(() => clientes.cnpj),
+    /** Número do parcelamento / conta da negociação no SISPAR. */
+    numero: text().notNull(),
+    natureza: naturezaPgfn().notNull(),
+    observacao: text(),
+    ativo: boolean().notNull().default(true),
+    criadoPor: integer().references(() => usuarios.id),
+    criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("pgfn_parcelamentos_cliente_numero_idx").on(t.cliente, t.numero)],
+);
+
+/** Pedido de guia do mês de um parcelamento da PGFN (fila do robô local). */
+export const pgfnEmissoes = pgTable(
+  "pgfn_emissoes",
+  {
+    id: serial().primaryKey(),
+    parcelamento: integer()
+      .notNull()
+      .references(() => pgfnParcelamentos.id, { onDelete: "cascade" }),
+    /** AAAA-MM */
+    competencia: char({ length: 7 }).notNull(),
+    status: statusSync().notNull().default("na_fila"),
+    /** Caminho do PDF salvo (pasta local `parcelamento/`). */
+    arquivo: text(),
+    erro: text(),
+    pedidoPor: integer().references(() => usuarios.id),
+    pedidoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    terminadoEm: timestamp({ withTimezone: true }),
+  },
+  (t) => [index("pgfn_emissoes_parcelamento_idx").on(t.parcelamento, t.pedidoEm)],
+);

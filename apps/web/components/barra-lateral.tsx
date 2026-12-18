@@ -45,7 +45,7 @@ const ITENS: (ItemLink | Grupo)[] = [
       { href: "/simples", rotulo: "Simples Nacional" },
       { href: "/mei", rotulo: "MEI" },
       { href: "/dctfweb", rotulo: "DCTFWeb" },
-      // FGTS (/fgts) fora do menu até resolver o login do gov.br (CAPTCHA no robô).
+      { href: "/fgts", rotulo: "FGTS" },
     ],
   },
   {
@@ -54,6 +54,7 @@ const ITENS: (ItemLink | Grupo)[] = [
     filhos: [
       { href: "/parcelamentos/simples", rotulo: "Simples Nacional" },
       { href: "/parcelamentos/mei", rotulo: "MEI" },
+      { href: "/parcelamentos/pgfn", rotulo: "PGFN" },
     ],
   },
   { href: "/clientes", rotulo: "Clientes", Icone: IconeClientes },

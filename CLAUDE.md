@@ -191,6 +191,11 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   versão** (1.65.1) rodando `run-server`, só na rede interna; o worker conecta por `PLAYWRIGHT_WS`
   (`chromium.connect`; o browserless/CDP não serve: não aceita `clientCertificates`). Sem `PLAYWRIGHT_WS`, abre o
   Chromium local. O `Dockerfile` da api/worker não leva navegador.
+- **Parcelamentos da PGFN** (sem API; captcha no portal): `/parcelamentos/pgfn` cadastra o parcelamento (`pgfn_parcelamentos`) e
+  "Gerar guia" grava em `pgfn_emissoes` e publica na fila `pgfn-parcela`. Só o worker **local** com `PGFN_ROBO_LOCAL=1` consome:
+  abre o SISPAR numa janela **visível** (`apps/ingest/src/pgfn/janela.ts`, perfil em `.pgfn-navegador/`), mostra os dados
+  numa faixa, preenche CNPJ/número quando acha o campo e espera a pessoa resolver o captcha (15 min). O PDF vai para
+  `parcelamento/`. Nunca resolver captcha por serviço (2captcha etc.).
 - **Certidão federal** (`src/cnd.ts`, Consulta CND do SERPRO; produto separado do Integra, OAuth com
   `CND_CONSUMER_KEY`/`SECRET`, sem certificado nem procuração; `CND_AMBIENTE=trial` = demonstração pública, CNPJs
   `00000000000001` a `...03`). Formato confirmado no trial (15/12/2026): status 1/2 emitida, 3 não emitida, 4 impeditiva,
@@ -263,7 +268,9 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   fizer sentido. O Dashboard (`/`) segue o MonitorHub: rosca dos clientes pela pior situação, barras por processo,
   próximas entregas (Todos/Atrasados/Entregues), clientes mais críticos e parcelamentos em risco (regras puras em
   `apps/web/lib/monitor.ts`; peças visuais em `components/monitor-ui.tsx`). Próximas telas: mesmo padrão (indicadores,
-  ações, filtros, tabela de clientes com situação, lupa abrindo o histórico do cliente).
+  ações, filtros, tabela de clientes com situação, lupa abrindo o histórico do cliente): `TabelaProcesso`
+  (indicadores que filtram, busca, selo, lupa) e `AbasPagina` (abas de topo da página). Já no padrão: `/simples`
+  (abas Clientes e Quadro do ano), `/mei` (separadas) e `/dctfweb`.
   O `sync:clientes` (`gravarCliente`) só preenche campos vazios (coalesce); `codigo`,
   `regime` e `grupos` são do Zen e sempre atualizados. O nome das empresas nas telas vem
   de `clientes`; o `sync:parcelamentos` busca no Zen os CNPJs que faltam.

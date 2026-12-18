@@ -818,3 +818,41 @@ export type VisaoGeral = {
   parcelamentosAtivos: number;
   clientesComParcelamento: number;
 };
+
+// ---------------------------------------------------------------------------
+// Parcelamentos da PGFN (sem API: guia pelo SISPAR com captcha resolvido por uma pessoa)
+// ---------------------------------------------------------------------------
+
+export type NaturezaPgfn = "simples" | "previdenciario" | "demais" | "outro";
+
+/** Pedido de guia do mês. status: na_fila → rodando (janela aberta) → ok | falhou. */
+export type EmissaoPgfn = {
+  id: number;
+  /** AAAA-MM */
+  competencia: string;
+  status: "na_fila" | "rodando" | "ok" | "falhou";
+  /** Nome do PDF salvo na pasta `parcelamento/`. */
+  arquivo: string | null;
+  erro: string | null;
+  pedidoEm: string;
+  terminadoEm: string | null;
+};
+
+/** GET /pgfn/parcelamentos: os parcelamentos ativos, com a emissão mais recente. */
+export type ParcelamentoPgfn = {
+  id: number;
+  cliente: string;
+  clienteNome: string;
+  numero: string;
+  natureza: NaturezaPgfn;
+  observacao: string | null;
+  ultimaEmissao: EmissaoPgfn | null;
+};
+
+/** POST /pgfn/parcelamentos */
+export type NovoParcelamentoPgfn = {
+  cliente: string;
+  numero: string;
+  natureza: NaturezaPgfn;
+  observacao?: string | null;
+};

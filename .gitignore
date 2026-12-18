@@ -16,3 +16,7 @@ apps/ingest/fgts-guias/
 
 # PDFs de guias/recibos (dados de clientes)
 *.pdf
+
+# PGFN: guias (dados de clientes) e perfil do navegador com o login
+parcelamento/
+.pgfn-navegador/

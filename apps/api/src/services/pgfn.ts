@@ -1,0 +1,130 @@
+/** Parcelamentos da PGFN (sem API): cadastro no painel e pedidos de guia para o robô local. */
+import { clientes, type Db, pgfnEmissoes, pgfnParcelamentos } from "@zen/db";
+import type { EmissaoPgfn, NovoParcelamentoPgfn, ParcelamentoPgfn } from "@zen/shared";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+
+export async function listarParcelamentosPgfn(db: Db): Promise<ParcelamentoPgfn[]> {
+  const lista = await db
+    .select({
+      id: pgfnParcelamentos.id,
+      cliente: pgfnParcelamentos.cliente,
+      clienteNome: clientes.nome,
+      numero: pgfnParcelamentos.numero,
+      natureza: pgfnParcelamentos.natureza,
+      observacao: pgfnParcelamentos.observacao,
+    })
+    .from(pgfnParcelamentos)
+    .innerJoin(clientes, eq(clientes.cnpj, pgfnParcelamentos.cliente))
+    .where(eq(pgfnParcelamentos.ativo, true))
+    .orderBy(asc(clientes.nome), asc(pgfnParcelamentos.numero));
+  if (lista.length === 0) return [];
+
+  const emissoes = await db
+    .select()
+    .from(pgfnEmissoes)
+    .where(
+      inArray(
+        pgfnEmissoes.parcelamento,
+        lista.map((p) => p.id),
+      ),
+    )
+    .orderBy(desc(pgfnEmissoes.pedidoEm));
+  const ultima = new Map<number, EmissaoPgfn>();
+  for (const e of emissoes) {
+    if (ultima.has(e.parcelamento)) continue;
+    ultima.set(e.parcelamento, {
+      id: e.id,
+      competencia: e.competencia,
+      status: e.status,
+      arquivo: e.arquivo,
+      erro: e.erro,
+      pedidoEm: e.pedidoEm.toISOString(),
+      terminadoEm: e.terminadoEm?.toISOString() ?? null,
+    });
+  }
+  return lista.map((p) => ({ ...p, ultimaEmissao: ultima.get(p.id) ?? null }));
+}
+
+export async function clienteExiste(db: Db, cnpj: string): Promise<boolean> {
+  const [c] = await db
+    .select({ cnpj: clientes.cnpj })
+    .from(clientes)
+    .where(eq(clientes.cnpj, cnpj));
+  return Boolean(c);
+}
+
+/** Cria (ou reativa, se o mesmo número já existia) o parcelamento. */
+export async function criarParcelamentoPgfn(
+  db: Db,
+  novo: NovoParcelamentoPgfn,
+  usuarioId: number | null,
+): Promise<number> {
+  const [p] = await db
+    .insert(pgfnParcelamentos)
+    .values({
+      cliente: novo.cliente,
+      numero: novo.numero,
+      natureza: novo.natureza,
+      observacao: novo.observacao ?? null,
+      criadoPor: usuarioId,
+    })
+    .onConflictDoUpdate({
+      target: [pgfnParcelamentos.cliente, pgfnParcelamentos.numero],
+      set: { ativo: true, natureza: novo.natureza, observacao: novo.observacao ?? null },
+    })
+    .returning({ id: pgfnParcelamentos.id });
+  if (!p) throw new Error("Falha ao gravar o parcelamento.");
+  return p.id;
+}
+
+export async function desativarParcelamentoPgfn(db: Db, id: number): Promise<boolean> {
+  const r = await db
+    .update(pgfnParcelamentos)
+    .set({ ativo: false })
+    .where(eq(pgfnParcelamentos.id, id))
+    .returning({ id: pgfnParcelamentos.id });
+  return r.length > 0;
+}
+
+export async function parcelamentoPgfnAtivo(db: Db, id: number): Promise<boolean> {
+  const [p] = await db
+    .select({ id: pgfnParcelamentos.id })
+    .from(pgfnParcelamentos)
+    .where(and(eq(pgfnParcelamentos.id, id), eq(pgfnParcelamentos.ativo, true)));
+  return Boolean(p);
+}
+
+export async function emissaoPgfnEmAndamento(db: Db, parcelamento: number): Promise<boolean> {
+  const [e] = await db
+    .select({ id: pgfnEmissoes.id })
+    .from(pgfnEmissoes)
+    .where(
+      and(
+        eq(pgfnEmissoes.parcelamento, parcelamento),
+        sql`${pgfnEmissoes.status} in ('na_fila', 'rodando')`,
+      ),
+    )
+    .limit(1);
+  return Boolean(e);
+}
+
+export async function criarEmissaoPgfn(
+  db: Db,
+  parcelamento: number,
+  competencia: string,
+  usuarioId: number | null,
+): Promise<number> {
+  const [e] = await db
+    .insert(pgfnEmissoes)
+    .values({ parcelamento, competencia, pedidoPor: usuarioId })
+    .returning({ id: pgfnEmissoes.id });
+  if (!e) throw new Error("Falha ao criar o pedido.");
+  return e.id;
+}
+
+export async function marcarEmissaoPgfnFalhou(db: Db, id: number, erro: string): Promise<void> {
+  await db
+    .update(pgfnEmissoes)
+    .set({ status: "falhou", erro, terminadoEm: new Date() })
+    .where(eq(pgfnEmissoes.id, id));
+}
