@@ -4,6 +4,7 @@
  */
 import type { Regime } from "./clientes.ts";
 import type { SistemaParcelamento } from "./parcelamento.ts";
+import type { PendenciaPgfn, SituacaoPgfn } from "./pgfn.ts";
 import type { BaixaAutomatica, Departamento, Recorrencia, StatusTarefa } from "./tarefas.ts";
 
 /** NF-e, NFC-e ou CT-e vista por um cliente do escritório (vinda do Q-Drive do Zen). */
@@ -839,6 +840,15 @@ export type EmissaoPgfn = {
   /** Caminho do PDF no armazenamento (absoluto, no local). Baixar: GET /pgfn/emissoes/:id/pdf. */
   arquivo: string | null;
   erro: string | null;
+  /** Situação do mês lida no SISPAR (null se a tabela não foi lida). */
+  situacao: SituacaoPgfn | null;
+  /** Prestações anteriores em atraso. */
+  pendencias: PendenciaPgfn[];
+  /** Guia mandada ao cliente (robô ou marcada à mão). */
+  enviadaCliente: boolean;
+  enviadaEm: string | null;
+  /** teste = foi para o número do escritório; real = ao cliente; manual = marcada no painel. */
+  enviadaModo: "teste" | "real" | "manual" | null;
   pedidoEm: string;
   terminadoEm: string | null;
 };

@@ -197,7 +197,14 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   numa faixa, preenche CNPJ/número e espera a pessoa marcar o captcha (15 min); depois o robô clica em Consultar, acha a
   linha do mês na tabela de prestações (Data Vencimento Prestação), clica na borracha se houver o aviso e na impressora. O PDF vai
   pelo `Armazenamento` (`packages/db/src/arquivos.ts`: `local` = caminho absoluto em `parcelamento/`; `r2` = chave no bucket, a
-  implementar, `ARMAZENAMENTO=r2`) e `pgfn_emissoes` guarda `armazenamento` + `arquivo`; o painel baixa por `GET /pgfn/emissoes/:id/pdf`. Nunca resolver captcha por serviço (2captcha etc.).
+  implementar, `ARMAZENAMENTO=r2`) e `pgfn_emissoes` guarda `armazenamento` + `arquivo`; o painel baixa por `GET /pgfn/emissoes/:id/pdf`. "Gerar e enviar todas do mês" (`POST /pgfn/emitir-mes`) gera as que faltam e só envia as já geradas e
+  não enviadas (o worker, num pedido de emissão já `ok`, lê o PDF e envia sem abrir janela). Envio pelo canal das guias
+  (`configurarModo`: teste = `ENVIO_NUMERO_ENSAIO`; `ENVIO_GUIAS_MODO=real` = "WhatsApp para envio" do cliente) e marca
+  `enviada_cliente`/`enviada_em`/`enviada_modo` (teste | real | manual); caixinha editável no painel
+  (`POST /pgfn/emissoes/:id/enviada`). Depois de Consultar, o robô lê a tabela inteira (`analisarPrestacoesPgfn`, shared/src/pgfn.ts) e grava
+  `situacao` (com_pendencias | mes_pago | mes_a_pagar) e `pendencias` (prestações de meses anteriores sem ✓ e com saldo;
+  pendência manda no status). Mês pago: não emite nem envia. Com pendências: emite e envia só a do mês, com o aviso
+  das atrasadas na mensagem (nunca emite a parcela atrasada). Nunca resolver captcha por serviço (2captcha etc.).
 - **Certidão federal** (`src/cnd.ts`, Consulta CND do SERPRO; produto separado do Integra, OAuth com
   `CND_CONSUMER_KEY`/`SECRET`, sem certificado nem procuração; `CND_AMBIENTE=trial` = demonstração pública, CNPJs
   `00000000000001` a `...03`). Formato confirmado no trial (15/12/2026): status 1/2 emitida, 3 não emitida, 4 impeditiva,

@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
-
+import { Bloco } from "@/components/monitor-ui";
 import { ParcelamentosPgfn } from "@/components/parcelamentos-pgfn";
-import { CabecalhoPagina, Cartao } from "@/components/ui";
 import { listarClientesCadastrados, listarParcelamentosPgfn } from "@/lib/dados";
 
 export const metadata: Metadata = { title: "Parcelamentos da PGFN" };
@@ -11,15 +10,14 @@ export const metadata: Metadata = { title: "Parcelamentos da PGFN" };
 export default function Pagina() {
   return (
     <>
-      <CabecalhoPagina
-        titulo="Parcelamentos da PGFN"
-        descricao="A PGFN não tem API. Cadastre o parcelamento e clique em “Gerar guia”: o SISPAR abre já preenchido numa janela do computador que roda o worker com PGFN_ROBO_LOCAL=1; você resolve o captcha e o PDF é salvo sozinho."
-      />
-      <Cartao>
+      <h1 className="mb-4 text-xl font-bold tracking-tight text-(--color-titulo) sm:text-2xl">
+        Parcelamentos da PGFN
+      </h1>
+      <Bloco>
         <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-papel" />}>
           <Conteudo />
         </Suspense>
-      </Cartao>
+      </Bloco>
     </>
   );
 }

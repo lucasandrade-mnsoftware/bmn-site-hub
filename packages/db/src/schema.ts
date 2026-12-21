@@ -965,6 +965,15 @@ export const pgfnEmissoes = pgTable(
     /** Caminho do PDF no armazenamento (ver `arquivos.ts`). */
     arquivo: text(),
     erro: text(),
+    /** Situação do mês lida no SISPAR (com_pendencias | mes_pago | mes_a_pagar; regra no @zen/shared). */
+    situacao: text().$type<"com_pendencias" | "mes_pago" | "mes_a_pagar">(),
+    /** Prestações em atraso: [{ prestacao, vencimento (dd/mm/aaaa), valor }]. */
+    pendencias: jsonb().$type<{ prestacao: string; vencimento: string; valor: number }[]>(),
+    /** Guia mandada ao cliente (pelo robô ou marcada à mão no painel). */
+    enviadaCliente: boolean().notNull().default(false),
+    enviadaEm: timestamp({ withTimezone: true }),
+    /** teste = foi para o número do escritório; real = para o cliente; manual = marcada no painel. */
+    enviadaModo: text().$type<"teste" | "real" | "manual">(),
     pedidoPor: integer().references(() => usuarios.id),
     pedidoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
     terminadoEm: timestamp({ withTimezone: true }),

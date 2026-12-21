@@ -16,7 +16,9 @@ import {
   emissaoPgfnEmAndamento,
   listarParcelamentosPgfn,
   marcarEmissaoPgfnFalhou,
+  marcarEnvioPgfn,
   parcelamentoPgfnAtivo,
+  planoPgfnDoMes,
 } from "../services/pgfn.ts";
 import { enviarPdf, erro } from "./erros-integra.ts";
 
@@ -135,6 +137,78 @@ export function rotasPgfn(app: FastifyInstance, db: Db, fila?: FilaPgfn) {
         return erro(res, 503, { erro: "Fila do worker indisponível agora." });
       }
       return res.code(202).send({ id: emissaoId });
+    },
+  );
+
+  /**
+   * Todas as guias do mês: gera (nova emissão na fila) as que faltam e manda para envio as já
+   * geradas e não enviadas. O worker abre uma janela por vez; o envio vai para o número de
+   * teste ou para o cliente, conforme ENVIO_GUIAS_MODO no worker.
+   */
+  app.post<{ Body: { competencia: string } }>(
+    "/pgfn/emitir-mes",
+    {
+      schema: {
+        body: {
+          type: "object",
+          properties: { competencia: { type: "string", pattern: PERIODO } },
+          required: ["competencia"],
+          additionalProperties: false,
+        },
+      },
+    },
+    async (req, res) => {
+      if (!fila) return erro(res, 503, { erro: "Fila do worker desligada." });
+      const { aGerar, aEnviar, pulados } = await planoPgfnDoMes(db, req.body.competencia);
+      let gerar = 0;
+      let enviar = 0;
+      try {
+        for (const emissaoId of aEnviar) {
+          await fila.pedir({ emissaoId });
+          enviar++;
+        }
+        for (const id of aGerar) {
+          const emissaoId = await criarEmissaoPgfn(
+            db,
+            id,
+            req.body.competencia,
+            req.usuario?.id ?? null,
+          );
+          try {
+            await fila.pedir({ emissaoId });
+          } catch (e) {
+            await marcarEmissaoPgfnFalhou(db, emissaoId, "Fila indisponível ao publicar o pedido.");
+            throw e;
+          }
+          gerar++;
+        }
+      } catch {
+        return erro(res, 503, {
+          erro: `Fila do worker indisponível; ${gerar + enviar} pedido(s) já foram para a fila.`,
+        });
+      }
+      return res.code(202).send({ gerar, enviar, pulados });
+    },
+  );
+
+  /** Caixinha "Enviada ao cliente", editada à mão no painel. */
+  app.post<{ Params: { id: string }; Body: { enviada: boolean } }>(
+    "/pgfn/emissoes/:id/enviada",
+    {
+      schema: {
+        params: paramsId,
+        body: {
+          type: "object",
+          properties: { enviada: { type: "boolean" } },
+          required: ["enviada"],
+          additionalProperties: false,
+        },
+      },
+    },
+    async (req, res) => {
+      if (!(await marcarEnvioPgfn(db, Number(req.params.id), req.body.enviada)))
+        return erro(res, 404, { erro: "Emissão não encontrada." });
+      return { ok: true };
     },
   );
 }

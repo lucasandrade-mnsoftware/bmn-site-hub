@@ -36,7 +36,14 @@ import { PgBoss } from "pg-boss";
 import { chromium } from "playwright";
 import { rotuloCnpj } from "./cadastro-zen.ts";
 import { sincronizarCndCliente } from "./cnd-cliente.ts";
-import { configurarEnvio, configurarIntegra, pausaEntreEnvios } from "./config-envio.ts";
+import {
+  avisoModo,
+  configurarCanal,
+  configurarEnvio,
+  configurarIntegra,
+  configurarModo,
+  pausaEntreEnvios,
+} from "./config-envio.ts";
 import { enviarGuia, pedidosDoMes } from "./envio-guias.ts";
 import { emitirGuiasFgts } from "./fgts/emitir.ts";
 import { processarPedidoFgts } from "./fgts/pedido.ts";
@@ -187,12 +194,25 @@ if (!(await boss.getQueue(FILA_PGFN_PARCELA))) {
 }
 if (process.env.PGFN_ROBO_LOCAL === "1") {
   const configPgfn = configJanelaPgfn(process.env);
+  // WhatsApp das guias: modo teste (padrão) manda tudo para ENVIO_NUMERO_ENSAIO;
+  // ENVIO_GUIAS_MODO=real manda ao "WhatsApp para envio" de cada cliente.
+  const canalPgfn = configurarCanal(process.env);
+  const modoPgfn = configurarModo(process.env);
+  const envioPgfn =
+    canalPgfn.ok && modoPgfn.ok
+      ? { canal: canalPgfn.envio, modo: modoPgfn.modo, numeroTeste: modoPgfn.numeroEnsaio }
+      : undefined;
+  console.log(
+    envioPgfn
+      ? `[pgfn] ${avisoModo(envioPgfn.modo, canalPgfn.ok ? canalPgfn.canal : "digisac", envioPgfn.numeroTeste)}`
+      : `[pgfn] Guias da PGFN sem WhatsApp (${!canalPgfn.ok ? canalPgfn.motivo : !modoPgfn.ok ? modoPgfn.motivo : ""}).`,
+  );
   const presos = await liberarPedidosPgfnPresos(db);
   if (presos) console.log(`[pgfn] ${presos} pedido(s) presos em "rodando" marcados como falhos.`);
   await boss.work<PedidoPgfnParcela>(FILA_PGFN_PARCELA, { batchSize: 1 }, async (jobs) => {
     for (const job of jobs) {
       console.log(`[pgfn] Pedido ${job.data.emissaoId}: abrindo a janela do SISPAR.`);
-      const r = await processarPedidoPgfn(db, configPgfn, job.data);
+      const r = await processarPedidoPgfn(db, configPgfn, job.data, envioPgfn);
       console.log(`[pgfn] Pedido ${job.data.emissaoId}: ${r}.`);
     }
   });

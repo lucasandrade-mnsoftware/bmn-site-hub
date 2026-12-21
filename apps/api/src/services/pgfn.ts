@@ -39,6 +39,11 @@ export async function listarParcelamentosPgfn(db: Db): Promise<ParcelamentoPgfn[
       armazenamento: e.armazenamento,
       arquivo: e.arquivo,
       erro: e.erro,
+      situacao: e.situacao,
+      pendencias: e.pendencias ?? [],
+      enviadaCliente: e.enviadaCliente,
+      enviadaEm: e.enviadaEm?.toISOString() ?? null,
+      enviadaModo: e.enviadaModo,
       pedidoEm: e.pedidoEm.toISOString(),
       terminadoEm: e.terminadoEm?.toISOString() ?? null,
     });
@@ -128,4 +133,72 @@ export async function marcarEmissaoPgfnFalhou(db: Db, id: number, erro: string):
     .update(pgfnEmissoes)
     .set({ status: "falhou", erro, terminadoEm: new Date() })
     .where(eq(pgfnEmissoes.id, id));
+}
+
+/**
+ * O que o "Gerar todas do mês" precisa fazer na competência, por parcelamento ativo:
+ * - `aGerar`: sem guia do mês (nem pedido na fila/aberto) → nova emissão;
+ * - `aEnviar`: guia do mês já gerada (ok, com PDF) e ainda não enviada → só envia;
+ * - o resto (na fila/aberto, já enviada ou mês já pago no SISPAR) é pulado.
+ */
+export async function planoPgfnDoMes(
+  db: Db,
+  competencia: string,
+): Promise<{ aGerar: number[]; aEnviar: number[]; pulados: number }> {
+  const ativos = await db
+    .select({ id: pgfnParcelamentos.id })
+    .from(pgfnParcelamentos)
+    .where(eq(pgfnParcelamentos.ativo, true));
+  if (ativos.length === 0) return { aGerar: [], aEnviar: [], pulados: 0 };
+  const emissoes = await db
+    .select({
+      id: pgfnEmissoes.id,
+      parcelamento: pgfnEmissoes.parcelamento,
+      competencia: pgfnEmissoes.competencia,
+      status: pgfnEmissoes.status,
+      arquivo: pgfnEmissoes.arquivo,
+      enviadaCliente: pgfnEmissoes.enviadaCliente,
+      situacao: pgfnEmissoes.situacao,
+    })
+    .from(pgfnEmissoes)
+    .where(
+      and(
+        inArray(
+          pgfnEmissoes.parcelamento,
+          ativos.map((a) => a.id),
+        ),
+        sql`(${pgfnEmissoes.status} in ('na_fila', 'rodando') or (${pgfnEmissoes.status} = 'ok' and ${pgfnEmissoes.competencia} = ${competencia}))`,
+      ),
+    )
+    .orderBy(desc(pgfnEmissoes.pedidoEm));
+  const aGerar: number[] = [];
+  const aEnviar: number[] = [];
+  let pulados = 0;
+  for (const { id } of ativos) {
+    const doParc = emissoes.filter((e) => e.parcelamento === id);
+    if (doParc.some((e) => e.status === "na_fila" || e.status === "rodando")) pulados++;
+    else if (doParc.some((e) => e.enviadaCliente)) pulados++;
+    // Mês já pago no SISPAR: não emite nem envia.
+    else if (doParc.some((e) => e.status === "ok" && e.situacao === "mes_pago")) pulados++;
+    else {
+      const gerada = doParc.find((e) => e.status === "ok" && e.arquivo);
+      if (gerada) aEnviar.push(gerada.id);
+      else aGerar.push(id);
+    }
+  }
+  return { aGerar, aEnviar, pulados };
+}
+
+/** Marca à mão se a guia foi enviada ao cliente. false se a emissão não existe. */
+export async function marcarEnvioPgfn(db: Db, id: number, enviada: boolean): Promise<boolean> {
+  const r = await db
+    .update(pgfnEmissoes)
+    .set(
+      enviada
+        ? { enviadaCliente: true, enviadaEm: new Date(), enviadaModo: "manual" }
+        : { enviadaCliente: false, enviadaEm: null, enviadaModo: null },
+    )
+    .where(eq(pgfnEmissoes.id, id))
+    .returning({ id: pgfnEmissoes.id });
+  return r.length > 0;
 }
