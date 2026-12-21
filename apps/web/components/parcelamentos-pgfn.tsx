@@ -146,7 +146,19 @@ function Linha({
             {e.status === "rodando" && (
               <div className="text-xs text-turquesa">Janela aberta: resolva o captcha.</div>
             )}
-            {e.arquivo && <div className="text-xs text-suave break-all">{e.arquivo}</div>}
+            {e.status === "ok" && e.arquivo && (
+              <div className="text-xs">
+                <a
+                  href={`/parcelamentos/pgfn/emissoes/${e.id}/pdf`}
+                  className="font-medium text-turquesa hover:underline"
+                >
+                  Baixar PDF
+                </a>
+                <div className="text-suave break-all" title={e.arquivo}>
+                  {e.armazenamento === "r2" ? "Na nuvem (R2)" : e.arquivo}
+                </div>
+              </div>
+            )}
             {e.erro && <div className="text-xs text-critico">{e.erro}</div>}
           </div>
         ) : (

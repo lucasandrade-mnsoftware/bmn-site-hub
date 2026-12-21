@@ -40,7 +40,7 @@ import { configurarEnvio, configurarIntegra, pausaEntreEnvios } from "./config-e
 import { enviarGuia, pedidosDoMes } from "./envio-guias.ts";
 import { emitirGuiasFgts } from "./fgts/emitir.ts";
 import { processarPedidoFgts } from "./fgts/pedido.ts";
-import { configJanelaPgfn, processarPedidoPgfn } from "./pgfn/janela.ts";
+import { configJanelaPgfn, liberarPedidosPgfnPresos, processarPedidoPgfn } from "./pgfn/janela.ts";
 import { sincronizarCliente } from "./sincronizar-cliente.ts";
 
 const { ZEN_URL, ZEN_TOKEN, DATABASE_URL } = process.env;
@@ -187,6 +187,8 @@ if (!(await boss.getQueue(FILA_PGFN_PARCELA))) {
 }
 if (process.env.PGFN_ROBO_LOCAL === "1") {
   const configPgfn = configJanelaPgfn(process.env);
+  const presos = await liberarPedidosPgfnPresos(db);
+  if (presos) console.log(`[pgfn] ${presos} pedido(s) presos em "rodando" marcados como falhos.`);
   await boss.work<PedidoPgfnParcela>(FILA_PGFN_PARCELA, { batchSize: 1 }, async (jobs) => {
     for (const job of jobs) {
       console.log(`[pgfn] Pedido ${job.data.emissaoId}: abrindo a janela do SISPAR.`);

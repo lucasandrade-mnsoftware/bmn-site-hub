@@ -1,0 +1,1 @@
+ALTER TABLE "pgfn_emissoes" ADD COLUMN "armazenamento" text;

@@ -1,3 +1,4 @@
+export * from "./arquivos.ts";
 export * from "./certificados.ts";
 export { createDb, type Db } from "./client.ts";
 export * from "./cnd.ts";

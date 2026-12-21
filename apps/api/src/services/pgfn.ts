@@ -36,6 +36,7 @@ export async function listarParcelamentosPgfn(db: Db): Promise<ParcelamentoPgfn[
       id: e.id,
       competencia: e.competencia,
       status: e.status,
+      armazenamento: e.armazenamento,
       arquivo: e.arquivo,
       erro: e.erro,
       pedidoEm: e.pedidoEm.toISOString(),

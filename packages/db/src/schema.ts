@@ -960,7 +960,9 @@ export const pgfnEmissoes = pgTable(
     /** AAAA-MM */
     competencia: char({ length: 7 }).notNull(),
     status: statusSync().notNull().default("na_fila"),
-    /** Caminho do PDF salvo (pasta local `parcelamento/`). */
+    /** Onde está o PDF: `local` (caminho absoluto no computador do robô) ou `r2` (chave no bucket). */
+    armazenamento: text().$type<"local" | "r2">(),
+    /** Caminho do PDF no armazenamento (ver `arquivos.ts`). */
     arquivo: text(),
     erro: text(),
     pedidoPor: integer().references(() => usuarios.id),

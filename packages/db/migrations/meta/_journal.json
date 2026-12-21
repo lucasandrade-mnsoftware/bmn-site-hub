@@ -134,6 +134,13 @@
       "when": 1797600608409,
       "tag": "0018_pgfn_parcelamentos",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797863129158,
+      "tag": "0019_pgfn_armazenamento",
+      "breakpoints": true
     }
   ]
 }

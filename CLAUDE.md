@@ -194,8 +194,10 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
 - **Parcelamentos da PGFN** (sem API; captcha no portal): `/parcelamentos/pgfn` cadastra o parcelamento (`pgfn_parcelamentos`) e
   "Gerar guia" grava em `pgfn_emissoes` e publica na fila `pgfn-parcela`. Só o worker **local** com `PGFN_ROBO_LOCAL=1` consome:
   abre o SISPAR numa janela **visível** (`apps/ingest/src/pgfn/janela.ts`, perfil em `.pgfn-navegador/`), mostra os dados
-  numa faixa, preenche CNPJ/número quando acha o campo e espera a pessoa resolver o captcha (15 min). O PDF vai para
-  `parcelamento/`. Nunca resolver captcha por serviço (2captcha etc.).
+  numa faixa, preenche CNPJ/número e espera a pessoa marcar o captcha (15 min); depois o robô clica em Consultar, acha a
+  linha do mês na tabela de prestações (Data Vencimento Prestação), clica na borracha se houver o aviso e na impressora. O PDF vai
+  pelo `Armazenamento` (`packages/db/src/arquivos.ts`: `local` = caminho absoluto em `parcelamento/`; `r2` = chave no bucket, a
+  implementar, `ARMAZENAMENTO=r2`) e `pgfn_emissoes` guarda `armazenamento` + `arquivo`; o painel baixa por `GET /pgfn/emissoes/:id/pdf`. Nunca resolver captcha por serviço (2captcha etc.).
 - **Certidão federal** (`src/cnd.ts`, Consulta CND do SERPRO; produto separado do Integra, OAuth com
   `CND_CONSUMER_KEY`/`SECRET`, sem certificado nem procuração; `CND_AMBIENTE=trial` = demonstração pública, CNPJs
   `00000000000001` a `...03`). Formato confirmado no trial (15/12/2026): status 1/2 emitida, 3 não emitida, 4 impeditiva,

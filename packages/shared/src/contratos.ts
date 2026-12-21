@@ -825,13 +825,18 @@ export type VisaoGeral = {
 
 export type NaturezaPgfn = "simples" | "previdenciario" | "demais" | "outro";
 
+/** Onde um arquivo gerado fica guardado (mesma união em @zen/db, `arquivos.ts`). */
+export type ArmazenamentoArquivo = "local" | "r2";
+
 /** Pedido de guia do mês. status: na_fila → rodando (janela aberta) → ok | falhou. */
 export type EmissaoPgfn = {
   id: number;
   /** AAAA-MM */
   competencia: string;
   status: "na_fila" | "rodando" | "ok" | "falhou";
-  /** Nome do PDF salvo na pasta `parcelamento/`. */
+  /** `local` = PDF no computador onde o robô rodou; `r2` = no Cloudflare R2. */
+  armazenamento: ArmazenamentoArquivo | null;
+  /** Caminho do PDF no armazenamento (absoluto, no local). Baixar: GET /pgfn/emissoes/:id/pdf. */
   arquivo: string | null;
   erro: string | null;
   pedidoEm: string;

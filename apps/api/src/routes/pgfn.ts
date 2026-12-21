@@ -1,10 +1,11 @@
-import type { Db } from "@zen/db";
+import { type Db, lerArquivoGuardado, pgfnEmissoes } from "@zen/db";
 import {
   limparCnpj,
   NOME_NATUREZA_PGFN,
   type NovoParcelamentoPgfn,
   validarCnpj,
 } from "@zen/shared";
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { FilaPgfn } from "../services/fila.ts";
 import {
@@ -17,7 +18,7 @@ import {
   marcarEmissaoPgfnFalhou,
   parcelamentoPgfnAtivo,
 } from "../services/pgfn.ts";
-import { erro } from "./erros-integra.ts";
+import { enviarPdf, erro } from "./erros-integra.ts";
 
 const PERIODO = "^\\d{4}-(0[1-9]|1[0-2])$";
 const paramsId = {
@@ -33,6 +34,30 @@ const paramsId = {
  */
 export function rotasPgfn(app: FastifyInstance, db: Db, fila?: FilaPgfn) {
   app.get("/pgfn/parcelamentos", async () => listarParcelamentosPgfn(db));
+
+  /** PDF da guia emitida, lido do armazenamento gravado na emissão (local ou R2). */
+  app.get<{ Params: { id: string } }>(
+    "/pgfn/emissoes/:id/pdf",
+    { schema: { params: paramsId } },
+    async (req, res) => {
+      const id = Number(req.params.id);
+      const [e] = await db
+        .select({ armazenamento: pgfnEmissoes.armazenamento, arquivo: pgfnEmissoes.arquivo })
+        .from(pgfnEmissoes)
+        .where(eq(pgfnEmissoes.id, id));
+      if (!e?.arquivo || !e.armazenamento)
+        return erro(res, 404, { erro: "Esta emissão não tem PDF guardado." });
+      const pdf = await lerArquivoGuardado({ armazenamento: e.armazenamento, caminho: e.arquivo });
+      if (!pdf)
+        return erro(res, 404, {
+          erro:
+            e.armazenamento === "local"
+              ? "O PDF está no computador onde o robô rodou e não foi achado aqui."
+              : "Não consegui ler o PDF no armazenamento.",
+        });
+      return enviarPdf(res, `pgfn-emissao-${id}.pdf`, pdf);
+    },
+  );
 
   app.post<{ Body: NovoParcelamentoPgfn }>(
     "/pgfn/parcelamentos",
