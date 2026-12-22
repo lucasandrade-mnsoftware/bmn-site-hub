@@ -9,6 +9,7 @@ import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { FilaPgfn } from "../services/fila.ts";
 import {
+  cancelarEmissaoPgfn,
   clienteExiste,
   criarEmissaoPgfn,
   criarParcelamentoPgfn,
@@ -114,14 +115,18 @@ export function rotasPgfn(app: FastifyInstance, db: Db, fila?: FilaPgfn) {
     },
   );
 
-  app.post<{ Params: { id: string }; Body: { competencia: string } }>(
+  app.post<{ Params: { id: string }; Body: { competencia: string; pendentes?: boolean } }>(
     "/pgfn/parcelamentos/:id/emitir",
     {
       schema: {
         params: paramsId,
         body: {
           type: "object",
-          properties: { competencia: { type: "string", pattern: PERIODO } },
+          properties: {
+            competencia: { type: "string", pattern: PERIODO },
+            // Também as parcelas em atraso (cada uma vira outra guia).
+            pendentes: { type: "boolean" },
+          },
           required: ["competencia"],
           additionalProperties: false,
         },
@@ -139,6 +144,7 @@ export function rotasPgfn(app: FastifyInstance, db: Db, fila?: FilaPgfn) {
         id,
         req.body.competencia,
         req.usuario?.id ?? null,
+        req.body.pendentes === true,
       );
       try {
         await fila.pedir({ emissaoId });
@@ -155,13 +161,17 @@ export function rotasPgfn(app: FastifyInstance, db: Db, fila?: FilaPgfn) {
    * geradas e não enviadas. O worker abre uma janela por vez; o envio vai para o número de
    * teste ou para o cliente, conforme ENVIO_GUIAS_MODO no worker.
    */
-  app.post<{ Body: { competencia: string } }>(
+  app.post<{ Body: { competencia: string; pendentes?: boolean } }>(
     "/pgfn/emitir-mes",
     {
       schema: {
         body: {
           type: "object",
-          properties: { competencia: { type: "string", pattern: PERIODO } },
+          properties: {
+            competencia: { type: "string", pattern: PERIODO },
+            // Também as parcelas em atraso (cada uma vira outra guia).
+            pendentes: { type: "boolean" },
+          },
           required: ["competencia"],
           additionalProperties: false,
         },
@@ -183,6 +193,7 @@ export function rotasPgfn(app: FastifyInstance, db: Db, fila?: FilaPgfn) {
             id,
             req.body.competencia,
             req.usuario?.id ?? null,
+            req.body.pendentes === true,
           );
           try {
             await fila.pedir({ emissaoId });
@@ -218,6 +229,17 @@ export function rotasPgfn(app: FastifyInstance, db: Db, fila?: FilaPgfn) {
     async (req, res) => {
       if (!(await marcarEnvioPgfn(db, Number(req.params.id), req.body.enviada)))
         return erro(res, 404, { erro: "Emissão não encontrada." });
+      return { ok: true };
+    },
+  );
+
+  /** Cancela um pedido de guia preso na fila (ex.: nenhum robô local ligado). */
+  app.post<{ Params: { id: string } }>(
+    "/pgfn/emissoes/:id/cancelar",
+    { schema: { params: paramsId } },
+    async (req, res) => {
+      if (!(await cancelarEmissaoPgfn(db, Number(req.params.id))))
+        return erro(res, 409, { erro: "Este pedido não está mais em andamento." });
       return { ok: true };
     },
   );

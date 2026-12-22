@@ -990,6 +990,8 @@ export const pgfnEmissoes = pgTable(
     situacao: text().$type<"com_pendencias" | "mes_pago" | "mes_a_pagar">(),
     /** Prestações em atraso: [{ prestacao, vencimento (dd/mm/aaaa), valor }]. */
     pendencias: jsonb().$type<{ prestacao: string; vencimento: string; valor: number }[]>(),
+    /** Pedido também das parcelas em atraso (cada uma vira outra linha, com o mês dela). */
+    incluirPendentes: boolean().notNull().default(false),
     /** Guia mandada ao cliente (pelo robô ou marcada à mão no painel). */
     enviadaCliente: boolean().notNull().default(false),
     enviadaEm: timestamp({ withTimezone: true }),

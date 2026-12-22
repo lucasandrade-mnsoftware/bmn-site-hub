@@ -215,7 +215,9 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   (`POST /pgfn/emissoes/:id/enviada`). Depois de Consultar, o robô lê a tabela inteira (`analisarPrestacoesPgfn`, shared/src/pgfn.ts) e grava
   `situacao` (com_pendencias | mes_pago | mes_a_pagar) e `pendencias` (prestações de meses anteriores sem ✓ e com saldo;
   pendência manda no status). Mês pago: não emite nem envia. Com pendências: emite e envia só a do mês, com o aviso
-  das atrasadas na mensagem (nunca emite a parcela atrasada). Nunca resolver captcha por serviço (2captcha etc.).
+  das atrasadas na mensagem. Opção "Mês + pendentes" (`pendentes: true` → `pgfn_emissoes.incluir_pendentes`): na
+  mesma janela, depois da do mês, volta à tabela (voltar do navegador) e emite cada parcela em atraso; cada guia vira uma
+  emissão própria (mês dela), com PDF e envio. Nunca resolver captcha por serviço (2captcha etc.).
 - **Certidão federal** (`src/cnd.ts`, Consulta CND do SERPRO; produto separado do Integra, OAuth com
   `CND_CONSUMER_KEY`/`SECRET`, sem certificado nem procuração; `CND_AMBIENTE=trial` = demonstração pública, CNPJs
   `00000000000001` a `...03`). Formato confirmado no trial (15/12/2026): status 1/2 emitida, 3 não emitida, 4 impeditiva,

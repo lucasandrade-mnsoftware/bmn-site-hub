@@ -110,6 +110,9 @@ async function Conteudo({ params }: { params: Promise<{ id: string }> }) {
             descricao={`o parcelamento ${p.numero} de ${p.clienteNome}`}
             ativo={p.ativo}
             emAndamento={emAndamento}
+            emissaoAberta={
+              d.emissoes.find((e) => e.status === "na_fila" || e.status === "rodando")?.id ?? null
+            }
           />
           <p className="mt-3 text-xs text-apagado">
             Abre o SISPAR no computador do worker com <code>PGFN_ROBO_LOCAL=1</code>; você marca o

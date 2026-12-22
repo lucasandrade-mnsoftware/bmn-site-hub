@@ -3,6 +3,7 @@
 import {
   CODIGOS_ORIGEM_DCTFWEB,
   formatarReais,
+  intervaloMeses,
   type MesDctfweb,
   ORIGENS_DCTFWEB,
   type OrigemDctfweb,
@@ -64,6 +65,9 @@ export function AcoesDctfweb({
 }) {
   const router = useRouter();
   const [periodo, setPeriodo] = useState(mesAnterior);
+  const [ate, setAte] = useState(mesAnterior);
+  const [mesRodando, setMesRodando] = useState<string | null>(null);
+  const meses = periodo && ate ? intervaloMeses(periodo, ate) : [];
   const [rodando, setRodando] = useState<Acao | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   /** Origens marcadas para a guia; nenhuma = guia com todas. */
@@ -83,7 +87,14 @@ export function AcoesDctfweb({
       localStorage.setItem("dctfweb-baixar-detalhamento", v ? "1" : "0");
     } catch {}
   };
-  const debitos = debitosPorMes[periodo] ?? null;
+  // Painel: o mês mais recente do intervalo com valores; senão, com recibo; senão, o "Até".
+  const recentes = [...meses].reverse();
+  const mesAuto =
+    recentes.find((m) => debitosPorMes[m]) ?? recentes.find((m) => declarados.includes(m)) ?? ate;
+  // Mês escolhido na fileira do painel; fora do intervalo, volta ao automático.
+  const [mesVisto, setMesVisto] = useState<string | null>(null);
+  const mesPainel = mesVisto && meses.includes(mesVisto) ? mesVisto : mesAuto;
+  const debitos = debitosPorMes[mesPainel] ?? null;
   const saldos = debitos ? saldoPorOrigemDctfweb(debitos) : null;
   const somaMarcadas = saldos
     ? (origens.length > 0 ? origens : CODIGOS_ORIGEM_DCTFWEB).reduce(
@@ -101,7 +112,7 @@ export function AcoesDctfweb({
       const r = await fetch(`/dctfweb/${encodeURIComponent(cnpj)}/declaracao`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ periodo }),
+        body: JSON.stringify({ periodo: mesPainel }),
       });
       if (!r.ok) {
         const d = (await r.json().catch(() => null)) as RespostaErroIntegra | null;
@@ -125,51 +136,59 @@ export function AcoesDctfweb({
           .join("-")}`
       : "";
 
+  // Um mês por vez; o que falhar fica listado e os outros seguem.
   async function baixar(acao: Acao) {
     setRodando(acao);
     setErro(null);
-    try {
-      const r = await fetch(`/dctfweb/${encodeURIComponent(cnpj)}/${acao}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          periodo,
-          ...(acao === "guia" && origens.length > 0 ? { origens } : {}),
-          detalhamento: baixarDetalhe,
-        }),
-      });
-      if (!r.ok) {
-        const d = (await r.json().catch(() => null)) as RespostaErroIntegra | null;
-        setErro(
-          d?.erro ??
-            (r.status >= 500
-              ? "A Receita ou o servidor não respondeu agora. Tente de novo em instantes."
-              : `Não foi possível concluir (HTTP ${r.status}).`),
-        );
-        router.refresh();
-        return;
-      }
-      if (acao === "guia") {
-        // A guia vem com o recibo quando ele foi consultado agora (mês ainda sem recibo).
-        const d = (await r.json()) as GuiaComReciboDctfweb;
-        if (d.recibo) salvar(base64ParaBlob(d.recibo), `recibo-dctfweb-${cnpj}-${periodo}.pdf`);
-        salvar(base64ParaBlob(d.guia), `guia-dctfweb-${cnpj}-${periodo}${sufixo}.pdf`);
-        if (d.detalhamento) {
-          salvar(base64ParaBlob(d.detalhamento), `detalhamento-dctfweb-${cnpj}-${periodo}.pdf`);
+    const falhas: string[] = [];
+    for (const mes of meses) {
+      setMesRodando(mes);
+      const rotulo = mes.split("-").reverse().join("/");
+      try {
+        const r = await fetch(`/dctfweb/${encodeURIComponent(cnpj)}/${acao}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            periodo: mes,
+            ...(acao === "guia" && origens.length > 0 ? { origens } : {}),
+            detalhamento: baixarDetalhe,
+          }),
+        });
+        if (!r.ok) {
+          const d = (await r.json().catch(() => null)) as RespostaErroIntegra | null;
+          falhas.push(
+            `${rotulo}: ${
+              d?.erro ??
+              (r.status >= 500
+                ? "a Receita ou o servidor não respondeu"
+                : `não foi possível concluir (HTTP ${r.status})`)
+            }`,
+          );
+          continue;
         }
-      } else {
-        const d = (await r.json()) as ReciboDctfweb;
-        salvar(base64ParaBlob(d.recibo), `recibo-dctfweb-${cnpj}-${periodo}.pdf`);
-        if (d.detalhamento) {
-          salvar(base64ParaBlob(d.detalhamento), `detalhamento-dctfweb-${cnpj}-${periodo}.pdf`);
+        if (acao === "guia") {
+          // A guia vem com o recibo quando ele foi consultado agora (mês ainda sem recibo).
+          const d = (await r.json()) as GuiaComReciboDctfweb;
+          if (d.recibo) salvar(base64ParaBlob(d.recibo), `recibo-dctfweb-${cnpj}-${mes}.pdf`);
+          salvar(base64ParaBlob(d.guia), `guia-dctfweb-${cnpj}-${mes}${sufixo}.pdf`);
+          if (d.detalhamento) {
+            salvar(base64ParaBlob(d.detalhamento), `detalhamento-dctfweb-${cnpj}-${mes}.pdf`);
+          }
+        } else {
+          const d = (await r.json()) as ReciboDctfweb;
+          salvar(base64ParaBlob(d.recibo), `recibo-dctfweb-${cnpj}-${mes}.pdf`);
+          if (d.detalhamento) {
+            salvar(base64ParaBlob(d.detalhamento), `detalhamento-dctfweb-${cnpj}-${mes}.pdf`);
+          }
         }
+      } catch {
+        falhas.push(`${rotulo}: sem conexão com o painel`);
       }
-      router.refresh();
-    } catch {
-      setErro("Sem conexão com o painel.");
-    } finally {
-      setRodando(null);
     }
+    if (falhas.length) setErro(falhas.join("\n"));
+    setMesRodando(null);
+    setRodando(null);
+    router.refresh();
   }
 
   const botao = "rounded-full px-4 py-2 text-sm font-medium transition-colors disabled:opacity-60";
@@ -179,7 +198,7 @@ export function AcoesDctfweb({
       <div className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-end gap-3">
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-suave">Mês de apuração</span>
+            <span className="mb-1 block text-xs font-medium text-suave">De</span>
             <input
               type="month"
               className={campo}
@@ -188,21 +207,41 @@ export function AcoesDctfweb({
               required
             />
           </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-suave">Até</span>
+            <input
+              type="month"
+              className={campo}
+              value={ate}
+              onChange={(e) => setAte(e.target.value)}
+              required
+            />
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => baixar("recibo")}
-            disabled={rodando !== null || !periodo}
+            disabled={rodando !== null || meses.length === 0}
             className={`${botao} border border-linha text-tinta hover:border-turquesa hover:text-turquesa`}
           >
-            {rodando === "recibo" ? "Consultando…" : "Recibo"}
+            {rodando === "recibo"
+              ? `Consultando ${mesRodando?.split("-").reverse().join("/") ?? ""}…`
+              : meses.length > 1
+                ? `Recibos (${meses.length})`
+                : "Recibo"}
           </button>
           <button
             type="button"
             onClick={() => baixar("guia")}
-            disabled={rodando !== null || !periodo}
+            disabled={rodando !== null || meses.length === 0}
             className={`${botao} bg-turquesa text-white hover:bg-oceano-claro`}
           >
-            {rodando === "guia" ? "Gerando…" : "Gerar guia"}
+            {rodando === "guia"
+              ? `Gerando ${mesRodando?.split("-").reverse().join("/") ?? ""}…`
+              : meses.length > 1
+                ? `Gerar ${meses.length} guias`
+                : "Gerar guia"}
           </button>
         </div>
         <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-tinta">
@@ -264,23 +303,47 @@ export function AcoesDctfweb({
           cobrados no Integra Contador.
         </p>
         {erro && (
-          <p role="alert" className="text-sm text-critico">
+          <p role="alert" className="whitespace-pre-line text-sm leading-relaxed text-critico">
             {erro}
           </p>
         )}
       </div>
 
       {/* Direita: o valor do que está marcado, grande, e o detalhe de cada origem. */}
-      <PainelValores
-        periodo={periodo}
-        debitos={debitos}
-        origens={origens}
-        declarado={declarados.includes(periodo)}
-        buscando={buscandoValores}
-        ocupado={rodando !== null}
-        aoBuscar={buscarValores}
-        soma={somaMarcadas}
-      />
+      <div className="min-w-0 space-y-3">
+        {meses.length > 1 && (
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Mês visualizado">
+            {meses.map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={m === mesPainel}
+                onClick={() => setMesVisto(m)}
+                className={`rounded-full px-3 py-1 text-xs font-medium tabular-nums ring-1 transition-colors ${
+                  m === mesPainel
+                    ? "bg-turquesa-suave text-turquesa ring-turquesa"
+                    : debitosPorMes[m]
+                      ? "text-tinta ring-linha hover:bg-papel"
+                      : "text-apagado ring-linha hover:bg-papel"
+                }`}
+              >
+                {m.split("-").reverse().join("/")}
+              </button>
+            ))}
+          </div>
+        )}
+        <PainelValores
+          periodo={mesPainel}
+          debitos={debitos}
+          origens={origens}
+          declarado={declarados.includes(mesPainel)}
+          buscando={buscandoValores}
+          ocupado={rodando !== null}
+          aoBuscar={buscarValores}
+          soma={somaMarcadas}
+        />
+      </div>
     </div>
   );
 }

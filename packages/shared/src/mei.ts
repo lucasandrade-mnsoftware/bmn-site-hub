@@ -24,3 +24,26 @@ export function mesesAnteriores(hoje: string, n = 12): string[] {
   }
   return r;
 }
+
+/** Limite de meses num intervalo de downloads (cada mês é uma consulta ou emissão). */
+export const MAX_MESES_INTERVALO = 24;
+
+/**
+ * Meses de `de` até `ate` (AAAA-MM), em ordem crescente; aceita os dois invertidos.
+ * Corta em `MAX_MESES_INTERVALO`.
+ */
+export function intervaloMeses(de: string, ate: string): string[] {
+  const [ini, fim] = de <= ate ? [de, ate] : [ate, de];
+  let [a, m] = ini.split("-").map(Number) as [number, number];
+  const r: string[] = [];
+  for (let p = ini; p <= fim && r.length < MAX_MESES_INTERVALO; ) {
+    r.push(p);
+    m++;
+    if (m === 13) {
+      m = 1;
+      a++;
+    }
+    p = `${a}-${String(m).padStart(2, "0")}`;
+  }
+  return r;
+}

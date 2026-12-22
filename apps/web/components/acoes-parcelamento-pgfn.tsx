@@ -11,20 +11,24 @@ export function AcoesParcelamentoPgfn({
   descricao,
   ativo,
   emAndamento,
+  emissaoAberta,
 }: {
   id: number;
   descricao: string;
   ativo: boolean;
   emAndamento: boolean;
+  /** Id do pedido na fila ou aberto (para cancelar). */
+  emissaoAberta: number | null;
 }) {
   const router = useRouter();
   const [competencia, setCompetencia] = useState(mesAtual);
+  const [pendentes, setPendentes] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
 
   async function gerar() {
     setOcupado(true);
-    const erro = await postar(`pgfn/parcelamentos/${id}/emitir`, { competencia });
+    const erro = await postar(`pgfn/parcelamentos/${id}/emitir`, { competencia, pendentes });
     setOcupado(false);
     setMsg(
       erro
@@ -34,6 +38,15 @@ export function AcoesParcelamentoPgfn({
             texto: `Guia de ${mesBr(competencia)} na fila: a janela do SISPAR abre no computador do worker.`,
           },
     );
+    if (!erro) router.refresh();
+  }
+
+  async function cancelarPedido() {
+    if (!emissaoAberta || !confirm("Cancelar o pedido de guia em andamento?")) return;
+    setOcupado(true);
+    const erro = await postar(`pgfn/emissoes/${emissaoAberta}/cancelar`);
+    setOcupado(false);
+    setMsg(erro ? { ok: false, texto: erro } : { ok: true, texto: "Pedido cancelado." });
     if (!erro) router.refresh();
   }
 
@@ -56,14 +69,33 @@ export function AcoesParcelamentoPgfn({
           onChange={(e) => setCompetencia(e.target.value)}
           aria-label="Mês da guia"
         />
+        <select
+          className={campo}
+          value={pendentes ? "todas" : "mes"}
+          onChange={(e) => setPendentes(e.target.value === "todas")}
+          aria-label="Quais guias"
+        >
+          <option value="mes">Só a guia do mês</option>
+          <option value="todas">Mês + pendentes</option>
+        </select>
         <button
           type="button"
           className={botao}
           onClick={gerar}
           disabled={ocupado || emAndamento || !ativo || !competencia}
         >
-          {emAndamento ? "Guia em andamento…" : "Gerar guia do mês"}
+          {emAndamento ? "Guia em andamento…" : pendentes ? "Gerar guias" : "Gerar guia do mês"}
         </button>
+        {emAndamento && (
+          <button
+            type="button"
+            className={`${botaoContorno} text-critico`}
+            onClick={cancelarPedido}
+            disabled={ocupado}
+          >
+            Cancelar pedido
+          </button>
+        )}
         {ativo && (
           <button
             type="button"

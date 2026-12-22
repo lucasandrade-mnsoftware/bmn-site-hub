@@ -84,6 +84,8 @@ export function ParcelamentosPgfn({
   const router = useRouter();
   const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
   const [competencia, setCompetencia] = useState(mesAtual);
+  /** Também as parcelas em atraso (cada uma vira outra guia). */
+  const [pendentes, setPendentes] = useState(false);
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<Situacao | null>(null);
   const [novo, setNovo] = useState(false);
@@ -135,7 +137,7 @@ export function ParcelamentosPgfn({
       return;
     setOcupado(true);
     let r = { gerar: 0, enviar: 0, pulados: 0 };
-    const erro = await postar("pgfn/emitir-mes", { competencia }, (d) => {
+    const erro = await postar("pgfn/emitir-mes", { competencia, pendentes }, (d) => {
       r = d as typeof r;
     });
     setOcupado(false);
@@ -162,6 +164,15 @@ export function ParcelamentosPgfn({
             onChange={(ev) => setCompetencia(ev.target.value)}
             aria-label="Mês das guias"
           />
+          <select
+            className={campo}
+            value={pendentes ? "todas" : "mes"}
+            onChange={(ev) => setPendentes(ev.target.value === "todas")}
+            aria-label="Quais guias"
+          >
+            <option value="mes">Só a guia do mês</option>
+            <option value="todas">Mês + pendentes</option>
+          </select>
           <button type="button" className={botaoContorno} onClick={() => setNovo(!novo)}>
             {novo ? "Fechar" : "+ Adicionar parcelamento"}
           </button>
@@ -251,7 +262,13 @@ export function ParcelamentosPgfn({
             </thead>
             <tbody className="divide-y divide-linha">
               {visiveis.map((p) => (
-                <Linha key={p.id} p={p} competencia={competencia} avisar={avisar} />
+                <Linha
+                  key={p.id}
+                  p={p}
+                  competencia={competencia}
+                  pendentes={pendentes}
+                  avisar={avisar}
+                />
               ))}
             </tbody>
           </table>
@@ -325,10 +342,12 @@ export function Selo({ e }: { e: EmissaoPgfn | null }) {
 function Linha({
   p,
   competencia,
+  pendentes,
   avisar,
 }: {
   p: ParcelamentoPgfn;
   competencia: string;
+  pendentes: boolean;
   avisar: (erro: string | null, ok: string) => void;
 }) {
   const [ocupado, setOcupado] = useState(false);
@@ -338,9 +357,15 @@ function Linha({
   async function gerar() {
     setOcupado(true);
     avisar(
-      await postar(`pgfn/parcelamentos/${p.id}/emitir`, { competencia }),
+      await postar(`pgfn/parcelamentos/${p.id}/emitir`, { competencia, pendentes }),
       `Guia de ${mesBr(competencia)} na fila: a janela do SISPAR abre no computador do worker.`,
     );
+    setOcupado(false);
+  }
+  async function cancelar() {
+    if (!e || !confirm("Cancelar este pedido de guia?")) return;
+    setOcupado(true);
+    avisar(await postar(`pgfn/emissoes/${e.id}/cancelar`), "Pedido cancelado.");
     setOcupado(false);
   }
   async function marcarEnvio(enviada: boolean) {
@@ -370,6 +395,16 @@ function Linha({
         {e ? mesBr(e.competencia) : "—"}
         {e?.status === "rodando" && (
           <div className="text-xs text-turquesa">Janela aberta: marque o captcha</div>
+        )}
+        {andamento && (
+          <button
+            type="button"
+            onClick={cancelar}
+            disabled={ocupado}
+            className="block text-xs font-medium text-critico hover:underline"
+          >
+            Cancelar pedido
+          </button>
         )}
       </td>
       <td className="px-3 py-2.5 text-center">

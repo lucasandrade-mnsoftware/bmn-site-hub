@@ -1,5 +1,6 @@
 "use client";
 
+import { intervaloMeses } from "@zen/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -26,6 +27,8 @@ function mesAnterior(): string {
 export function AcoesFgts({ cnpj, emAndamento }: { cnpj: string; emAndamento: boolean }) {
   const router = useRouter();
   const [periodo, setPeriodo] = useState(mesAnterior);
+  const [ate, setAte] = useState(mesAnterior);
+  const meses = periodo && ate ? intervaloMeses(periodo, ate) : [];
   const [pedindo, setPedindo] = useState(false);
   const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
 
@@ -36,34 +39,41 @@ export function AcoesFgts({ cnpj, emAndamento }: { cnpj: string; emAndamento: bo
     return () => clearInterval(t);
   }, [emAndamento, router]);
 
+  // Um pedido por competência; o que falhar fica listado e os outros seguem.
   async function emitir() {
     setPedindo(true);
     setMensagem(null);
-    try {
-      const r = await fetch(`/painel-api/fgts/${encodeURIComponent(cnpj)}/emitir`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ competencia: periodo }),
-      });
-      if (!r.ok) {
-        const d = (await r.json().catch(() => null)) as { erro?: string } | null;
-        setMensagem({ ok: false, texto: d?.erro ?? `Não foi possível pedir (HTTP ${r.status}).` });
-        return;
+    const falhas: string[] = [];
+    for (const mes of meses) {
+      try {
+        const r = await fetch(`/painel-api/fgts/${encodeURIComponent(cnpj)}/emitir`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ competencia: mes }),
+        });
+        if (!r.ok) {
+          const d = (await r.json().catch(() => null)) as { erro?: string } | null;
+          falhas.push(`${mes.split("-").reverse().join("/")}: ${d?.erro ?? `HTTP ${r.status}`}`);
+        }
+      } catch {
+        falhas.push(`${mes.split("-").reverse().join("/")}: sem conexão com o painel`);
       }
-      setMensagem({ ok: true, texto: "Pedido na fila. A página atualiza sozinha." });
-      router.refresh();
-    } catch {
-      setMensagem({ ok: false, texto: "Sem conexão com o painel." });
-    } finally {
-      setPedindo(false);
     }
+    setPedindo(false);
+    const ok = meses.length - falhas.length;
+    setMensagem(
+      falhas.length
+        ? { ok: false, texto: `${ok} na fila. Falharam:\n${falhas.join("\n")}` }
+        : { ok: true, texto: `${ok} pedido(s) na fila. A página atualiza sozinha.` },
+    );
+    router.refresh();
   }
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-3">
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-suave">Competência</span>
+          <span className="mb-1 block text-xs font-medium text-suave">De</span>
           <input
             type="month"
             className={campo}
@@ -72,13 +82,27 @@ export function AcoesFgts({ cnpj, emAndamento }: { cnpj: string; emAndamento: bo
             required
           />
         </label>
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-suave">Até</span>
+          <input
+            type="month"
+            className={campo}
+            value={ate}
+            onChange={(e) => setAte(e.target.value)}
+            required
+          />
+        </label>
         <button
           type="button"
           onClick={emitir}
-          disabled={pedindo || !periodo}
+          disabled={pedindo || meses.length === 0}
           className="rounded-full bg-turquesa px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-oceano-claro disabled:opacity-60"
         >
-          {pedindo ? "Pedindo…" : "Emitir guias do FGTS"}
+          {pedindo
+            ? "Pedindo…"
+            : meses.length > 1
+              ? `Emitir guias de ${meses.length} competências`
+              : "Emitir guias do FGTS"}
         </button>
       </div>
       <p className="text-xs text-suave">
@@ -87,7 +111,10 @@ export function AcoesFgts({ cnpj, emAndamento }: { cnpj: string; emAndamento: bo
         Trabalhista). Leva de alguns segundos a poucos minutos.
       </p>
       {mensagem && (
-        <p role="status" className={`text-sm ${mensagem.ok ? "text-ok" : "text-critico"}`}>
+        <p
+          role="status"
+          className={`whitespace-pre-line text-sm leading-relaxed ${mensagem.ok ? "text-ok" : "text-critico"}`}
+        >
           {mensagem.texto}
         </p>
       )}

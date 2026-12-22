@@ -162,13 +162,24 @@ export async function criarEmissaoPgfn(
   parcelamento: number,
   competencia: string,
   usuarioId: number | null,
+  incluirPendentes = false,
 ): Promise<number> {
   const [e] = await db
     .insert(pgfnEmissoes)
-    .values({ parcelamento, competencia, pedidoPor: usuarioId })
+    .values({ parcelamento, competencia, pedidoPor: usuarioId, incluirPendentes })
     .returning({ id: pgfnEmissoes.id });
   if (!e) throw new Error("Falha ao criar o pedido.");
   return e.id;
+}
+
+/** Cancela um pedido na fila ou aberto (vira "falhou"). false se não está em andamento. */
+export async function cancelarEmissaoPgfn(db: Db, id: number): Promise<boolean> {
+  const r = await db
+    .update(pgfnEmissoes)
+    .set({ status: "falhou", erro: "Cancelado no painel.", terminadoEm: new Date() })
+    .where(and(eq(pgfnEmissoes.id, id), sql`${pgfnEmissoes.status} in ('na_fila', 'rodando')`))
+    .returning({ id: pgfnEmissoes.id });
+  return r.length > 0;
 }
 
 export async function marcarEmissaoPgfnFalhou(db: Db, id: number, erro: string): Promise<void> {
