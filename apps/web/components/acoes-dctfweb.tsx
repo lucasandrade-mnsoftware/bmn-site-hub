@@ -1,9 +1,18 @@
 "use client";
 
+import {
+  CODIGOS_ORIGEM_DCTFWEB,
+  formatarReais,
+  type MesDctfweb,
+  ORIGENS_DCTFWEB,
+  type OrigemDctfweb,
+  origemDaReceitaDctfweb,
+  saldoPorOrigemDctfweb,
+} from "@zen/shared";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import type { GuiaComReciboDctfweb, RespostaErroIntegra } from "@/lib/tipos";
+import type { GuiaComReciboDctfweb, ReciboDctfweb, RespostaErroIntegra } from "@/lib/tipos";
 
 const campo =
   "rounded-lg border border-linha bg-(--color-superficie) px-3 py-2 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
@@ -42,11 +51,79 @@ function salvar(blob: Blob, nome: string) {
  * Recibo (consulta) e guia (emissão) da DCTFWeb de um mês, na hora, pelo Integra (ambos
  * cobrados). O recibo também atualiza a situação do mês (declarada ou não).
  */
-export function AcoesDctfweb({ cnpj }: { cnpj: string }) {
+export function AcoesDctfweb({
+  cnpj,
+  debitosPorMes,
+  declarados,
+}: {
+  cnpj: string;
+  /** Débitos da declaração completa de cada mês (AAAA-MM); null = não consultada. */
+  debitosPorMes: Record<string, MesDctfweb["debitos"]>;
+  /** Meses com recibo gravado (só eles podem consultar a declaração completa). */
+  declarados: string[];
+}) {
   const router = useRouter();
   const [periodo, setPeriodo] = useState(mesAnterior);
   const [rodando, setRodando] = useState<Acao | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  /** Origens marcadas para a guia; nenhuma = guia com todas. */
+  const [origens, setOrigens] = useState<OrigemDctfweb[]>([]);
+  const [buscandoValores, setBuscandoValores] = useState(false);
+  /** Baixar também o PDF do detalhamento (lembrado neste navegador). */
+  const [baixarDetalhe, setBaixarDetalhe] = useState(() => {
+    try {
+      return localStorage.getItem("dctfweb-baixar-detalhamento") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const trocarBaixarDetalhe = (v: boolean) => {
+    setBaixarDetalhe(v);
+    try {
+      localStorage.setItem("dctfweb-baixar-detalhamento", v ? "1" : "0");
+    } catch {}
+  };
+  const debitos = debitosPorMes[periodo] ?? null;
+  const saldos = debitos ? saldoPorOrigemDctfweb(debitos) : null;
+  const somaMarcadas = saldos
+    ? (origens.length > 0 ? origens : CODIGOS_ORIGEM_DCTFWEB).reduce(
+        (t, o) => t + (saldos[`${o}`] ?? 0),
+        origens.length === 0 ? (saldos.outros ?? 0) : 0,
+      )
+    : null;
+
+  async function buscarValores() {
+    if (!confirm("Consultar a declaração completa deste mês? É uma consulta cobrada no Integra."))
+      return;
+    setBuscandoValores(true);
+    setErro(null);
+    try {
+      const r = await fetch(`/dctfweb/${encodeURIComponent(cnpj)}/declaracao`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ periodo }),
+      });
+      if (!r.ok) {
+        const d = (await r.json().catch(() => null)) as RespostaErroIntegra | null;
+        setErro(d?.erro ?? `Não foi possível consultar (HTTP ${r.status}).`);
+      }
+      router.refresh();
+    } catch {
+      setErro("Sem conexão com o painel.");
+    } finally {
+      setBuscandoValores(false);
+    }
+  }
+
+  const trocarOrigem = (o: OrigemDctfweb) =>
+    setOrigens((atual) => (atual.includes(o) ? atual.filter((x) => x !== o) : [...atual, o]));
+  const sufixo =
+    origens.length > 0
+      ? `-${[...origens]
+          .sort((a, b) => a - b)
+          .map((o) => ORIGENS_DCTFWEB[o].nome.toLowerCase().replace(/\s+/g, ""))
+          .join("-")}`
+      : "";
 
   async function baixar(acao: Acao) {
     setRodando(acao);
@@ -55,7 +132,11 @@ export function AcoesDctfweb({ cnpj }: { cnpj: string }) {
       const r = await fetch(`/dctfweb/${encodeURIComponent(cnpj)}/${acao}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ periodo }),
+        body: JSON.stringify({
+          periodo,
+          ...(acao === "guia" && origens.length > 0 ? { origens } : {}),
+          detalhamento: baixarDetalhe,
+        }),
       });
       if (!r.ok) {
         const d = (await r.json().catch(() => null)) as RespostaErroIntegra | null;
@@ -72,9 +153,16 @@ export function AcoesDctfweb({ cnpj }: { cnpj: string }) {
         // A guia vem com o recibo quando ele foi consultado agora (mês ainda sem recibo).
         const d = (await r.json()) as GuiaComReciboDctfweb;
         if (d.recibo) salvar(base64ParaBlob(d.recibo), `recibo-dctfweb-${cnpj}-${periodo}.pdf`);
-        salvar(base64ParaBlob(d.guia), `guia-dctfweb-${cnpj}-${periodo}.pdf`);
+        salvar(base64ParaBlob(d.guia), `guia-dctfweb-${cnpj}-${periodo}${sufixo}.pdf`);
+        if (d.detalhamento) {
+          salvar(base64ParaBlob(d.detalhamento), `detalhamento-dctfweb-${cnpj}-${periodo}.pdf`);
+        }
       } else {
-        salvar(await r.blob(), `recibo-dctfweb-${cnpj}-${periodo}.pdf`);
+        const d = (await r.json()) as ReciboDctfweb;
+        salvar(base64ParaBlob(d.recibo), `recibo-dctfweb-${cnpj}-${periodo}.pdf`);
+        if (d.detalhamento) {
+          salvar(base64ParaBlob(d.detalhamento), `detalhamento-dctfweb-${cnpj}-${periodo}.pdf`);
+        }
       }
       router.refresh();
     } catch {
@@ -86,45 +174,232 @@ export function AcoesDctfweb({ cnpj }: { cnpj: string }) {
 
   const botao = "rounded-full px-4 py-2 text-sm font-medium transition-colors disabled:opacity-60";
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-suave">Mês de apuração</span>
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      {/* Esquerda: mês, ações e as origens que entram na guia. */}
+      <div className="min-w-0 space-y-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-suave">Mês de apuração</span>
+            <input
+              type="month"
+              className={campo}
+              value={periodo}
+              onChange={(e) => setPeriodo(e.target.value)}
+              required
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => baixar("recibo")}
+            disabled={rodando !== null || !periodo}
+            className={`${botao} border border-linha text-tinta hover:border-turquesa hover:text-turquesa`}
+          >
+            {rodando === "recibo" ? "Consultando…" : "Recibo"}
+          </button>
+          <button
+            type="button"
+            onClick={() => baixar("guia")}
+            disabled={rodando !== null || !periodo}
+            className={`${botao} bg-turquesa text-white hover:bg-oceano-claro`}
+          >
+            {rodando === "guia" ? "Gerando…" : "Gerar guia"}
+          </button>
+        </div>
+        <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-tinta">
           <input
-            type="month"
-            className={campo}
-            value={periodo}
-            onChange={(e) => setPeriodo(e.target.value)}
-            required
+            type="checkbox"
+            className="size-3.5 accent-turquesa"
+            checked={baixarDetalhe}
+            onChange={(e) => trocarBaixarDetalhe(e.target.checked)}
           />
+          Baixar detalhamento nesta máquina
         </label>
-        <button
-          type="button"
-          onClick={() => baixar("recibo")}
-          disabled={rodando !== null || !periodo}
-          className={`${botao} border border-linha text-tinta hover:border-turquesa hover:text-turquesa`}
-        >
-          {rodando === "recibo" ? "Consultando…" : "Recibo"}
-        </button>
-        <button
-          type="button"
-          onClick={() => baixar("guia")}
-          disabled={rodando !== null || !periodo}
-          className={`${botao} bg-turquesa text-white hover:bg-oceano-claro`}
-        >
-          {rodando === "guia" ? "Gerando…" : "Gerar guia"}
-        </button>
-      </div>
-      <p className="text-xs text-suave">
-        Gerar a guia consulta o recibo antes: sem recibo (mês não declarado), a guia não é pedida e
-        o mês fica como não declarado. Recibo é consulta e guia é emissão, ambas cobradas no Integra
-        Contador.
-      </p>
-      {erro && (
-        <p role="alert" className="text-sm text-critico">
-          {erro}
+
+        <fieldset className="space-y-2">
+          <legend className="mb-1 text-xs font-medium text-suave">
+            Guia com as receitas de (nenhuma marcada = todas juntas):
+          </legend>
+          {CODIGOS_ORIGEM_DCTFWEB.map((o) => {
+            const marcada = origens.includes(o);
+            const v = saldos?.[`${o}`] ?? 0;
+            return (
+              <label
+                key={o}
+                className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 ring-1 transition-colors ${
+                  marcada ? "bg-turquesa-suave ring-turquesa" : "ring-linha hover:bg-papel"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  className="size-4 accent-turquesa"
+                  checked={marcada}
+                  onChange={() => trocarOrigem(o)}
+                />
+                <span className="min-w-0 flex-1">
+                  <span
+                    className={`block text-sm font-medium ${marcada ? "text-turquesa" : "text-tinta"}`}
+                  >
+                    {ORIGENS_DCTFWEB[o].nome}
+                  </span>
+                  <span className="block truncate text-xs text-suave">
+                    {ORIGENS_DCTFWEB[o].dica}
+                  </span>
+                </span>
+                {saldos && (
+                  <span
+                    className={`text-sm font-semibold tabular-nums ${v > 0 ? "text-tinta" : "text-apagado"}`}
+                  >
+                    {formatarReais(v)}
+                  </span>
+                )}
+              </label>
+            );
+          })}
+        </fieldset>
+
+        <p className="text-xs text-suave">
+          Gerar a guia consulta o recibo antes: sem recibo (mês não declarado), a guia não é pedida
+          e o mês fica como não declarado. Junto do recibo vem o detalhamento (declaração completa),
+          que o sistema lê para mostrar o valor de cada origem. Recibo, detalhamento e guia são
+          cobrados no Integra Contador.
         </p>
-      )}
+        {erro && (
+          <p role="alert" className="text-sm text-critico">
+            {erro}
+          </p>
+        )}
+      </div>
+
+      {/* Direita: o valor do que está marcado, grande, e o detalhe de cada origem. */}
+      <PainelValores
+        periodo={periodo}
+        debitos={debitos}
+        origens={origens}
+        declarado={declarados.includes(periodo)}
+        buscando={buscandoValores}
+        ocupado={rodando !== null}
+        aoBuscar={buscarValores}
+        soma={somaMarcadas}
+      />
+    </div>
+  );
+}
+
+type Debito = NonNullable<MesDctfweb["debitos"]>[number];
+
+function PainelValores({
+  periodo,
+  debitos,
+  origens,
+  declarado,
+  buscando,
+  ocupado,
+  aoBuscar,
+  soma,
+}: {
+  periodo: string;
+  debitos: MesDctfweb["debitos"];
+  origens: OrigemDctfweb[];
+  declarado: boolean;
+  buscando: boolean;
+  ocupado: boolean;
+  aoBuscar: () => void;
+  soma: number | null;
+}) {
+  const mes = periodo.split("-").reverse().join("/");
+  if (!debitos) {
+    return (
+      <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl bg-papel p-6 text-center ring-1 ring-linha">
+        <p className="text-sm text-suave">
+          {declarado
+            ? `Os valores de ${mes} por origem ainda não foram consultados.`
+            : `Sem recibo de ${mes}: consulte o Recibo para ver os valores por origem.`}
+        </p>
+        {declarado && (
+          <button
+            type="button"
+            onClick={aoBuscar}
+            disabled={buscando || ocupado}
+            className="rounded-full px-4 py-2 text-sm font-medium text-turquesa ring-1 ring-turquesa transition-colors hover:bg-turquesa-suave disabled:opacity-60"
+          >
+            {buscando ? "Consultando a declaração…" : "Ver valores por origem (consulta cobrada)"}
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  // Agrupa os débitos por origem; "outros" = código sem origem conhecida.
+  const grupos = new Map<OrigemDctfweb | "outros", Debito[]>();
+  for (const d of debitos) {
+    const o = origemDaReceitaDctfweb(d.codigo, d.descricao) ?? "outros";
+    grupos.set(o, [...(grupos.get(o) ?? []), d]);
+  }
+  const mostrar: (OrigemDctfweb | "outros")[] =
+    origens.length > 0
+      ? [...origens].sort((a, b) => a - b)
+      : [
+          ...CODIGOS_ORIGEM_DCTFWEB.filter((o) => grupos.has(o)),
+          ...(grupos.has("outros") ? (["outros"] as const) : []),
+        ];
+  const nomes =
+    origens.length > 0
+      ? origens.map((o) => ORIGENS_DCTFWEB[o].nome).join(" + ")
+      : "todas as origens";
+
+  return (
+    <div className="space-y-4 rounded-2xl bg-papel p-5 ring-1 ring-linha sm:p-6">
+      <div>
+        <p className="text-xs font-medium uppercase tracking-wide text-suave">
+          A pagar em {mes} · {nomes}
+        </p>
+        <p className="mt-1 text-4xl font-bold tracking-tight text-tinta tabular-nums sm:text-5xl">
+          {formatarReais(soma ?? 0)}
+        </p>
+        {origens.length > 1 && (
+          <p className="mt-1 text-xs text-suave">Soma das {origens.length} origens marcadas.</p>
+        )}
+      </div>
+
+      <div className="space-y-3">
+        {mostrar.map((o) => {
+          const itens = grupos.get(o) ?? [];
+          const total = itens.reduce((t, x) => t + x.saldo, 0);
+          const nome = o === "outros" ? "Sem origem conhecida" : ORIGENS_DCTFWEB[o].nome;
+          return (
+            <div key={o} className="rounded-xl bg-(--color-superficie) p-4 ring-1 ring-linha">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-sm font-semibold text-tinta">{nome}</span>
+                <span className="text-xl font-bold text-tinta tabular-nums">
+                  {formatarReais(total)}
+                </span>
+              </div>
+              {itens.length === 0 ? (
+                <p className="mt-2 text-xs text-apagado">Nenhum débito desta origem no mês.</p>
+              ) : (
+                <ul className="mt-2 divide-y divide-linha text-xs">
+                  {itens.map((x) => (
+                    <li key={x.codigo} className="flex items-baseline justify-between gap-3 py-1.5">
+                      <span className="min-w-0 text-suave">
+                        <span className="font-medium text-tinta tabular-nums">{x.codigo}</span>{" "}
+                        {x.descricao}
+                        {x.debito !== x.saldo && (
+                          <span className="block text-apagado">
+                            Apurado {formatarReais(x.debito)}, com deduções
+                          </span>
+                        )}
+                      </span>
+                      <span className="shrink-0 font-semibold text-tinta tabular-nums">
+                        {formatarReais(x.saldo)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

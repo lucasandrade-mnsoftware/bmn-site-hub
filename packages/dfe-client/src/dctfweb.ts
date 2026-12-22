@@ -5,6 +5,8 @@
  * vencimento e totais só existem dentro do PDF. Nada aqui transmite declaração.
  *
  * - CONSRECIBO32 (Consultar): recibo da declaração transmitida; existir = mês declarado.
+ * - CONSDECCOMPLETA33 (Consultar, cobrado): relatório da declaração completa (PDF), com os
+ *   débitos de cada sistema de origem.
  * - GERARGUIA31 (Emitir, cobrado): guia da declaração transmitida. Vinda do eSocial é o DAE
  *   (Documento de Arrecadação do eSocial), que inclui o FGTS.
  * No trial, o contribuinte de demonstração é 00000000000000 (mês 2027-11).
@@ -16,6 +18,7 @@ import { type ClienteIntegra, ehAviso, type MensagemIntegra } from "./integra.ts
 const SISTEMA = "DCTFWEB";
 export const SERVICOS_DCTFWEB = {
   recibo: "CONSRECIBO32",
+  declaracaoCompleta: "CONSDECCOMPLETA33",
   gerarGuia: "GERARGUIA31",
 } as const;
 
@@ -66,17 +69,39 @@ export async function consultarReciboDctfweb(
   return { pdf: pdfDe(r.dados, idServico), avisos };
 }
 
+/** Relatório da declaração completa do mês (PDF). Cobrado. Sem PDF quando só vierem avisos. */
+export async function consultarDeclaracaoCompletaDctfweb(
+  integra: ClienteIntegra,
+  cnpj: string,
+  mes: string,
+): Promise<{ pdf: Buffer | null; avisos: MensagemIntegra[] }> {
+  const idServico = SERVICOS_DCTFWEB.declaracaoCompleta;
+  const r = await integra.consultar(cnpj, {
+    idSistema: SISTEMA,
+    idServico,
+    dados: dadosDoMes(mes),
+  });
+  const avisos = r.mensagens.filter(ehAviso);
+  if (r.dados === null) return { pdf: null, avisos };
+  return { pdf: pdfDe(r.dados, idServico), avisos };
+}
+
 /** Guia (DAE/DARF) da DCTFWeb transmitida do mês. Cobrado. Sem PDF quando só vierem avisos. */
 export async function gerarGuiaDctfweb(
   integra: ClienteIntegra,
   cnpj: string,
   mes: string,
+  /** Só as receitas destes sistemas de origem (1 eSocial, 5 Sero, 6 Reinf CP, 7 Reinf RET, 8 MIT). Vazio = todas. */
+  origens: number[] = [],
 ): Promise<{ pdf: Buffer | null; avisos: MensagemIntegra[] }> {
   const idServico = SERVICOS_DCTFWEB.gerarGuia;
   const r = await integra.emitir(cnpj, {
     idSistema: SISTEMA,
     idServico,
-    dados: dadosDoMes(mes),
+    dados:
+      origens.length > 0
+        ? { ...dadosDoMes(mes), idsSistemaOrigem: [...new Set(origens)].sort((a, b) => a - b) }
+        : dadosDoMes(mes),
   });
   const avisos = r.mensagens.filter(ehAviso);
   if (r.dados === null) return { pdf: null, avisos };

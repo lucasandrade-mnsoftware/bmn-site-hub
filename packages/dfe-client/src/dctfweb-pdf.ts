@@ -190,3 +190,50 @@ export async function lerPdfReciboDctfweb(pdf: Buffer): Promise<LeituraReciboDct
     return null;
   }
 }
+
+/** Um débito do relatório da declaração completa (CONSDECCOMPLETA33). */
+export type DebitoDeclaracaoDctfweb = {
+  /** "1138-01" */
+  codigo: string;
+  descricao: string;
+  debito: number;
+  saldo: number;
+};
+
+/**
+ * Relatório da declaração completa: um bloco "Débito Apurado e Crédito Vinculado" por código
+ * de receita, com "Código da Receita XXXX-XX Descrição ...", "Débito Apurado" e "Saldo a
+ * Pagar" (deduções no meio são ignoradas). O relatório não diz a origem de cada débito: ela
+ * sai do código (`origemDaReceitaDctfweb`, no @zen/shared).
+ */
+export function lerDeclaracaoCompletaDctfweb(texto: string): DebitoDeclaracaoDctfweb[] {
+  const debitos: DebitoDeclaracaoDctfweb[] = [];
+  const blocos = texto.split(/D[ée]bito Apurado e Cr[ée]dito Vinculado/).slice(1);
+  for (const b of blocos) {
+    const cab = /C[óo]digo da Receita\s*(\d{4}-\d{2})\s*Descri[çc][ãa]o\s*(.+)/.exec(b);
+    const deb = new RegExp(String.raw`D[ée]bito Apurado\s*${VALOR}`).exec(b);
+    const saldo = new RegExp(String.raw`Saldo a Pagar\s*${VALOR}`).exec(b);
+    if (!cab || !deb || !saldo) continue;
+    debitos.push({
+      codigo: cab[1] as string,
+      descricao: (cab[2] as string).trim(),
+      debito: valor(deb[1] as string),
+      saldo: valor(saldo[1] as string),
+    });
+  }
+  return debitos;
+}
+
+/** Lê o relatório sem derrubar a consulta: falha vira null. */
+export async function lerPdfDeclaracaoCompletaDctfweb(
+  pdf: Buffer,
+): Promise<DebitoDeclaracaoDctfweb[] | null> {
+  try {
+    const doc = await getDocumentProxy(new Uint8Array(pdf));
+    // Página a página: o bloco de um débito não atravessa a quebra de página.
+    const { text } = await extractText(doc, { mergePages: false });
+    return lerDeclaracaoCompletaDctfweb((text as string[]).join("\n"));
+  } catch {
+    return null;
+  }
+}

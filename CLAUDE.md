@@ -157,7 +157,13 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   na guia de parcela do painel, no envio do dia 10 e na guia da DCTFWeb. O PDF não é guardado; nada diz se foi paga.
 - **DCTFWeb previdenciária** (`src/dctfweb.ts`; formato confirmado no trial, contribuinte `00000000000000`, mês 2027-11):
   `consultarReciboDctfweb` (CONSRECIBO32, Consultar) e `gerarGuiaDctfweb` (GERARGUIA31, Emitir; vinda do eSocial é o
-  DAE, que inclui o FGTS), `dados: { categoria: "GERAL_MENSAL", anoPA, mesPA }`. A API **só devolve PDF**: sem valores
+  DAE, que inclui o FGTS), `dados: { categoria: "GERAL_MENSAL", anoPA, mesPA }`; guia separada por origem com `idsSistemaOrigem` (1 eSocial, 5 Sero, 6 Reinf CP, 7 Reinf RET, 8 MIT;
+  `ORIGENS_DCTFWEB` no shared; escolhida no painel, nenhuma = todas; gravada em `guias.detalhe.origens`; sem filtro por
+  código de receita). Valor de cada origem: relatório da declaração completa (CONSDECCOMPLETA33, cobrado), consultado
+  **junto de todo recibo do painel** (botão Recibo e o recibo do Gerar guia; `detalharMes`, falha não derruba o recibo) e
+  pelo link na tela para mês já com recibo; o PDF só desce com a caixinha "Baixar detalhamento nesta máquina" (localStorage); `lerPdfDeclaracaoCompletaDctfweb`) grava os débitos por código de receita em
+  `dctfweb_meses.detalhe.debitos`; a origem sai do código (`origemDaReceitaDctfweb`, o relatório não a traz; desconhecido
+  = "outros", sem chute). Layout confirmado em produção (21/12/2026). A API **só devolve PDF**: sem valores
   nem vencimento em campos (o XML, CONSXMLDECLARACAO38, o trial recusa). Da **guia**, número, vencimento, pagar até e
   valores saem do texto do PDF (`lerPdfGuiaDctfweb` em `dctfweb-pdf.ts`, unpdf, regras fixas; principal/multa/juros pela
   soma da composição conferida com o total; falhou = nulos e a guia sai igual). Do **recibo**, débitos apurados, saldo a

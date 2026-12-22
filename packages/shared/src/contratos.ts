@@ -3,6 +3,7 @@
  * Só tipos, sem código. Datas em texto ISO (o JSON não tem Date).
  */
 import type { Regime } from "./clientes.ts";
+import type { SaldoPorOrigemDctfweb } from "./dctfweb.ts";
 import type { SistemaParcelamento } from "./parcelamento.ts";
 import type { PendenciaPgfn, SituacaoPgfn } from "./pgfn.ts";
 import type { BaixaAutomatica, Departamento, Recorrencia, StatusTarefa } from "./tarefas.ts";
@@ -659,6 +660,13 @@ export type MesDctfweb = {
   saldoPagar: number | null;
   /** Só os tributos com débito ou saldo. */
   tributos: { tributo: string; debito: number; saldo: number }[];
+  /**
+   * Saldo a pagar por sistema de origem, da declaração completa (consulta cobrada à parte).
+   * null = ainda não consultada.
+   */
+  saldoPorOrigem: SaldoPorOrigemDctfweb | null;
+  /** Débitos da declaração completa, por código de receita (null = não consultada). */
+  debitos: { codigo: string; descricao: string; debito: number; saldo: number }[] | null;
   consultadoEm: string;
 };
 /** GET /dctfweb: clientes com funcionários no cadastro (ou com mês já consultado). */
@@ -675,7 +683,18 @@ export type ClienteDctfweb = {
  * POST /dctfweb/:cnpj/guia: a guia e, se o recibo foi consultado agora, o recibo (PDFs em
  * base64). `recibo` null: o mês já tinha recibo gravado e não foi consultado de novo.
  */
-export type GuiaComReciboDctfweb = { recibo: string | null; guia: string };
+/**
+ * POST /dctfweb/:cnpj/guia: PDFs em base64. `recibo` só quando foi consultado agora;
+ * `detalhamento` (declaração completa) só se pedido com `detalhamento: true`.
+ */
+export type GuiaComReciboDctfweb = {
+  recibo: string | null;
+  guia: string;
+  detalhamento: string | null;
+};
+
+/** POST /dctfweb/:cnpj/recibo: PDFs em base64; `detalhamento` só se pedido. */
+export type ReciboDctfweb = { recibo: string; detalhamento: string | null };
 
 export type DctfwebDoCliente = {
   cnpj: string;

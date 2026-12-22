@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import * as dctfwebPdf from "../src/dctfweb-pdf.ts";
 import { lerGuiaDctfweb, lerReciboDctfweb } from "../src/dctfweb-pdf.ts";
 
 // Texto fictício no formato da extração do DARF do SENDA (ordem dos blocos fora da visual,
@@ -86,5 +87,46 @@ describe("lerReciboDctfweb", () => {
     const r = lerReciboDctfweb("nada aqui");
     assert.equal(r.saldoPagar, null);
     assert.deepEqual(r.tributos, []);
+  });
+});
+
+// Texto fictício no formato do relatório da declaração completa (CONSDECCOMPLETA33).
+const DECLARACAO = `RELATÓRIO DA DECLARAÇÃO COMPLETA - DCTFWeb
+Período apuração 10/2026 Número do Recibo 12345678901234
+Débito Apurado e Crédito Vinculado
+Código da Receita 1138-01 Descrição CP PATRONAL - EMPREGADOS/AVULSOS
+Período Apuração
+Débito 10/2026
+Débito Apurado 1.000,00
+Deduções Retenção Lei 9711/98: 400,00
+Saldo a Pagar 600,00
+Débito Apurado e Crédito Vinculado
+Código da Receita 1708-06 Descrição IRRF - REMUNER SERV PRESTADOS POR PJ
+Período Apuração
+Débito 10/2026
+Débito Apurado 15,00
+Saldo a Pagar 15,00`;
+
+describe("lerDeclaracaoCompletaDctfweb", () => {
+  it("lê um débito por código de receita, com o saldo depois das deduções", () => {
+    const { lerDeclaracaoCompletaDctfweb } = dctfwebPdf;
+    assert.deepEqual(lerDeclaracaoCompletaDctfweb(DECLARACAO), [
+      {
+        codigo: "1138-01",
+        descricao: "CP PATRONAL - EMPREGADOS/AVULSOS",
+        debito: 1000,
+        saldo: 600,
+      },
+      {
+        codigo: "1708-06",
+        descricao: "IRRF - REMUNER SERV PRESTADOS POR PJ",
+        debito: 15,
+        saldo: 15,
+      },
+    ]);
+  });
+
+  it("texto sem blocos: lista vazia", () => {
+    assert.deepEqual(dctfwebPdf.lerDeclaracaoCompletaDctfweb("nada"), []);
   });
 });

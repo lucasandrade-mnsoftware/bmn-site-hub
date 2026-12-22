@@ -75,7 +75,11 @@ async function Conteudo({ params }: Pick<Props, "params">) {
         titulo="Recibo e guia"
         descricao="Valores e vencimento estão no PDF: a Receita não os devolve em separado."
       >
-        <AcoesDctfweb cnpj={d.cnpj} />
+        <AcoesDctfweb
+          cnpj={d.cnpj}
+          debitosPorMes={Object.fromEntries(d.meses.map((m) => [m.periodo, m.debitos]))}
+          declarados={d.meses.filter((m) => m.declarada).map((m) => m.periodo)}
+        />
       </Cartao>
       {/* Lado a lado em telas largas: recibos consultados à esquerda, guias baixadas à direita. */}
       <div className="grid gap-6 lg:grid-cols-2">

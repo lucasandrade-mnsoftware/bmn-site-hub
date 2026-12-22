@@ -102,6 +102,7 @@ export type {
   ParcelasParaEmitir,
   PedidoCalculoSimples,
   QuadroSimples,
+  ReciboDctfweb,
   RespostaErroIntegra,
   ResultadoGeracaoTarefas,
   ResumoSincronizacao,

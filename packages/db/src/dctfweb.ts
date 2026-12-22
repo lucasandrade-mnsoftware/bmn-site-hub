@@ -45,7 +45,20 @@ export async function gravarMesDctfweb(
     .values({ cliente, periodo, declarada, aviso, ...valores })
     .onConflictDoUpdate({
       target: [dctfwebMeses.cliente, dctfwebMeses.periodo],
-      set: { declarada, aviso, ...valores, consultadoEm: sql`now()` },
+      set: {
+        declarada,
+        aviso,
+        ...valores,
+        // Recibo lido de novo: junta ao detalhe (mantém os débitos da declaração completa).
+        ...(recibo
+          ? {
+              detalhe: sql`coalesce(${dctfwebMeses.detalhe}, '{}'::jsonb) || ${JSON.stringify(
+                valores.detalhe,
+              )}::jsonb`,
+            }
+          : {}),
+        consultadoEm: sql`now()`,
+      },
     });
 }
 
@@ -60,4 +73,32 @@ export async function mesDctfwebDeclarado(
     .from(dctfwebMeses)
     .where(and(eq(dctfwebMeses.cliente, cliente), eq(dctfwebMeses.periodo, periodo)));
   return m?.declarada === true;
+}
+
+/** Débito do relatório da declaração completa (o db não conhece o dfe-client). */
+export type DebitoMesDctfweb = { codigo: string; descricao: string; debito: number; saldo: number };
+
+/**
+ * Guarda os débitos da declaração completa no detalhe do mês (junta ao que o recibo gravou).
+ * false se o mês não está gravado como declarado.
+ */
+export async function gravarDebitosDctfweb(
+  db: Db,
+  cliente: string,
+  periodo: string,
+  debitos: DebitoMesDctfweb[],
+): Promise<boolean> {
+  const novo = JSON.stringify({ debitos, debitosEm: new Date().toISOString() });
+  const r = await db
+    .update(dctfwebMeses)
+    .set({ detalhe: sql`coalesce(${dctfwebMeses.detalhe}, '{}'::jsonb) || ${novo}::jsonb` })
+    .where(
+      and(
+        eq(dctfwebMeses.cliente, cliente),
+        eq(dctfwebMeses.periodo, periodo),
+        eq(dctfwebMeses.declarada, true),
+      ),
+    )
+    .returning({ periodo: dctfwebMeses.periodo });
+  return r.length > 0;
 }

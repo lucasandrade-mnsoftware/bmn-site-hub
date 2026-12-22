@@ -21,6 +21,7 @@ export {
   type Uf,
 } from "./comum.ts";
 export {
+  consultarDeclaracaoCompletaDctfweb,
   consultarReciboDctfweb,
   ehDeclaracaoEmAndamento,
   ehSemProcuracao,
@@ -28,10 +29,13 @@ export {
   SERVICOS_DCTFWEB,
 } from "./dctfweb.ts";
 export {
+  type DebitoDeclaracaoDctfweb,
   type ItemGuiaDctfweb,
   type LeituraGuiaDctfweb,
   type LeituraReciboDctfweb,
+  lerDeclaracaoCompletaDctfweb,
   lerGuiaDctfweb,
+  lerPdfDeclaracaoCompletaDctfweb,
   lerPdfGuiaDctfweb,
   lerPdfReciboDctfweb,
   lerReciboDctfweb,

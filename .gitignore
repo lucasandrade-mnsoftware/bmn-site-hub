@@ -20,3 +20,6 @@ apps/ingest/fgts-guias/
 # PGFN: guias (dados de clientes) e perfil do navegador com o login
 parcelamento/
 .pgfn-navegador/
+
+# PDFs de teste da DCTFWeb (dados de clientes)
+.dctfweb-teste/

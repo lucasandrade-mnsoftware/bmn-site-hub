@@ -1,23 +1,35 @@
-import { type Db, gravarMesDctfweb, mesDctfwebDeclarado, registrarGuia } from "@zen/db";
+import {
+  type Db,
+  gravarDebitosDctfweb,
+  gravarMesDctfweb,
+  mesDctfwebDeclarado,
+  registrarGuia,
+} from "@zen/db";
 import {
   type ClienteIntegra,
+  consultarDeclaracaoCompletaDctfweb,
   consultarReciboDctfweb,
   ehDeclaracaoEmAndamento,
   ehSemProcuracao,
   gerarGuiaDctfweb,
+  lerPdfDeclaracaoCompletaDctfweb,
   lerPdfGuiaDctfweb,
   lerPdfReciboDctfweb,
 } from "@zen/dfe-client";
 import {
   AVISO_DCTFWEB_EM_ANDAMENTO,
   AVISO_DCTFWEB_SEM_PROCURACAO,
+  CODIGOS_ORIGEM_DCTFWEB,
   type GuiaComReciboDctfweb,
   limparCnpj,
+  type OrigemDctfweb,
+  type ReciboDctfweb,
+  saldoPorOrigemDctfweb,
   validarCnpj,
 } from "@zen/shared";
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyBaseLogger, FastifyInstance, FastifyReply } from "fastify";
 import { clienteDctfweb, dctfwebDoCliente, listarDctfweb } from "../services/dctfweb.ts";
-import { enviarPdf, erro, INTEGRA_NAO_CONFIGURADO, responderErroIntegra } from "./erros-integra.ts";
+import { erro, INTEGRA_NAO_CONFIGURADO, responderErroIntegra } from "./erros-integra.ts";
 
 const PERIODO = "^\\d{4}-(0[1-9]|1[0-2])$";
 
@@ -30,6 +42,17 @@ const paramsCliente = {
 const corpoPeriodo = {
   type: "object",
   properties: { periodo: { type: "string", pattern: PERIODO } },
+  required: ["periodo"],
+  additionalProperties: false,
+} as const;
+
+const corpoPeriodoDetalhe = {
+  type: "object",
+  properties: {
+    periodo: { type: "string", pattern: PERIODO },
+    // Baixar também o PDF do detalhamento (ele é consultado e lido de qualquer jeito).
+    detalhamento: { type: "boolean" },
+  },
   required: ["periodo"],
   additionalProperties: false,
 } as const;
@@ -71,10 +94,38 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
     return { cnpj, integra };
   }
 
+  /**
+   * Junto do recibo: relatório da declaração completa (cobrado), lido e gravado no mês (valor
+   * de cada origem). Nunca derruba o recibo: falha só fica no log. Devolve o PDF (ou null).
+   */
+  async function detalharMes(
+    alvo: { cnpj: string; integra: ClienteIntegra },
+    periodo: string,
+    log: FastifyBaseLogger,
+  ): Promise<Buffer | null> {
+    try {
+      const r = await consultarDeclaracaoCompletaDctfweb(alvo.integra, alvo.cnpj, periodo);
+      if (!r.pdf) return null;
+      const debitos = await lerPdfDeclaracaoCompletaDctfweb(r.pdf);
+      if (debitos && debitos.length > 0) {
+        await gravarDebitosDctfweb(db, alvo.cnpj, periodo, debitos);
+      } else {
+        log.warn("DCTFWeb: relatório da declaração completa sem débitos legíveis.");
+      }
+      return r.pdf;
+    } catch (e) {
+      log.warn(
+        { erro: e instanceof Error ? e.message.slice(0, 200) : "?" },
+        "DCTFWeb: declaração completa falhou",
+      );
+      return null;
+    }
+  }
+
   // POST porque é cobrado: não pode ser disparado por prefetch ou robô.
-  app.post<{ Params: { cnpj: string }; Body: { periodo: string } }>(
+  app.post<{ Params: { cnpj: string }; Body: { periodo: string; detalhamento?: boolean } }>(
     "/dctfweb/:cnpj/recibo",
-    { schema: { params: paramsCliente, body: corpoPeriodo } },
+    { schema: { params: paramsCliente, body: corpoPeriodoDetalhe } },
     async (req, res) => {
       const alvo = await preparar(req.params.cnpj, res);
       if (!alvo) return res;
@@ -94,7 +145,12 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
           null,
           await lerPdfReciboDctfweb(r.pdf),
         );
-        return enviarPdf(res, `recibo-dctfweb-${alvo.cnpj}-${periodo}.pdf`, r.pdf);
+        // Com o recibo, o detalhamento (valor de cada origem); o PDF só vai se pedido.
+        const detalhe = await detalharMes(alvo, periodo, req.log);
+        return res.header("Cache-Control", "no-store").send({
+          recibo: r.pdf.toString("base64"),
+          detalhamento: req.body.detalhamento && detalhe ? detalhe.toString("base64") : null,
+        } satisfies ReciboDctfweb);
       } catch (e) {
         // Declaração aberta e não transmitida: sem recibo nem guia. Registra o mês assim.
         if (ehDeclaracaoEmAndamento(e)) {
@@ -111,18 +167,43 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
     },
   );
 
-  app.post<{ Params: { cnpj: string }; Body: { periodo: string } }>(
+  app.post<{
+    Params: { cnpj: string };
+    Body: { periodo: string; origens?: OrigemDctfweb[]; detalhamento?: boolean };
+  }>(
     "/dctfweb/:cnpj/guia",
-    { schema: { params: paramsCliente, body: corpoPeriodo } },
+    {
+      schema: {
+        params: paramsCliente,
+        body: {
+          type: "object",
+          properties: {
+            periodo: { type: "string", pattern: PERIODO },
+            detalhamento: { type: "boolean" },
+            // Sistemas de origem (idsSistemaOrigem). Ausente ou vazio = guia com tudo.
+            origens: {
+              type: "array",
+              items: { type: "integer", enum: CODIGOS_ORIGEM_DCTFWEB },
+              uniqueItems: true,
+              maxItems: CODIGOS_ORIGEM_DCTFWEB.length,
+            },
+          },
+          required: ["periodo"],
+          additionalProperties: false,
+        },
+      },
+    },
     async (req, res) => {
       const alvo = await preparar(req.params.cnpj, res);
       if (!alvo) return res;
       const { periodo } = req.body;
+      const origens = req.body.origens ?? [];
       try {
         // Primeiro o recibo: sem ele o mês não foi declarado e a guia nem é pedida (não
         // gasta a emissão). Com ele, o mês fica como declarado e os dois PDFs voltam juntos.
         // Mês com recibo já gravado: não consulta de novo (é cobrado) e volta só a guia.
         let reciboPdf: Buffer | null = null;
+        let detalhePdf: Buffer | null = null;
         if (!(await mesDctfwebDeclarado(db, alvo.cnpj, periodo))) {
           const recibo = await consultarReciboDctfweb(alvo.integra, alvo.cnpj, periodo);
           if (!recibo.pdf) {
@@ -141,13 +222,16 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
             await lerPdfReciboDctfweb(recibo.pdf),
           );
           reciboPdf = recibo.pdf;
+          detalhePdf = await detalharMes(alvo, periodo, req.log);
         }
-        const r = await gerarGuiaDctfweb(alvo.integra, alvo.cnpj, periodo);
+        const r = await gerarGuiaDctfweb(alvo.integra, alvo.cnpj, periodo, origens);
         if (!r.pdf) {
           return erro(res, 422, {
             erro:
               r.avisos.map((a) => a.texto).join(" ") ||
-              "A Receita não emitiu a guia: a declaração do mês foi transmitida?",
+              (origens.length > 0
+                ? "A Receita não emitiu a guia: há débitos dessas origens no mês?"
+                : "A Receita não emitiu a guia: a declaração do mês foi transmitida?"),
           });
         }
         // A API só devolve o PDF: número, vencimento e valores saem do texto dele. Se a
@@ -169,8 +253,12 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
               )
             : null,
           detalhe:
-            lido && (lido.reciboDeclaracao || lido.itens.length > 0)
-              ? { reciboDeclaracao: lido.reciboDeclaracao, itens: lido.itens }
+            (lido && (lido.reciboDeclaracao || lido.itens.length > 0)) || origens.length > 0
+              ? {
+                  ...(lido ? { reciboDeclaracao: lido.reciboDeclaracao, itens: lido.itens } : {}),
+                  // Sistemas de origem pedidos (guia separada); ausente = todas.
+                  ...(origens.length > 0 ? { origens } : {}),
+                }
               : null,
           origem: "painel",
           geradoPor: req.usuario?.id ?? null,
@@ -179,6 +267,7 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
         return res.header("Cache-Control", "no-store").send({
           recibo: reciboPdf ? reciboPdf.toString("base64") : null,
           guia: r.pdf.toString("base64"),
+          detalhamento: req.body.detalhamento && detalhePdf ? detalhePdf.toString("base64") : null,
         } satisfies GuiaComReciboDctfweb);
       } catch (e) {
         // Declaração aberta e não transmitida: sem recibo nem guia. Registra o mês assim.
@@ -191,6 +280,47 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
           await gravarMesDctfweb(db, alvo.cnpj, periodo, false, AVISO_DCTFWEB_SEM_PROCURACAO);
           return erro(res, 422, { erro: AVISO_DCTFWEB_SEM_PROCURACAO });
         }
+        return responderErroIntegra(res, e);
+      }
+    },
+  );
+
+  /**
+   * Valores por sistema de origem do mês: relatório da declaração completa (CONSDECCOMPLETA33,
+   * consulta cobrada). Só para mês com recibo gravado. Guarda os débitos no mês e devolve o
+   * saldo a pagar de cada origem.
+   */
+  app.post<{ Params: { cnpj: string }; Body: { periodo: string } }>(
+    "/dctfweb/:cnpj/declaracao",
+    { schema: { params: paramsCliente, body: corpoPeriodo } },
+    async (req, res) => {
+      const alvo = await preparar(req.params.cnpj, res);
+      if (!alvo) return res;
+      const { periodo } = req.body;
+      if (!(await mesDctfwebDeclarado(db, alvo.cnpj, periodo))) {
+        return erro(res, 422, {
+          erro: "Mês sem recibo gravado: consulte o Recibo antes de ver os valores por origem.",
+        });
+      }
+      try {
+        const r = await consultarDeclaracaoCompletaDctfweb(alvo.integra, alvo.cnpj, periodo);
+        if (!r.pdf) {
+          return erro(res, 422, {
+            erro:
+              r.avisos.map((a) => a.texto).join(" ") ||
+              "A Receita não devolveu o relatório da declaração.",
+          });
+        }
+        const debitos = await lerPdfDeclaracaoCompletaDctfweb(r.pdf);
+        if (!debitos || debitos.length === 0) {
+          return erro(res, 422, {
+            erro: "Não consegui ler os débitos do relatório (layout novo?).",
+          });
+        }
+        await gravarDebitosDctfweb(db, alvo.cnpj, periodo, debitos);
+        return { saldoPorOrigem: saldoPorOrigemDctfweb(debitos) };
+      } catch (e) {
+        if (ehSemProcuracao(e)) return erro(res, 422, { erro: AVISO_DCTFWEB_SEM_PROCURACAO });
         return responderErroIntegra(res, e);
       }
     },

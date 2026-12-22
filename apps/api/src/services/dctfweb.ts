@@ -4,9 +4,13 @@ import {
   type ClienteDctfweb,
   type DctfwebDoCliente,
   type MesDctfweb,
+  saldoPorOrigemDctfweb,
   situacaoMesDctfweb,
 } from "@zen/shared";
 import { asc, desc, eq, inArray, or } from "drizzle-orm";
+
+const debitosDe = (detalhe: unknown) =>
+  (detalhe as { debitos?: NonNullable<MesDctfweb["debitos"]> } | null)?.debitos ?? null;
 
 const paraMes = (l: typeof dctfwebMeses.$inferSelect): MesDctfweb => ({
   periodo: l.periodo,
@@ -19,6 +23,8 @@ const paraMes = (l: typeof dctfwebMeses.$inferSelect): MesDctfweb => ({
   debitosApurados: l.debitosApurados,
   saldoPagar: l.saldoPagar,
   tributos: (l.detalhe as { tributos?: MesDctfweb["tributos"] } | null)?.tributos ?? [],
+  saldoPorOrigem: debitosDe(l.detalhe) ? saldoPorOrigemDctfweb(debitosDe(l.detalhe) ?? []) : null,
+  debitos: debitosDe(l.detalhe),
   consultadoEm: l.consultadoEm.toISOString(),
 });
 
