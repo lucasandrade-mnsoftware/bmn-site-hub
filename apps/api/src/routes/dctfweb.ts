@@ -6,6 +6,7 @@ import {
   registrarGuia,
 } from "@zen/db";
 import {
+  assinarXmlDctfweb,
   type ClienteIntegra,
   consultarDeclaracaoCompletaDctfweb,
   consultarReciboDctfweb,
@@ -15,6 +16,8 @@ import {
   lerPdfDeclaracaoCompletaDctfweb,
   lerPdfGuiaDctfweb,
   lerPdfReciboDctfweb,
+  mascararDocumentos,
+  transmitirDeclaracaoDctfweb,
 } from "@zen/dfe-client";
 import {
   AVISO_DCTFWEB_EM_ANDAMENTO,
@@ -115,7 +118,7 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
       return r.pdf;
     } catch (e) {
       log.warn(
-        { erro: e instanceof Error ? e.message.slice(0, 200) : "?" },
+        { erro: e instanceof Error ? mascararDocumentos(e.message).slice(0, 200) : "?" },
         "DCTFWeb: declaração completa falhou",
       );
       return null;
@@ -319,6 +322,59 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
         }
         await gravarDebitosDctfweb(db, alvo.cnpj, periodo, debitos);
         return { saldoPorOrigem: saldoPorOrigemDctfweb(debitos) };
+      } catch (e) {
+        if (ehSemProcuracao(e)) return erro(res, 422, { erro: AVISO_DCTFWEB_SEM_PROCURACAO });
+        return responderErroIntegra(res, e);
+      }
+    },
+  );
+
+  /**
+   * Transmite a declaração em andamento do mês (ato oficial). Só admin e só com o CNPJ do
+   * cliente digitado em `confirmacao`. Baixa o XML, assina com o e-CNPJ do escritório e envia.
+   */
+  app.post<{ Params: { cnpj: string }; Body: { periodo: string; confirmacao: string } }>(
+    "/dctfweb/:cnpj/transmitir",
+    {
+      schema: {
+        params: paramsCliente,
+        body: {
+          type: "object",
+          properties: {
+            periodo: { type: "string", pattern: PERIODO },
+            confirmacao: { type: "string", maxLength: 18 },
+          },
+          required: ["periodo", "confirmacao"],
+          additionalProperties: false,
+        },
+      },
+    },
+    async (req, res) => {
+      // Fecha por padrão: sem usuário logado (servidor montado sem login) também não transmite.
+      if (!req.usuario?.admin) {
+        return erro(res, 403, { erro: "Só administrador transmite a DCTFWeb." });
+      }
+      const alvo = await preparar(req.params.cnpj, res);
+      if (!alvo) return res;
+      if (limparCnpj(req.body.confirmacao) !== alvo.cnpj) {
+        return erro(res, 422, { erro: "Digite o CNPJ do cliente para confirmar a transmissão." });
+      }
+      const cert = await alvo.integra.certificado?.().catch(() => null);
+      if (!cert) {
+        return erro(res, 503, { erro: "Certificado do escritório indisponível para assinar." });
+      }
+      try {
+        const r = await transmitirDeclaracaoDctfweb(
+          alvo.integra,
+          alvo.cnpj,
+          req.body.periodo,
+          (xml) => assinarXmlDctfweb(xml, cert.pfx, cert.senha),
+        );
+        req.log.info({ periodo: req.body.periodo }, "DCTFWeb transmitida");
+        return {
+          numeroRecibo: r.numeroRecibo,
+          mensagem: r.avisos.map((a) => a.texto).join(" ") || null,
+        };
       } catch (e) {
         if (ehSemProcuracao(e)) return erro(res, 422, { erro: AVISO_DCTFWEB_SEM_PROCURACAO });
         return responderErroIntegra(res, e);

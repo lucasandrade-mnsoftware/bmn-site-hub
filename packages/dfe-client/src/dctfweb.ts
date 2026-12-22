@@ -9,6 +9,8 @@
  *   débitos de cada sistema de origem.
  * - GERARGUIA31 (Emitir, cobrado): guia da declaração transmitida. Vinda do eSocial é o DAE
  *   (Documento de Arrecadação do eSocial), que inclui o FGTS.
+ * - CONSXMLDECLARACAO38 + TRANSDECLARACAO310: transmite a declaração em andamento (XML
+ *   baixado, assinado com o certificado do escritório e enviado; `transmitirDeclaracaoDctfweb`).
  * No trial, o contribuinte de demonstração é 00000000000000 (mês 2027-11).
  */
 import { z } from "zod";
@@ -19,6 +21,8 @@ const SISTEMA = "DCTFWEB";
 export const SERVICOS_DCTFWEB = {
   recibo: "CONSRECIBO32",
   declaracaoCompleta: "CONSDECCOMPLETA33",
+  xml: "CONSXMLDECLARACAO38",
+  transmitir: "TRANSDECLARACAO310",
   gerarGuia: "GERARGUIA31",
 } as const;
 
@@ -126,4 +130,48 @@ export function ehSemProcuracao(e: unknown): boolean {
     e instanceof DfeError &&
     (e.status === 403 || /ICGERENCIADOR-022|procura[cç][aã]o autorizada/i.test(e.message))
   );
+}
+
+/**
+ * Transmite a declaração em andamento do mês: baixa o XML (CONSXMLDECLARACAO38), assina
+ * (`assinar`, com o certificado do escritório) e envia (TRANSDECLARACAO310, sem nova
+ * tentativa). Devolve o número do recibo. Ato oficial: só chamar depois da confirmação.
+ */
+export async function transmitirDeclaracaoDctfweb(
+  integra: ClienteIntegra,
+  cnpj: string,
+  mes: string,
+  assinar: (xml: string) => string,
+): Promise<{ numeroRecibo: string | null; avisos: MensagemIntegra[] }> {
+  const r = await integra.consultar(cnpj, {
+    idSistema: SISTEMA,
+    idServico: SERVICOS_DCTFWEB.xml,
+    dados: dadosDoMes(mes),
+  });
+  // O campo do XML não foi confirmado em produção: aceita o primeiro texto base64 que é XML.
+  const xml = Object.values((r.dados ?? {}) as Record<string, unknown>)
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => Buffer.from(v, "base64").toString("utf8"))
+    .find((t) => t.trimStart().startsWith("<"));
+  if (!xml) {
+    throw new DfeError(
+      `Integra Contador ${SISTEMA}/${SERVICOS_DCTFWEB.xml}: a Receita não devolveu o XML da declaração.`,
+      { servico: "Integra Contador" },
+    );
+  }
+  const t = await integra.transmitirDctfweb(cnpj, {
+    idSistema: SISTEMA,
+    idServico: SERVICOS_DCTFWEB.transmitir,
+    dados: {
+      ...dadosDoMes(mes),
+      xmlAssinadoBase64: Buffer.from(assinar(xml), "utf8").toString("base64"),
+    },
+  });
+  // dados = '{"NumeroRecibo":24781}' (texto) ou já objeto.
+  const d = typeof t.dados === "string" ? JSON.parse(t.dados) : t.dados;
+  const numero = (d as { NumeroRecibo?: unknown } | null)?.NumeroRecibo;
+  return {
+    numeroRecibo: numero == null ? null : String(numero),
+    avisos: t.mensagens.filter(ehAviso),
+  };
 }

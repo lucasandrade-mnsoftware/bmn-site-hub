@@ -13,9 +13,10 @@
  * não gastar consultas de outro grupo à toa. Nada aqui derruba a sincronização do cliente.
  * Risco aceito: um ex-MEI que virou Simples não tem os parcelamentos antigos do MEI consultados.
  */
-import { clientes, type Db, gravarMesDctfweb, gravarMesMei } from "@zen/db";
+import { clientes, type Db, gravarDebitosDctfweb, gravarMesDctfweb, gravarMesMei } from "@zen/db";
 import {
   type ClienteIntegra,
+  consultarDeclaracaoCompletaDctfweb,
   consultarDeclaracoesPgdas,
   consultarDividaAtivaMei,
   consultarMesesMei,
@@ -24,6 +25,7 @@ import {
   type DividaAtivaMei,
   ehDeclaracaoEmAndamento,
   ehSemProcuracao,
+  lerPdfDeclaracaoCompletaDctfweb,
   lerPdfReciboDctfweb,
   listarPedidosParcelamento,
   mascararDocumentos,
@@ -267,6 +269,7 @@ export async function sincronizarDctfwebCliente(
   let consultados = 0;
   let declarados = 0;
   for (const periodo of meses) {
+    console.log(`[sync] DCTFWeb ${periodo.split("-").reverse().join("/")}`);
     let declarada = false;
     let emAndamento = false;
     try {
@@ -275,6 +278,14 @@ export async function sincronizarDctfwebCliente(
       const aviso = declarada ? null : r.avisos.map((a) => a.texto).join(" ") || null;
       const lido = r.pdf ? await lerPdfReciboDctfweb(r.pdf) : null;
       await gravarMesDctfweb(db, cnpj, periodo, declarada, aviso, lido);
+      // Com recibo, o detalhamento (valor de cada origem). Falha não derruba o recibo.
+      if (declarada) {
+        const d = await consultarDeclaracaoCompletaDctfweb(integra, cnpj, periodo).catch(
+          () => null,
+        );
+        const debitos = d?.pdf ? await lerPdfDeclaracaoCompletaDctfweb(d.pdf) : null;
+        if (debitos?.length) await gravarDebitosDctfweb(db, cnpj, periodo, debitos);
+      }
     } catch (e) {
       if (temporario(e)) {
         return {

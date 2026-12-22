@@ -13,6 +13,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { documento } from "@/lib/formatar";
 import { COR_ESTADO } from "./monitor-ui";
+import { TelaSispar } from "./tela-sispar";
 
 export const campo =
   "rounded-lg border border-linha bg-(--color-superficie) px-3 py-1.5 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
@@ -77,9 +78,12 @@ function situacaoDe(e: EmissaoPgfn | null): Situacao {
 export function ParcelamentosPgfn({
   parcelamentos,
   clientes,
+  telaUrl,
 }: {
   parcelamentos: ParcelamentoPgfn[];
   clientes: { cnpj: string; nome: string }[];
+  /** noVNC da tela do robô no servidor; null = robô local (janela no computador do worker). */
+  telaUrl: string | null;
 }) {
   const router = useRouter();
   const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
@@ -268,6 +272,7 @@ export function ParcelamentosPgfn({
                   competencia={competencia}
                   pendentes={pendentes}
                   avisar={avisar}
+                  telaUrl={telaUrl}
                 />
               ))}
             </tbody>
@@ -344,10 +349,12 @@ function Linha({
   competencia,
   pendentes,
   avisar,
+  telaUrl,
 }: {
   p: ParcelamentoPgfn;
   competencia: string;
   pendentes: boolean;
+  telaUrl: string | null;
   avisar: (erro: string | null, ok: string) => void;
 }) {
   const [ocupado, setOcupado] = useState(false);
@@ -393,9 +400,14 @@ function Linha({
       </td>
       <td className="px-3 py-2.5 text-suave tabular-nums">
         {e ? mesBr(e.competencia) : "—"}
-        {e?.status === "rodando" && (
-          <div className="text-xs text-turquesa">Janela aberta: marque o captcha</div>
-        )}
+        {e?.status === "rodando" &&
+          (telaUrl ? (
+            <div className="mt-1">
+              <TelaSispar url={telaUrl} />
+            </div>
+          ) : (
+            <div className="text-xs text-turquesa">Janela aberta: marque o captcha</div>
+          ))}
         {andamento && (
           <button
             type="button"

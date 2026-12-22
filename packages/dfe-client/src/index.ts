@@ -1,3 +1,4 @@
+export { assinarXmlDctfweb } from "./assinatura-xml.ts";
 export { lerCertificadoIntegra, temCertificadoIntegra } from "./certificado.ts";
 export {
   type AmbienteCnd,
@@ -27,6 +28,7 @@ export {
   ehSemProcuracao,
   gerarGuiaDctfweb,
   SERVICOS_DCTFWEB,
+  transmitirDeclaracaoDctfweb,
 } from "./dctfweb.ts";
 export {
   type DebitoDeclaracaoDctfweb,

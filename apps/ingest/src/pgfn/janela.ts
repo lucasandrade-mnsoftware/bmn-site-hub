@@ -34,7 +34,7 @@ import {
   type PendenciaPgfn,
 } from "@zen/shared";
 import { eq } from "drizzle-orm";
-import { type BrowserContext, chromium, type Page } from "playwright";
+import { type Browser, type BrowserContext, chromium, type Page } from "playwright";
 import type { CanalEnvio } from "../evolution.ts";
 
 export const URL_SISPAR =
@@ -48,6 +48,11 @@ export type ConfigJanelaPgfn = {
   /** Perfil do Chromium. */
   perfil: string;
   url: string;
+  /**
+   * Servidor do Playwright da "tela" (serviço com Xvfb + noVNC): a janela abre lá e a pessoa
+   * a vê pelo painel. Sem ele, abre o Chromium local (robô na máquina de alguém).
+   */
+  tela?: string;
 };
 
 export function configJanelaPgfn(env: NodeJS.ProcessEnv): ConfigJanelaPgfn {
@@ -55,6 +60,7 @@ export function configJanelaPgfn(env: NodeJS.ProcessEnv): ConfigJanelaPgfn {
     pasta: resolve(env.PGFN_PASTA || "parcelamento"),
     perfil: resolve(env.PGFN_PERFIL || ".pgfn-navegador"),
     url: env.PGFN_URL || URL_SISPAR,
+    tela: env.PGFN_TELA_WS || undefined,
   };
 }
 
@@ -355,7 +361,15 @@ export function esperarPdf(contexto: BrowserContext): Promise<Buffer | null> {
     const vigiar = (p: Page) => {
       p.on("download", async (d) => {
         try {
-          const b = await readFile(await d.path());
+          // Navegador remoto (tela) não tem caminho local: lê pelo fluxo.
+          const b = await d
+            .path()
+            .then((c) => readFile(c))
+            .catch(async () => {
+              const partes: Buffer[] = [];
+              for await (const x of await d.createReadStream()) partes.push(x as Buffer);
+              return Buffer.concat(partes);
+            });
           if (b.subarray(0, 4).toString() === "%PDF") fim(b);
         } catch {}
       });
@@ -527,7 +541,7 @@ export async function processarPedidoPgfn(
         ? join(config.pasta, e.arquivo)
         : e.arquivo;
     const pdf = caminho
-      ? await lerArquivoGuardado({ armazenamento: e.armazenamento ?? "local", caminho })
+      ? await lerArquivoGuardado({ armazenamento: e.armazenamento ?? "local", caminho }, db)
       : null;
     const r = pdf
       ? await enviarGuia(db, envio, pedido.emissaoId, dados, pdf, basename(caminho as string))
@@ -555,13 +569,30 @@ export async function processarPedidoPgfn(
 
   const log = (m: string) => console.log(`[pgfn] Pedido ${pedido.emissaoId}: ${m}.`);
   let contexto: BrowserContext | undefined;
+  let navegador: Browser | undefined;
   try {
-    contexto = await chromium.launchPersistentContext(config.perfil, {
-      headless: false,
-      acceptDownloads: true,
-      viewport: null,
-      args: ["--start-maximized"],
-    });
+    if (config.tela) {
+      // Janela visível na tela virtual do servidor (a pessoa usa pelo noVNC no painel).
+      navegador = await chromium.connect(config.tela, {
+        headers: {
+          "x-playwright-launch-options": JSON.stringify({
+            headless: false,
+            args: ["--window-position=0,0", "--window-size=1366,768"],
+          }),
+        },
+      });
+      contexto = await navegador.newContext({
+        acceptDownloads: true,
+        viewport: { width: 1366, height: 680 },
+      });
+    } else {
+      contexto = await chromium.launchPersistentContext(config.perfil, {
+        headless: false,
+        acceptDownloads: true,
+        viewport: null,
+        args: ["--start-maximized"],
+      });
+    }
 
     await contexto.addInitScript(faixaDaJanela, dados);
     const pagina = contexto.pages()[0] ?? (await contexto.newPage());
@@ -613,7 +644,7 @@ export async function processarPedidoPgfn(
                 .returning({ id: pgfnEmissoes.id })
             )[0]?.id as number);
       const nome = `pgfn-${e.cnpj}-${e.numero.replace(/[^\w-]+/g, "_")}-${g.competencia}-${id}.pdf`;
-      const guardado = await criarArmazenamento(process.env, config.pasta).salvar(nome, g.pdf);
+      const guardado = await criarArmazenamento(process.env, config.pasta, db).salvar(nome, g.pdf);
       await db
         .update(pgfnEmissoes)
         .set({
@@ -648,5 +679,6 @@ export async function processarPedidoPgfn(
     return `falhou (${msg.slice(0, 120)})`;
   } finally {
     await contexto?.close().catch(() => {});
+    await navegador?.close().catch(() => {});
   }
 }

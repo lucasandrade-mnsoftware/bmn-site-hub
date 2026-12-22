@@ -88,6 +88,8 @@ export function criarIntegraComFonte(
     consultar: async (c, p) => (await integra()).consultar(c, p),
     emitir: async (c, p) => (await integra()).emitir(c, p),
     simular: async (c, p) => (await integra()).simular(c, p),
+    transmitirDctfweb: async (c, p) => (await integra()).transmitirDctfweb(c, p),
+    certificado: () => fonte.abrir(),
     fechar: () => atual?.fechar(),
   };
 }

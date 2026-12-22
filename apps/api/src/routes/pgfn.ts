@@ -60,7 +60,10 @@ export function rotasPgfn(app: FastifyInstance, db: Db, fila?: FilaPgfn) {
         .where(eq(pgfnEmissoes.id, id));
       if (!e?.arquivo || !e.armazenamento)
         return erro(res, 404, { erro: "Esta emissão não tem PDF guardado." });
-      const pdf = await lerArquivoGuardado({ armazenamento: e.armazenamento, caminho: e.arquivo });
+      const pdf = await lerArquivoGuardado(
+        { armazenamento: e.armazenamento, caminho: e.arquivo },
+        db,
+      );
       if (!pdf)
         return erro(res, 404, {
           erro:

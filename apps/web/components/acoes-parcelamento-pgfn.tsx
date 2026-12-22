@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-
+import { useEffect, useState } from "react";
 import { botao, botaoContorno, campo, mesAtual, mesBr, postar } from "./parcelamentos-pgfn";
+import { TelaSispar } from "./tela-sispar";
 
 /** Gerar a guia de um mês e desativar o parcelamento (no detalhe). */
 export function AcoesParcelamentoPgfn({
@@ -12,6 +12,8 @@ export function AcoesParcelamentoPgfn({
   ativo,
   emAndamento,
   emissaoAberta,
+  telaUrl,
+  rodando,
 }: {
   id: number;
   descricao: string;
@@ -19,12 +21,23 @@ export function AcoesParcelamentoPgfn({
   emAndamento: boolean;
   /** Id do pedido na fila ou aberto (para cancelar). */
   emissaoAberta: number | null;
+  /** noVNC da tela do robô; null = robô local. */
+  telaUrl: string | null;
+  /** O robô está com a janela aberta (esperando o captcha). */
+  rodando: boolean;
 }) {
   const router = useRouter();
   const [competencia, setCompetencia] = useState(mesAtual);
   const [pendentes, setPendentes] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
+
+  // Enquanto há pedido na fila ou aberto, atualiza para o botão da tela aparecer.
+  useEffect(() => {
+    if (!emAndamento) return;
+    const t = setInterval(() => router.refresh(), 5_000);
+    return () => clearInterval(t);
+  }, [emAndamento, router]);
 
   async function gerar() {
     setOcupado(true);
@@ -86,6 +99,7 @@ export function AcoesParcelamentoPgfn({
         >
           {emAndamento ? "Guia em andamento…" : pendentes ? "Gerar guias" : "Gerar guia do mês"}
         </button>
+        {rodando && telaUrl && <TelaSispar url={telaUrl} />}
         {emAndamento && (
           <button
             type="button"

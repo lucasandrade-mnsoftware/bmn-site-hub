@@ -165,7 +165,7 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   DAE, que inclui o FGTS), `dados: { categoria: "GERAL_MENSAL", anoPA, mesPA }`; guia separada por origem com `idsSistemaOrigem` (1 eSocial, 5 Sero, 6 Reinf CP, 7 Reinf RET, 8 MIT;
   `ORIGENS_DCTFWEB` no shared; escolhida no painel, nenhuma = todas; gravada em `guias.detalhe.origens`; sem filtro por
   código de receita). Valor de cada origem: relatório da declaração completa (CONSDECCOMPLETA33, cobrado), consultado
-  **junto de todo recibo do painel** (botão Recibo e o recibo do Gerar guia; `detalharMes`, falha não derruba o recibo) e
+  **junto de todo recibo** (botão Recibo, o recibo do Gerar guia e os 12 meses da sincronização; `detalharMes`, falha não derruba o recibo) e
   pelo link na tela para mês já com recibo; o PDF só desce com a caixinha "Baixar detalhamento nesta máquina" (localStorage); `lerPdfDeclaracaoCompletaDctfweb`) grava os débitos por código de receita em
   `dctfweb_meses.detalhe.debitos`; a origem sai do código (`origemDaReceitaDctfweb`, o relatório não a traz; desconhecido
   = "outros", sem chute). Layout confirmado em produção (21/12/2026). A API **só devolve PDF**: sem valores
@@ -179,7 +179,11 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   `AVISO_DCTFWEB_EM_ANDAMENTO` → situação `em_andamento` (`situacaoMesDctfweb`, shared). Cliente sem procuração no
   e-CAC: HTTP 403 `AcessoNegado-ICGERENCIADOR-022` (`ehSemProcuracao`) → `AVISO_DCTFWEB_SEM_PROCURACAO`, situação
   `sem_procuracao` (também reconhece o texto cru gravado antes). Recusa da Receita sai como **422**, não 502
-  (`responderErroIntegra`): proxies tratam 502 como "servidor fora" e a mensagem não chegava à tela. Nunca transmite (TRANSDECLARACAO310 não é usado). Painel: Guias → DCTFWeb
+  (`responderErroIntegra`): proxies tratam 502 como "servidor fora" e a mensagem não chegava à tela. **Transmissão** (só a DCTFWeb, só admin, com o CNPJ digitado como confirmação; `POST /dctfweb/:cnpj/transmitir`):
+  `transmitirDeclaracaoDctfweb` baixa o XML (CONSXMLDECLARACAO38), assina com o e-CNPJ do escritório (`assinarXmlDctfweb`,
+  xml-crypto: enveloped, RSA-SHA256, C14N; o XML fica idêntico) e envia por `ClienteIntegra.transmitirDctfweb` (endpoint
+  Declarar, sem nova tentativa, recusa qualquer outro serviço). Funcionou de verdade em 22/12/2026 (assinado com o e-CNPJ
+  do escritório). O PGDAS-D continua nunca transmitindo (`simular`). Painel: Guias → DCTFWeb
   (`/dctfweb`: clientes com "Tem funcionários"; `/dctfweb/[cnpj]`: Recibo e Gerar guia, cobrados). Sincronização do
   cadastro: recibos dos **12 meses anteriores** (um por mês; para em erro temporário ou sem procuração) para quem tem funcionários, paralelo à cascata. O **MIT** (IRPJ, CSLL, PIS,
   COFINS do Presumido/Real) fica para a próxima etapa; a guia em andamento (GERARGUIAANDAMENTO313) não foi incluída.
@@ -217,7 +221,12 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   pendência manda no status). Mês pago: não emite nem envia. Com pendências: emite e envia só a do mês, com o aviso
   das atrasadas na mensagem. Opção "Mês + pendentes" (`pendentes: true` → `pgfn_emissoes.incluir_pendentes`): na
   mesma janela, depois da do mês, volta à tabela (voltar do navegador) e emite cada parcela em atraso; cada guia vira uma
-  emissão própria (mês dela), com PDF e envio. Nunca resolver captcha por serviço (2captcha etc.).
+  emissão própria (mês dela), com PDF e envio.
+  **Tela no servidor** (cada pessoa emite do próprio computador): serviço `Dockerfile.tela` (Chromium do Playwright 1.65.1
+  em Xvfb + x11vnc com `TELA_SENHA` + noVNC na 6080 + `run-server` na 3000). Com `PGFN_TELA_WS`, o worker de produção
+  consome a fila da PGFN e abre a janela lá (`headless: false` por `x-playwright-launch-options`); o painel mostra
+  "Abrir tela do SISPAR" (`TelaSispar`, iframe do `PGFN_TELA_URL`) enquanto o pedido está `rodando`. PDFs em produção:
+  `ARMAZENAMENTO=banco` (tabela `arquivos`), porque worker e API são containers diferentes. Nunca resolver captcha por serviço (2captcha etc.).
 - **Certidão federal** (`src/cnd.ts`, Consulta CND do SERPRO; produto separado do Integra, OAuth com
   `CND_CONSUMER_KEY`/`SECRET`, sem certificado nem procuração; `CND_AMBIENTE=trial` = demonstração pública, CNPJs
   `00000000000001` a `...03`). Formato confirmado no trial (15/12/2026): status 1/2 emitida, 3 não emitida, 4 impeditiva,

@@ -45,6 +45,20 @@ export function SincronizacaoAuto({
     }
   }
 
+  async function encerrar() {
+    if (!confirm("Encerrar a sincronização em andamento?")) return;
+    setErro(null);
+    const r = await fetch(`/painel-api/clientes/${cnpj}/sincronizacao/encerrar`, {
+      method: "POST",
+    }).catch(() => null);
+    if (!r?.ok) {
+      const e = (await r?.json().catch(() => null)) as { erro?: string } | null;
+      setErro(e?.erro ?? "Não foi possível encerrar.");
+      return;
+    }
+    router.refresh();
+  }
+
   useEffect(() => {
     if (pediu.current || emAndamento) return;
     const fim = sincronizacao?.terminadoEm ? Date.parse(sincronizacao.terminadoEm) : 0;
@@ -83,6 +97,15 @@ export function SincronizacaoAuto({
         >
           {emAndamento ? "Sincronizando…" : "Sincronizar"}
         </button>
+        {emAndamento && (
+          <button
+            type="button"
+            onClick={encerrar}
+            className="rounded-full border border-(--p-borda) px-3 py-1.5 font-medium text-critico transition-colors hover:border-critico"
+          >
+            Encerrar
+          </button>
+        )}
       </div>
       {sincronizacao?.terminadoEm && !emAndamento && (
         <span className="text-(--p-suave)">última: {dataLocal(sincronizacao.terminadoEm)}</span>

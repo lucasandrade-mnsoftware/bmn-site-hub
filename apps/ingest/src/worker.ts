@@ -192,7 +192,7 @@ console.log("[fgts] Worker esperando pedidos de emissão das guias do FGTS Digit
 if (!(await boss.getQueue(FILA_PGFN_PARCELA))) {
   await boss.createQueue(FILA_PGFN_PARCELA, { retryLimit: 0 });
 }
-if (process.env.PGFN_ROBO_LOCAL === "1") {
+if (process.env.PGFN_ROBO_LOCAL === "1" || process.env.PGFN_TELA_WS) {
   const configPgfn = configJanelaPgfn(process.env);
   // WhatsApp das guias: modo teste (padrão) manda tudo para ENVIO_NUMERO_ENSAIO;
   // ENVIO_GUIAS_MODO=real manda ao "WhatsApp para envio" de cada cliente.

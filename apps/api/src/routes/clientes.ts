@@ -16,7 +16,11 @@ import {
 } from "../services/clientes.ts";
 import type { FilaSync } from "../services/fila.ts";
 import { type FonteCnpj, FonteCnpjIndisponivel } from "../services/receita-cnpj.ts";
-import { pedirSincronizacao, ultimaSincronizacao } from "../services/sincronizacoes.ts";
+import {
+  encerrarSincronizacao,
+  pedirSincronizacao,
+  ultimaSincronizacao,
+} from "../services/sincronizacoes.ts";
 
 const DATA = "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$";
 
@@ -230,6 +234,20 @@ export function rotasClientes(
       } catch {
         return res.code(503).send({ erro: "Fila de sincronização indisponível agora." });
       }
+    },
+  );
+
+  // Encerrar a sincronização aberta (worker caiu ou travou): destrava o "Sincronizar".
+  app.post<{ Params: { cnpj: string } }>(
+    "/clientes/:cnpj/sincronizacao/encerrar",
+    { schema: { params: paramsCnpj } },
+    async (req, res) => {
+      const cnpj = documento(req.params.cnpj);
+      if (!cnpj) return res.code(400).send({ erro: "CPF/CNPJ inválido." });
+      if (!(await encerrarSincronizacao(db, cnpj))) {
+        return res.code(409).send({ erro: "Não há sincronização em andamento." });
+      }
+      return { ok: true };
     },
   );
 

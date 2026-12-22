@@ -47,6 +47,24 @@ export async function ultimaSincronizacao(
  * Pede a sincronização. Se já houver uma esperando ou rodando para o cliente, devolve
  * essa em vez de criar outra (o Zen tem limite de requisições; duplicar só atrasaria).
  */
+/**
+ * Encerra a sincronização aberta do cliente (na fila ou rodando), para destravar o botão
+ * quando o worker caiu no meio. false se não havia nenhuma aberta.
+ */
+export async function encerrarSincronizacao(db: Db, cliente: string): Promise<boolean> {
+  const r = await db
+    .update(sincronizacoes)
+    .set({ status: "falhou", erro: "Encerrada no painel.", terminadoEm: new Date() })
+    .where(
+      and(
+        eq(sincronizacoes.cliente, cliente),
+        inArray(sincronizacoes.status, ["na_fila", "rodando"]),
+      ),
+    )
+    .returning({ id: sincronizacoes.id });
+  return r.length > 0;
+}
+
 export async function pedirSincronizacao(
   db: Db,
   fila: FilaSync,

@@ -110,6 +110,8 @@ async function Conteudo({ params }: { params: Promise<{ id: string }> }) {
             descricao={`o parcelamento ${p.numero} de ${p.clienteNome}`}
             ativo={p.ativo}
             emAndamento={emAndamento}
+            telaUrl={process.env.PGFN_TELA_URL ?? null}
+            rodando={d.emissoes.some((e) => e.status === "rodando")}
             emissaoAberta={
               d.emissoes.find((e) => e.status === "na_fila" || e.status === "rodando")?.id ?? null
             }

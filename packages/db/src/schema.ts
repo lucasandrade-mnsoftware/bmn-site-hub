@@ -823,6 +823,15 @@ export type NovaGuia = typeof guias.$inferInsert;
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
+/** Arquivos gerados guardados no próprio Postgres (armazenamento "banco", ver `arquivos.ts`). */
+export const arquivos = pgTable("arquivos", {
+  id: serial().primaryKey(),
+  /** Nome sugerido para o download. */
+  nome: text().notNull(),
+  dados: bytea().notNull(),
+  criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
 /**
  * PDF guardado de uma guia. Só para as emitidas fora do pedido (FGTS: o robô roda no worker
  * e o painel baixa depois); as do SERPRO saem na hora e não ficam guardadas.
@@ -982,7 +991,7 @@ export const pgfnEmissoes = pgTable(
     competencia: char({ length: 7 }).notNull(),
     status: statusSync().notNull().default("na_fila"),
     /** Onde está o PDF: `local` (caminho absoluto no computador do robô) ou `r2` (chave no bucket). */
-    armazenamento: text().$type<"local" | "r2">(),
+    armazenamento: text().$type<"local" | "r2" | "banco">(),
     /** Caminho do PDF no armazenamento (ver `arquivos.ts`). */
     arquivo: text(),
     erro: text(),

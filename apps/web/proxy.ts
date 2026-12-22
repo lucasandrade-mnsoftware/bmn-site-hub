@@ -8,6 +8,16 @@ const COOKIE_SESSAO = "bmn_sessao";
 
 export function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
+
+  // CSRF: o painel roda em *.easypanel.host (domínio compartilhado), onde SameSite=Lax não
+  // basta. Pedido que muda dado só vale vindo da própria origem.
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+    const origem = req.headers.get("origin");
+    const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+    if (origem && (!host || new URL(origem).host !== host)) {
+      return NextResponse.json({ erro: "Origem não permitida." }, { status: 403 });
+    }
+  }
   const aberta = pathname === "/login" || pathname.startsWith("/login/");
   const temSessao = Boolean(req.cookies.get(COOKIE_SESSAO)?.value);
 

@@ -41,6 +41,7 @@ async function Conteudo() {
     <ParcelamentosPgfn
       parcelamentos={dados.parcelamentos}
       clientes={dados.clientes.map((c) => ({ cnpj: c.cnpj, nome: c.nome }))}
+      telaUrl={process.env.PGFN_TELA_URL ?? null}
     />
   );
 }

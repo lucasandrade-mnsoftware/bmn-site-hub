@@ -5,9 +5,10 @@ import { Suspense } from "react";
 
 import { AcoesDctfweb } from "@/components/acoes-dctfweb";
 import { SeloDctfweb } from "@/components/selo-dctfweb";
+import { TransmissaoDctfweb } from "@/components/transmissao-dctfweb";
 import { CabecalhoPagina, Cartao } from "@/components/ui";
 import { ApiIndisponivel } from "@/lib/api";
-import { obterDctfweb } from "@/lib/dados";
+import { listarCertificados, obterDctfweb } from "@/lib/dados";
 import { data, dataLocal, documento, reais } from "@/lib/formatar";
 
 export const metadata: Metadata = { title: "DCTFWeb" };
@@ -59,6 +60,10 @@ async function Conteudo({ params }: Pick<Props, "params">) {
     );
   }
   const { d } = resultado;
+  const certificados = await listarCertificados().catch((e: unknown) => {
+    unstable_rethrow(e);
+    return null;
+  });
   return (
     <>
       <CabecalhoPagina
@@ -80,6 +85,13 @@ async function Conteudo({ params }: Pick<Props, "params">) {
           debitosPorMes={Object.fromEntries(d.meses.map((m) => [m.periodo, m.debitos]))}
           declarados={d.meses.filter((m) => m.declarada).map((m) => m.periodo)}
         />
+      </Cartao>
+      <Cartao
+        className="mb-6"
+        titulo="Transmissão"
+        descricao="Envia à Receita a declaração em andamento. O que é necessário e o que este cliente já tem:"
+      >
+        <TransmissaoDctfweb cnpj={d.cnpj} meses={d.meses} certificados={certificados} />
       </Cartao>
       {/* Lado a lado em telas largas: recibos consultados à esquerda, guias baixadas à direita. */}
       <div className="grid gap-6 lg:grid-cols-2">

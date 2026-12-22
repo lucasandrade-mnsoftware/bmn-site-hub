@@ -95,6 +95,13 @@ export type ClienteIntegra = {
    * que não traga `indicadorTransmissao: false`. Este sistema não transmite declarações.
    */
   simular(contribuinte: string, pedido: PedidoIntegra): Promise<RespostaIntegra>;
+  /**
+   * Endpoint Declarar, SÓ para transmitir a DCTFWeb (TRANSDECLARACAO310), sem novas
+   * tentativas. Qualquer outro serviço é recusado sem chamar a Receita.
+   */
+  transmitirDctfweb(contribuinte: string, pedido: PedidoIntegra): Promise<RespostaIntegra>;
+  /** O certificado do escritório que assina (só o cliente com fonte de certificado tem). */
+  certificado?(): Promise<{ pfx: Buffer; senha: string }>;
 };
 
 const tokenSchema = z.object({
@@ -226,6 +233,8 @@ export function criarIntegra(config: ConfigIntegra): ClienteIntegra {
     endpoint: EndpointIntegra,
     numero: string,
     pedido: PedidoIntegra,
+    // Transmissão: nunca repetir sozinho (um 504 pode ter transmitido).
+    maxTentativas = tentativas,
   ): Promise<RespostaIntegra> {
     const numeroTrial = NUMEROS_TRIAL.has(numero) ? numero : CNPJ_TRIAL_INTEGRA;
     const contribuinte = trial ? numeroTrial : limparCnpj(numero);
@@ -260,7 +269,7 @@ export function criarIntegra(config: ConfigIntegra): ClienteIntegra {
         });
       } catch (erro) {
         if (erro instanceof DfeError) throw erro; // veio da autenticação
-        if (tentativa < tentativas) {
+        if (tentativa < maxTentativas) {
           await esperar(2_000 * 2 ** (tentativa - 1));
           continue;
         }
@@ -283,7 +292,7 @@ export function criarIntegra(config: ConfigIntegra): ClienteIntegra {
       const mensagens = envelope?.mensagens ?? [];
       const sucesso = r.status >= 200 && r.status < 300;
 
-      if (!sucesso && temporario(r.status) && tentativa < tentativas) {
+      if (!sucesso && temporario(r.status) && tentativa < maxTentativas) {
         const pedida = Number(r.retryAfter);
         const pausa = Number.isFinite(pedida) && pedida > 0 ? pedida * 1_000 : 0;
         await esperar(Math.max(pausa, 2_000 * 2 ** (tentativa - 1)));
@@ -337,6 +346,12 @@ export function criarIntegra(config: ConfigIntegra): ClienteIntegra {
         );
       }
       return chamar("Declarar", numero, pedido);
+    },
+    transmitirDctfweb: async (numero, pedido) => {
+      if (pedido.idSistema !== "DCTFWEB" || pedido.idServico !== "TRANSDECLARACAO310") {
+        throw new Error("Só a transmissão da DCTFWeb (TRANSDECLARACAO310) é permitida.");
+      }
+      return chamar("Declarar", numero, pedido, 1);
     },
   };
 }

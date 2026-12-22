@@ -45,6 +45,12 @@ export async function sincronizarCliente(
     .where(eq(sincronizacoes.id, pedido.sincronizacaoId));
 
   try {
+    // Etapas no terminal (CNPJ mascarado), para ver onde uma sincronização demora.
+    const etapa = (m: string) =>
+      console.log(
+        `[sync] ${mascararDocumentos(pedido.cnpj)}: ${m} (${new Date().toLocaleTimeString("pt-BR")})`,
+      );
+    etapa("Zen: cadastro e notas");
     const cadastro = await trazerCadastroDoZen(db, [pedido.cnpj], deps.configZen);
     const notas = await sincronizarNotas(db, deps.zen, {
       documentos: [pedido.cnpj],
@@ -53,6 +59,7 @@ export async function sincronizarCliente(
     });
     // Depois do cadastro: o regime pode ter vindo do Zen agora.
     const regime = await regimeDoCliente(db, pedido.cnpj);
+    etapa("Receita: Simples/MEI e parcelamentos");
     // Toda sincronização é completa: Zen + Receita (Integra e CND, cobrados).
     const doCadastro = true;
     const vazio = { total: 0, ativos: 0 };
@@ -74,6 +81,7 @@ export async function sincronizarCliente(
             mei: { situacao: "sem-integra", dividas: 0 },
             parcelamentos: { situacao: "sem-integra", ...vazio },
           };
+    etapa("Receita: DCTFWeb (recibos e detalhamento)");
     // DCTFWeb: paralela à cascata (quem tem funcionários, mês anterior).
     const dctfweb: ResumoSincronizacao["dctfweb"] = !doCadastro
       ? undefined
@@ -89,6 +97,7 @@ export async function sincronizarCliente(
             erro: mascararDocumentos((e as Error).message).slice(0, 200),
           }))
         : { situacao: "sem-integra" };
+    etapa("Receita: certidão federal");
     // Certidão federal: independe do regime (1 consulta, cobrada; só no cadastro).
     const cnd: ResumoSincronizacao["cnd"] = !doCadastro
       ? undefined

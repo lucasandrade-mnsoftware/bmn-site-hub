@@ -1,0 +1,13 @@
+# Tela do robô (PGFN): Chromium do Playwright numa tela virtual (Xvfb) que a pessoa vê e
+# usa pelo navegador (noVNC), para marcar o captcha. O worker conecta em :3000 (run-server,
+# mesma versão do playwright do ingest) e abre a janela com headless: false.
+# Portas: 3000 só na rede interna (PLAYWRIGHT do worker); 6080 = noVNC, com domínio próprio.
+FROM mcr.microsoft.com/playwright:v1.65.1-noble
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends xvfb x11vnc novnc websockify \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /tela
+RUN npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1.65.1
+COPY tela/iniciar.sh /tela/iniciar.sh
+EXPOSE 3000 6080
+CMD ["bash", "/tela/iniciar.sh"]
