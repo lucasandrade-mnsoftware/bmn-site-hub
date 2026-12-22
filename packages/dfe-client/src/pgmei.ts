@@ -5,6 +5,7 @@
  * Cada emissão é cobrada. O PGMEI não informa quais meses foram pagos.
  * No trial, o contribuinte de demonstração é 00000000000100.
  */
+import { type SituacaoMesMei, situacaoMesMei } from "@zen/shared";
 import { z } from "zod";
 import { DfeError } from "./erros.ts";
 import { type ClienteIntegra, ehAviso, type MensagemIntegra } from "./integra.ts";
@@ -37,30 +38,34 @@ const valores = z.object({
 
 const resposta = z.array(
   z.object({
-    pdf: z.string().min(1),
+    // Mês sem guia (ex.: já pago) vem sem PDF, às vezes sem detalhamento: é "sem DAS", não erro.
+    pdf: z.string().nullish(),
     cnpjCompleto: z.string(),
     razaoSocial: z.string().nullish(),
     detalhamento: z
       .array(
-        z.object({
-          /** AAAAMM, ou "Diversos" quando junta vários meses. */
-          periodoApuracao: z.union([z.string(), z.number()]).transform(String),
-          numeroDocumento: z.string(),
-          dataVencimento: data,
-          dataLimiteAcolhimento: data.nullish(),
-          valores,
-          composicao: z
-            .array(
-              z.object({
-                codigo: z.union([z.string(), z.number()]).transform(String),
-                denominacao: z.string(),
-                valores,
-              }),
-            )
-            .nullish(),
-        }),
+        z
+          .object({
+            /** AAAAMM, ou "Diversos" quando junta vários meses. */
+            periodoApuracao: z.union([z.string(), z.number()]).transform(String),
+            numeroDocumento: z.string(),
+            dataVencimento: data,
+            dataLimiteAcolhimento: data.nullish(),
+            valores,
+            composicao: z
+              .array(
+                z.object({
+                  codigo: z.union([z.string(), z.number()]).transform(String),
+                  denominacao: z.string(),
+                  valores,
+                }),
+              )
+              .nullish(),
+          })
+          // Mês sem guia pode vir com o item nulo: conta como "sem DAS".
+          .nullable(),
       )
-      .min(1),
+      .nullish(),
   }),
 );
 
@@ -89,18 +94,19 @@ export async function gerarDasMei(
     idServico,
     dados: { periodoApuracao: mes.replace("-", "") },
   });
-  const avisos = r.mensagens.filter(ehAviso);
+  // Sem DAS, a Receita explica o motivo nem sempre com código "Aviso-": repassa tudo que não é sucesso.
+  const avisos = r.mensagens.filter((m) => ehAviso(m) || !/^\[?Sucesso-/i.test(m.codigo));
   if (r.dados === null) return { das: null, avisos };
   const lido = resposta.safeParse(r.dados);
   if (!lido.success) {
     throw new DfeError(
-      `Integra Contador ${SISTEMA}/${idServico}: resposta em formato inesperado (${lido.error.issues[0]?.path.join(".")}).`,
+      `Integra Contador ${SISTEMA}/${idServico}: resposta em formato inesperado (${lido.error.issues[0]?.path.join(".")}: ${lido.error.issues[0]?.message}).`,
       { servico: "Integra Contador" },
     );
   }
   const [primeiro] = lido.data;
-  const det = primeiro?.detalhamento[0];
-  if (!primeiro || !det) return { das: null, avisos };
+  const det = primeiro?.detalhamento?.find((d) => d !== null);
+  if (!primeiro?.pdf || !det) return { das: null, avisos };
   const pdf = Buffer.from(primeiro.pdf, "base64");
   if (pdf.subarray(0, 4).toString() !== "%PDF") {
     throw new DfeError(`Integra Contador ${SISTEMA}/${idServico}: o arquivo não é um PDF.`, {
@@ -185,4 +191,38 @@ export async function consultarDividaAtivaMei(
     }),
     avisos,
   };
+}
+
+/** Resultado de um mês na varredura dos DAS-MEI (situação pela regra do @zen/shared). */
+export type MesMeiConsultado = {
+  /** AAAA-MM */
+  periodo: string;
+  situacao: SituacaoMesMei;
+  /** Só em aberto: total e vencimento do DAS gerado. */
+  valor: number | null;
+  vencimento: string | null;
+};
+
+/**
+ * Tenta gerar o DAS de cada mês (cobrado, uma emissão por mês) para saber o que está pago.
+ * Erro (sem procuração, Receita fora) interrompe e sobe: o chamador grava o que veio antes.
+ */
+export async function consultarMesesMei(
+  integra: ClienteIntegra,
+  cnpj: string,
+  meses: string[],
+  aoConsultar: (m: MesMeiConsultado) => Promise<void>,
+): Promise<void> {
+  for (const periodo of meses) {
+    const { das, avisos } = await gerarDasMei(integra, cnpj, periodo);
+    await aoConsultar({
+      periodo,
+      situacao: situacaoMesMei(
+        das !== null,
+        avisos.map((a) => a.texto),
+      ),
+      valor: das?.valores.total ?? null,
+      vencimento: das?.vencimento ?? null,
+    });
+  }
 }

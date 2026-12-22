@@ -1,8 +1,8 @@
 /** Guias do MEI: clientes de regime MEI e os DAS-MEI já gerados (tabela `guias`). */
-import { clientes, type Db, dividasMei, listarGuias, registrarGuia } from "@zen/db";
+import { clientes, type Db, dividasMei, listarGuias, meiMeses, registrarGuia } from "@zen/db";
 import type { DasMei } from "@zen/dfe-client";
 import type { ClienteMei, MeiDoCliente } from "@zen/shared";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, ne } from "drizzle-orm";
 
 export async function clienteMei(db: Db, cnpj: string) {
   const [c] = await db
@@ -35,13 +35,19 @@ export async function listarMei(db: Db): Promise<ClienteMei[]> {
 export async function meiDoCliente(db: Db, cnpj: string): Promise<MeiDoCliente | null> {
   const c = await clienteMei(db, cnpj);
   if (!c) return null;
-  const [lista, dividas] = await Promise.all([
+  const [lista, dividas, meses] = await Promise.all([
     listarGuias(db, { cliente: cnpj, tipo: "das_mei" }),
     db
       .select()
       .from(dividasMei)
       .where(eq(dividasMei.cliente, cnpj))
       .orderBy(desc(dividasMei.periodo), asc(dividasMei.tributo)),
+    db
+      .select()
+      .from(meiMeses)
+      .where(and(eq(meiMeses.cliente, cnpj), ne(meiMeses.situacao, "nao_optante")))
+      .orderBy(desc(meiMeses.periodo))
+      .limit(12),
   ]);
   const ultima = dividas.reduce<Date | null>(
     (m, d) => (!m || d.sincronizadoEm > m ? d.sincronizadoEm : m),
@@ -59,6 +65,13 @@ export async function meiDoCliente(db: Db, cnpj: string): Promise<MeiDoCliente |
       situacao: d.situacao,
     })),
     dividasConsultadasEm: ultima?.toISOString() ?? null,
+    meses: meses.map((m) => ({
+      periodo: m.periodo,
+      situacao: m.situacao as "pago" | "aberto",
+      valor: m.valor,
+      vencimento: m.vencimento,
+      consultadoEm: m.consultadoEm.toISOString(),
+    })),
   };
 }
 

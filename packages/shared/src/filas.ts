@@ -15,8 +15,11 @@ export type PedidoSyncCliente = {
   cnpj: string;
   /** AAAA-MM-DD: de quando buscar as notas. */
   desde: string;
-  /** Quem pediu: "cadastro" (automático) ou "botao" (manual na ficha). */
-  origem: "cadastro" | "botao";
+  /**
+   * Quem pediu: "cadastro" (automático), "botao" (manual) ou "abertura" (ao abrir o cliente).
+   * Todas são completas: Zen + Receita.
+   */
+  origem: "cadastro" | "botao" | "abertura";
 };
 
 /**

@@ -130,33 +130,50 @@ function processoSimples(d: DadosPainel, hoje: string): Processo | null {
   };
 }
 
-function processoMei(d: DadosPainel): Processo | null {
+function processoMei(d: DadosPainel, hoje: string): Processo | null {
   if (d.cliente.regimeTributario !== "mei") return null;
   const href = `/mei/${d.cliente.cnpj}`;
-  if (!d.mei || d.mei.dividasConsultadasEm === null) {
+  const meses = d.mei?.meses ?? [];
+  const consultouDivida = d.mei !== null && d.mei.dividasConsultadasEm !== null;
+  if (meses.length === 0 && !consultouDivida) {
     return {
       chave: "mei",
       nome: "MEI (PGMEI)",
       href,
       estado: "sem_dados",
-      resumo: "Dívida ativa ainda não consultada.",
+      resumo: "Meses e dívida ativa ainda não consultados.",
       segmentos: vazio(),
-      unidade: "débitos",
+      unidade: "meses",
     };
   }
-  const n = d.mei.dividas.length;
-  const valor = d.mei.dividas.reduce((t, x) => t + x.valor, 0);
+  // Barras: um segmento por mês (pago = ok; em aberto vencido = atenção; no prazo = pendente).
+  const s = vazio();
+  let vencidos = 0;
+  for (const m of meses) {
+    if (m.situacao === "pago") s.ok++;
+    else if (m.vencimento && m.vencimento < hoje) {
+      s.atencao++;
+      vencidos++;
+    } else s.pendente++;
+  }
+  const dividas = d.mei?.dividas ?? [];
+  const valorDivida = dividas.reduce((t, x) => t + x.valor, 0);
+  const partes: string[] = [];
+  if (meses.length > 0) partes.push(`${s.ok} de ${meses.length} meses pagos`);
+  if (vencidos) partes.push(`${vencidos} DAS vencido(s)`);
+  if (dividas.length) {
+    partes.push(
+      `${dividas.length} débito(s) em dívida ativa · ${valorDivida.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`,
+    );
+  }
   return {
     chave: "mei",
     nome: "MEI (PGMEI)",
     href,
-    estado: n > 0 ? "atencao" : "em_dia",
-    resumo:
-      n > 0
-        ? `${n} débito(s) em dívida ativa · ${valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`
-        : "Sem débitos em dívida ativa.",
-    segmentos: n > 0 ? { ok: 0, pendente: 0, atencao: n } : { ok: 1, pendente: 0, atencao: 0 },
-    unidade: "débitos",
+    estado: dividas.length > 0 ? "atencao" : estadoPelaBarra(s),
+    resumo: partes.join(" · ") || "Sem débitos em dívida ativa.",
+    segmentos: meses.length > 0 ? s : { ok: 1, pendente: 0, atencao: 0 },
+    unidade: "meses",
   };
 }
 
@@ -285,7 +302,7 @@ function processoCertificado(d: DadosPainel, hoje: string): Processo {
 export function processosDoCliente(d: DadosPainel, hoje: string): Processo[] {
   return [
     processoSimples(d, hoje),
-    processoMei(d),
+    processoMei(d, hoje),
     processoDctfweb(d),
     processoParcelamentos(d, hoje),
     processoCnd(d, hoje),

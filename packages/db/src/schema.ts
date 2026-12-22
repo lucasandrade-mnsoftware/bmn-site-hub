@@ -558,7 +558,7 @@ export const sincronizacoes = pgTable(
   {
     id: serial().primaryKey(),
     cliente: documento().notNull(),
-    /** "cadastro" (automático) ou "botao" (manual na ficha). */
+    /** "cadastro" (automático), "botao" (manual) ou "abertura" (ao abrir o cliente). */
     origem: text().notNull(),
     status: statusSync().notNull().default("na_fila"),
     /** AAAA-MM-DD: de quando buscar as notas. */
@@ -707,6 +707,27 @@ export const dividasMei = pgTable(
 );
 
 export type DividaMeiLinha = typeof dividasMei.$inferSelect;
+
+/**
+ * Situação de cada mês do DAS-MEI pela tentativa de gerar a guia (o PGMEI não informa
+ * pagamento): pago | aberto | nao_optante (regra em `situacaoMesMei`, @zen/shared).
+ */
+export const meiMeses = pgTable(
+  "mei_meses",
+  {
+    cliente: documento()
+      .notNull()
+      .references(() => clientes.cnpj),
+    /** AAAA-MM */
+    periodo: char({ length: 7 }).notNull(),
+    situacao: text().$type<"pago" | "aberto" | "nao_optante">().notNull(),
+    /** Só em aberto: total e vencimento do DAS gerado na consulta. */
+    valor: numeric({ precision: 15, scale: 2, mode: "number" }),
+    vencimento: date({ mode: "string" }),
+    consultadoEm: sincronizadoEm(),
+  },
+  (t) => [primaryKey({ columns: [t.cliente, t.periodo] })],
+);
 
 /**
  * DCTFWeb previdenciária por mês: se há recibo (declaração transmitida). Vem da consulta do

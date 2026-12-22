@@ -23,3 +23,4 @@ parcelamento/
 
 # PDFs de teste da DCTFWeb (dados de clientes)
 .dctfweb-teste/
+.ecac-navegador/

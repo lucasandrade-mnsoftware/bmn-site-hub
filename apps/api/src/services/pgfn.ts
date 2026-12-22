@@ -1,7 +1,65 @@
 /** Parcelamentos da PGFN (sem API): cadastro no painel e pedidos de guia para o robô local. */
 import { clientes, type Db, pgfnEmissoes, pgfnParcelamentos } from "@zen/db";
-import type { EmissaoPgfn, NovoParcelamentoPgfn, ParcelamentoPgfn } from "@zen/shared";
+import type {
+  DetalheParcelamentoPgfn,
+  EmissaoPgfn,
+  NovoParcelamentoPgfn,
+  ParcelamentoPgfn,
+} from "@zen/shared";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+
+const paraEmissao = (e: typeof pgfnEmissoes.$inferSelect): EmissaoPgfn => ({
+  id: e.id,
+  competencia: e.competencia,
+  status: e.status,
+  armazenamento: e.armazenamento,
+  arquivo: e.arquivo,
+  erro: e.erro,
+  situacao: e.situacao,
+  pendencias: e.pendencias ?? [],
+  enviadaCliente: e.enviadaCliente,
+  enviadaEm: e.enviadaEm?.toISOString() ?? null,
+  enviadaModo: e.enviadaModo,
+  pedidoEm: e.pedidoEm.toISOString(),
+  terminadoEm: e.terminadoEm?.toISOString() ?? null,
+});
+
+/** Um parcelamento (ativo ou não) com todas as guias pedidas. null se não existe. */
+export async function detalheParcelamentoPgfn(
+  db: Db,
+  id: number,
+): Promise<DetalheParcelamentoPgfn | null> {
+  const [p] = await db
+    .select({
+      id: pgfnParcelamentos.id,
+      cliente: pgfnParcelamentos.cliente,
+      clienteNome: clientes.nome,
+      numero: pgfnParcelamentos.numero,
+      natureza: pgfnParcelamentos.natureza,
+      observacao: pgfnParcelamentos.observacao,
+      ativo: pgfnParcelamentos.ativo,
+      criadoEm: pgfnParcelamentos.criadoEm,
+    })
+    .from(pgfnParcelamentos)
+    .innerJoin(clientes, eq(clientes.cnpj, pgfnParcelamentos.cliente))
+    .where(eq(pgfnParcelamentos.id, id));
+  if (!p) return null;
+  const emissoes = (
+    await db
+      .select()
+      .from(pgfnEmissoes)
+      .where(eq(pgfnEmissoes.parcelamento, id))
+      .orderBy(desc(pgfnEmissoes.pedidoEm))
+  ).map(paraEmissao);
+  return {
+    parcelamento: {
+      ...p,
+      criadoEm: p.criadoEm.toISOString(),
+      ultimaEmissao: emissoes[0] ?? null,
+    },
+    emissoes,
+  };
+}
 
 export async function listarParcelamentosPgfn(db: Db): Promise<ParcelamentoPgfn[]> {
   const lista = await db
@@ -31,22 +89,7 @@ export async function listarParcelamentosPgfn(db: Db): Promise<ParcelamentoPgfn[
     .orderBy(desc(pgfnEmissoes.pedidoEm));
   const ultima = new Map<number, EmissaoPgfn>();
   for (const e of emissoes) {
-    if (ultima.has(e.parcelamento)) continue;
-    ultima.set(e.parcelamento, {
-      id: e.id,
-      competencia: e.competencia,
-      status: e.status,
-      armazenamento: e.armazenamento,
-      arquivo: e.arquivo,
-      erro: e.erro,
-      situacao: e.situacao,
-      pendencias: e.pendencias ?? [],
-      enviadaCliente: e.enviadaCliente,
-      enviadaEm: e.enviadaEm?.toISOString() ?? null,
-      enviadaModo: e.enviadaModo,
-      pedidoEm: e.pedidoEm.toISOString(),
-      terminadoEm: e.terminadoEm?.toISOString() ?? null,
-    });
+    if (!ultima.has(e.parcelamento)) ultima.set(e.parcelamento, paraEmissao(e));
   }
   return lista.map((p) => ({ ...p, ultimaEmissao: ultima.get(p.id) ?? null }));
 }

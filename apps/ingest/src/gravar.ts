@@ -9,7 +9,6 @@ import {
   dividasMei,
   documentosFiscais,
   type NovaNfseZen,
-  type NovaSimplesOperacao,
   type NovoCliente,
   type NovoDocumentoFiscal,
   type NovoParcelamento,
@@ -17,8 +16,6 @@ import {
   nfseEventos,
   nfseZen,
   parcelamentos,
-  simplesConsultas,
-  simplesOperacoes,
 } from "@zen/db";
 import { and, eq, getTableColumns, inArray, type SQL, sql, type Table } from "drizzle-orm";
 import type { LoteNfse } from "./nfse.ts";
@@ -221,31 +218,8 @@ export async function gravarCliente(db: Db, linha: NovoCliente): Promise<void> {
  * numa transação. dasPago e malha mudam com o tempo: o upsert atualiza tudo.
  * Operação que sumiu da resposta da Receita não é apagada.
  */
-export async function gravarSimples(
-  db: Db,
-  cliente: string,
-  ano: number,
-  linhas: NovaSimplesOperacao[],
-): Promise<void> {
-  await db.transaction(async (tx) => {
-    if (linhas.length > 0) {
-      await tx
-        .insert(simplesOperacoes)
-        .values(linhas)
-        .onConflictDoUpdate({
-          target: [simplesOperacoes.cliente, simplesOperacoes.declaracao, simplesOperacoes.numero],
-          set: atualizarComExcluded(simplesOperacoes, ["cliente", "declaracao", "numero"]),
-        });
-    }
-    await tx
-      .insert(simplesConsultas)
-      .values({ cliente, ano })
-      .onConflictDoUpdate({
-        target: [simplesConsultas.cliente, simplesConsultas.ano],
-        set: { sincronizadoEm: sql`now()` },
-      });
-  });
-}
+/** Mora no @zen/db (a API também grava o PGDAS-D). */
+export { gravarSimples } from "@zen/db";
 
 /** Dívida ativa do MEI: substitui as linhas dos anos consultados (o que saiu da lista foi pago). */
 export async function gravarDividasMei(

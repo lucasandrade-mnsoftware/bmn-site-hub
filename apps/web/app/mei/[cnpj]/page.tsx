@@ -4,10 +4,11 @@ import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { GerarDasMei } from "@/components/gerar-das-mei";
+import { MesesMei } from "@/components/meses-mei";
 import { CabecalhoPagina, Cartao } from "@/components/ui";
 import { ApiIndisponivel } from "@/lib/api";
 import { obterMei } from "@/lib/dados";
-import { dataLocal, documento, reais } from "@/lib/formatar";
+import { dataLocal, documento, hojeRecife, reais } from "@/lib/formatar";
 
 export const metadata: Metadata = { title: "Guias do MEI" };
 
@@ -71,6 +72,13 @@ async function Conteudo({ params }: Pick<Props, "params">) {
         descricao="O PDF baixa na hora. A Receita não informa por esta API se a guia foi paga."
       >
         <GerarDasMei cnpj={mei.cnpj} jaGerados={mei.guias.map((g) => g.periodo)} />
+      </Cartao>
+      <Cartao
+        className="mb-6"
+        titulo="Últimos 12 meses"
+        descricao="Pela tentativa de gerar cada DAS: sem guia = pago; meses fora do SIMEI não aparecem."
+      >
+        <MesesMei cnpj={mei.cnpj} meses={mei.meses} hoje={hojeRecife()} />
       </Cartao>
       <Cartao
         className="mb-6"

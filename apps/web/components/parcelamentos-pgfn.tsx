@@ -7,30 +7,31 @@ import {
   NOME_NATUREZA_PGFN,
   type ParcelamentoPgfn,
 } from "@zen/shared";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { documento } from "@/lib/formatar";
 import { COR_ESTADO } from "./monitor-ui";
 
-const campo =
+export const campo =
   "rounded-lg border border-linha bg-(--color-superficie) px-3 py-1.5 text-sm text-tinta focus:border-turquesa focus:outline-none focus:ring-2 focus:ring-turquesa/30";
-const botao =
+export const botao =
   "rounded-lg bg-turquesa px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-oceano-claro disabled:opacity-60";
-const botaoContorno =
+export const botaoContorno =
   "rounded-lg px-3.5 py-2 text-sm font-medium text-tinta ring-1 ring-linha transition-colors hover:bg-papel";
 const icone =
   "inline-grid size-8 place-items-center rounded-md text-suave ring-1 ring-linha transition-colors hover:text-turquesa disabled:opacity-40";
 
-const mesAtual = () =>
+export const mesAtual = () =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Recife",
     year: "numeric",
     month: "2-digit",
   }).format(new Date());
-const mesBr = (m: string) => m.split("-").reverse().join("/");
+export const mesBr = (m: string) => m.split("-").reverse().join("/");
 
-async function postar(
+export async function postar(
   caminho: string,
   corpo?: unknown,
   aoResponder?: (dados: unknown) => void,
@@ -298,7 +299,7 @@ function Indicador({
   );
 }
 
-function Selo({ e }: { e: EmissaoPgfn | null }) {
+export function Selo({ e }: { e: EmissaoPgfn | null }) {
   const s = SITUACAO[situacaoDe(e)];
   const dica =
     e && e.pendencias.length > 0
@@ -341,10 +342,6 @@ function Linha({
       `Guia de ${mesBr(competencia)} na fila: a janela do SISPAR abre no computador do worker.`,
     );
     setOcupado(false);
-  }
-  async function desativar() {
-    if (!confirm(`Desativar o parcelamento ${p.numero} de ${p.clienteNome}?`)) return;
-    avisar(await postar(`pgfn/parcelamentos/${p.id}/desativar`), "Parcelamento desativado.");
   }
   async function marcarEnvio(enviada: boolean) {
     if (!e) return;
@@ -445,12 +442,11 @@ function Linha({
               </svg>
             </span>
           )}
-          <button
-            type="button"
-            className={`${icone} hover:text-critico`}
-            onClick={desativar}
-            title="Desativar o parcelamento"
-            aria-label="Desativar"
+          <Link
+            href={`/parcelamentos/pgfn/${p.id}`}
+            className={icone}
+            title="Detalhamento do parcelamento"
+            aria-label={`Detalhar ${p.clienteNome}`}
           >
             <svg
               viewBox="0 0 24 24"
@@ -459,9 +455,10 @@ function Linha({
               stroke="currentColor"
               strokeWidth="2"
             >
-              <path d="M6 6l12 12M18 6 6 18" />
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
             </svg>
-          </button>
+          </Link>
         </div>
       </td>
     </tr>

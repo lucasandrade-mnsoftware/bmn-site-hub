@@ -18,6 +18,7 @@ import type {
   CndFederal,
   Colaborador,
   DctfwebDoCliente,
+  DetalheParcelamentoPgfn,
   FaturamentoNotas,
   FgtsDoCliente,
   MeiDoCliente,
@@ -192,6 +193,11 @@ export async function listarFgts(): Promise<ClienteFgts[]> {
 /** Parcelamentos da PGFN ativos, com a última guia pedida. */
 export async function listarParcelamentosPgfn(): Promise<ParcelamentoPgfn[]> {
   return buscarApi<ParcelamentoPgfn[]>("/pgfn/parcelamentos");
+}
+
+/** Um parcelamento da PGFN com o histórico das guias. */
+export async function obterParcelamentoPgfn(id: string): Promise<DetalheParcelamentoPgfn> {
+  return buscarApi<DetalheParcelamentoPgfn>(`/pgfn/parcelamentos/${encodeURIComponent(id)}`);
 }
 
 /** Emissões e guias do FGTS de um cliente. */

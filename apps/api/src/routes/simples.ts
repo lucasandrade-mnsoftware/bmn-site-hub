@@ -1,5 +1,9 @@
-import { type Db, registrarGuia } from "@zen/db";
-import { type ClienteIntegra, CNPJ_TRIAL_INTEGRA } from "@zen/dfe-client";
+import { type Db, gravarSimples, operacoesParaLinhas, registrarGuia } from "@zen/db";
+import {
+  type ClienteIntegra,
+  CNPJ_TRIAL_INTEGRA,
+  consultarDeclaracoesPgdas,
+} from "@zen/dfe-client";
 import {
   ehAtividadeSimples,
   limparCnpj,
@@ -128,6 +132,41 @@ export function rotasSimples(app: FastifyInstance, db: Db, integra?: ClienteInte
     }
     return { cliente, integra };
   }
+
+  /**
+   * Atualizar da Receita: consulta as declarações e DAS do PGDAS-D do ano e grava (o mesmo
+   * que o `sync:simples`). Devolve quantos meses vieram.
+   */
+  app.post<{ Params: ParamsCliente; Body: { ano: number } }>(
+    "/simples/:cnpj/atualizar",
+    {
+      schema: {
+        params: paramsCliente,
+        body: {
+          type: "object",
+          properties: { ano: { type: "integer", minimum: 2018, maximum: 2100 } },
+          required: ["ano"],
+          additionalProperties: false,
+        },
+      },
+    },
+    async (req, res) => {
+      const alvo = await preparar(req.params, res);
+      if (!alvo) return res;
+      try {
+        const periodos = await consultarDeclaracoesPgdas(alvo.integra, alvo.cliente, req.body.ano);
+        await gravarSimples(
+          db,
+          alvo.cliente,
+          req.body.ano,
+          operacoesParaLinhas(alvo.cliente, periodos),
+        );
+        return { meses: periodos.length };
+      } catch (e) {
+        return responderErroIntegra(res, e);
+      }
+    },
+  );
 
   // POST porque cada chamada é cobrada: não pode ser disparada por um prefetch ou robô.
   app.post<{ Params: ParamsCliente; Body: { periodo: string; dataConsolidacao?: string } }>(

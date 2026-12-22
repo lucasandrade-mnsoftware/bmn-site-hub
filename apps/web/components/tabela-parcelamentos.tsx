@@ -1,18 +1,32 @@
 "use client";
 
-import { NOME_SISTEMA_PARCELAMENTO, SISTEMAS_PARCELAMENTO } from "@zen/shared";
+import { NOME_SISTEMA_PARCELAMENTO } from "@zen/shared";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { data, dataLocal, documento, mesCurto, mesLongo, reais } from "@/lib/formatar";
 import { ritmoParcelamento } from "@/lib/regras";
 import type { ParcelamentoResumo } from "@/lib/tipos";
-import { Abas, CampoBusca, Selecao } from "./filtros";
-import { SeloRitmo } from "./selo-ritmo";
-import { Etiqueta } from "./ui";
+import { COR_ESTADO } from "./monitor-ui";
 
-type FiltroSituacao = "ativos" | "encerrados" | "todos";
-type FiltroSistema = "todos" | ParcelamentoResumo["sistema"];
+/** Situação na tabela (mesmo padrão da PGFN): em dia, com pendências ou encerrado. */
+type Situacao = "em_dia" | "pendencias" | "sem_dados" | "encerrado";
+
+const SITUACAO: Record<Situacao, { texto: string; cor: string }> = {
+  em_dia: { texto: "Em dia", cor: COR_ESTADO.em_dia },
+  pendencias: { texto: "Com pendências", cor: COR_ESTADO.atencao },
+  sem_dados: { texto: "Sem detalhe", cor: COR_ESTADO.sem_dados },
+  encerrado: { texto: "Encerrado", cor: COR_ESTADO.sem_dados },
+};
+
+function situacaoDe(p: ParcelamentoResumo, mesAtual: string): Situacao {
+  if (!p.ativo) return "encerrado";
+  const r = ritmoParcelamento(p, mesAtual);
+  if (r === "em-dia") return "em_dia";
+  // Ativo sem nenhum pagamento também é pendência.
+  if (r === "atrasado" || r === "sem-pagamento") return "pendencias";
+  return "sem_dados";
+}
 
 const nomeCliente = (p: ParcelamentoResumo) => p.clienteNome ?? documento(p.cliente);
 
@@ -24,192 +38,146 @@ export function TabelaParcelamentos({
   /** AAAA-MM, calculado no servidor. */
   mesAtual: string;
 }) {
-  const clientes = [
-    ...new Map(parcelamentos.map((p) => [p.cliente, nomeCliente(p)])).entries(),
-  ].sort((a, b) => a[1].localeCompare(b[1]));
-  const sistemasPresentes = SISTEMAS_PARCELAMENTO.filter((s) =>
-    parcelamentos.some((p) => p.sistema === s),
-  );
-
-  const [situacao, setSituacao] = useState<FiltroSituacao>("ativos");
-  const [sistema, setSistema] = useState<FiltroSistema>("todos");
-  const [cliente, setCliente] = useState("todos");
   const [busca, setBusca] = useState("");
+  // Abre nos ativos com pendência ou em dia; "Encerrados" só pelo indicador.
+  const [filtro, setFiltro] = useState<Situacao | null>(null);
+
+  const contagem = useMemo(() => {
+    const c: Record<Situacao, number> = { em_dia: 0, pendencias: 0, sem_dados: 0, encerrado: 0 };
+    for (const p of parcelamentos) c[situacaoDe(p, mesAtual)]++;
+    return c;
+  }, [parcelamentos, mesAtual]);
+  const ativos = parcelamentos.length - contagem.encerrado;
 
   const termo = busca.trim().toLowerCase();
-  const filtrados = parcelamentos.filter(
-    (p) =>
-      (sistema === "todos" || p.sistema === sistema) &&
-      (cliente === "todos" || p.cliente === cliente) &&
-      (termo === "" ||
-        nomeCliente(p).toLowerCase().includes(termo) ||
-        p.cliente.includes(termo.replace(/\D/g, "") || "—") ||
-        p.situacao.toLowerCase().includes(termo) ||
-        String(p.numero) === termo),
-  );
-  const visiveis = filtrados.filter(
-    (p) => situacao === "todos" || (situacao === "ativos" ? p.ativo : !p.ativo),
-  );
-
-  const ativos = filtrados.filter((p) => p.ativo);
-  const atrasados = ativos.filter((p) => ritmoParcelamento(p, mesAtual) === "atrasado");
-  const totais = [
-    { rotulo: "Parcelamentos ativos", valor: String(ativos.length) },
-    {
-      rotulo: "Clientes com parcelamento",
-      valor: String(new Set(ativos.map((p) => p.cliente)).size),
-    },
-    { rotulo: "Com parcelas atrasadas", valor: String(atrasados.length) },
-    {
-      rotulo: "Já pago nos ativos",
-      valor: reais(ativos.reduce((total, p) => total + (p.valorPago ?? 0), 0)),
-    },
-  ];
+  const digitos = termo.replace(/\D/g, "");
+  const visiveis = parcelamentos.filter((p) => {
+    const s = situacaoDe(p, mesAtual);
+    if (filtro === null ? s === "encerrado" : s !== filtro) return false;
+    return (
+      termo === "" ||
+      nomeCliente(p).toLowerCase().includes(termo) ||
+      NOME_SISTEMA_PARCELAMENTO[p.sistema].toLowerCase().includes(termo) ||
+      (digitos.length > 0 && (p.cliente.includes(digitos) || String(p.numero) === digitos))
+    );
+  });
 
   return (
-    <>
-      <div className="mb-5 flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
-        <Abas
-          rotulo="Filtrar pela situação"
-          valor={situacao}
-          aoMudar={setSituacao}
-          opcoes={[
-            { valor: "ativos", rotulo: "Ativos", contagem: ativos.length },
-            {
-              valor: "encerrados",
-              rotulo: "Encerrados",
-              contagem: filtrados.length - ativos.length,
-            },
-            { valor: "todos", rotulo: "Todos", contagem: filtrados.length },
-          ]}
-        />
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-          {sistemasPresentes.length > 1 && (
-            <Selecao
-              rotulo="Modalidade"
-              valor={sistema}
-              aoMudar={setSistema}
-              opcoes={[
-                { valor: "todos", rotulo: "Todas as modalidades" },
-                ...sistemasPresentes.map((s) => ({
-                  valor: s,
-                  rotulo: NOME_SISTEMA_PARCELAMENTO[s],
-                })),
-              ]}
-            />
-          )}
-          {clientes.length > 1 && (
-            <Selecao
-              rotulo="Cliente"
-              valor={cliente}
-              aoMudar={setCliente}
-              opcoes={[
-                { valor: "todos", rotulo: "Todos os clientes" },
-                ...clientes.map(([doc, nome]) => ({ valor: doc, rotulo: nome })),
-              ]}
-            />
-          )}
-          <CampoBusca rotulo="Buscar cliente, CNPJ ou situação" valor={busca} aoMudar={setBusca} />
-        </div>
+    <div className="space-y-4">
+      <div>
+        <p className="text-xs text-suave">Parcelamentos na Receita</p>
+        <h2 className="text-lg font-semibold text-tinta">Clientes monitorados</h2>
       </div>
 
-      <dl className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {totais.map((t) => (
-          <div key={t.rotulo} className="rounded-xl bg-papel px-4 py-3">
-            <dt className="text-xs text-suave">{t.rotulo}</dt>
-            <dd className="mt-0.5 font-semibold text-tinta tabular-nums">{t.valor}</dd>
-          </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        <Indicador
+          rotulo="Ativos"
+          valor={ativos}
+          ativo={filtro === null}
+          onClick={() => setFiltro(null)}
+        />
+        {(["em_dia", "pendencias", "sem_dados", "encerrado"] as const).map((k) => (
+          <Indicador
+            key={k}
+            rotulo={SITUACAO[k].texto}
+            valor={contagem[k]}
+            cor={SITUACAO[k].cor}
+            ativo={filtro === k}
+            onClick={() => setFiltro(filtro === k ? null : k)}
+          />
         ))}
-      </dl>
+      </div>
+
+      <input
+        type="search"
+        value={busca}
+        onChange={(e) => setBusca(e.target.value)}
+        placeholder="Filtre por nome, CNPJ, modalidade ou nº do parcelamento"
+        className="w-full max-w-md rounded-lg border border-linha bg-(--color-superficie) px-3 py-2 text-sm text-tinta placeholder:text-apagado focus:border-turquesa focus:outline-none"
+      />
 
       <div className="-mx-5 overflow-x-auto sm:-mx-6">
-        <table className="w-full min-w-[960px] text-left text-sm">
+        <table className="w-full min-w-[46rem] text-left text-[0.8125rem]">
           <thead className="border-b border-linha text-xs text-suave">
             <tr>
-              <th scope="col" className="px-5 pb-3 font-medium sm:px-6">
-                Cliente
-              </th>
-              <th scope="col" className="px-3 pb-3 font-medium">
-                Modalidade
-              </th>
-              <th scope="col" className="px-3 pb-3 font-medium">
-                Situação
-              </th>
-              <th scope="col" className="px-3 pb-3 font-medium">
-                Última parcela paga
-              </th>
-              <th scope="col" className="px-5 pb-3 text-right font-medium sm:px-6">
-                Pago até agora
-              </th>
+              <th className="px-5 py-2.5 font-medium sm:px-6">Situação</th>
+              <th className="px-3 py-2.5 font-medium">Cliente</th>
+              <th className="px-3 py-2.5 font-medium">Parcelamento</th>
+              <th className="px-3 py-2.5 font-medium">Última parcela paga</th>
+              <th className="px-3 py-2.5 text-right font-medium">Pago até agora</th>
+              <th className="px-5 py-2.5 text-right font-medium sm:px-6">Ações</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-grade">
+          <tbody className="divide-y divide-linha">
             {visiveis.map((p) => {
+              const s = SITUACAO[situacaoDe(p, mesAtual)];
               return (
-                <tr key={`${p.cliente}-${p.sistema}-${p.numero}`} className="hover:bg-papel/60">
-                  <td className="max-w-72 px-5 py-3 sm:px-6">
-                    <Link
-                      href={`/parcelamentos/${p.cliente}`}
-                      className="block truncate font-medium text-turquesa hover:underline"
-                      title={`Ver parcelamentos de ${nomeCliente(p)}`}
+                <tr
+                  key={`${p.cliente}-${p.sistema}-${p.numero}`}
+                  className="transition-colors hover:bg-papel"
+                >
+                  <td className="px-5 py-2.5 sm:px-6">
+                    <span
+                      title={`${p.situacao} desde ${data(p.dataSituacao)}`}
+                      className="inline-block min-w-28 rounded-md px-2.5 py-1 text-center text-xs font-semibold"
+                      style={{
+                        background: `${s.cor}22`,
+                        color: `color-mix(in srgb, ${s.cor} 72%, var(--color-tinta))`,
+                      }}
                     >
-                      {nomeCliente(p)}
-                    </Link>
-                    {p.clienteNome && (
-                      <p className="text-xs text-apagado tabular-nums">{documento(p.cliente)}</p>
-                    )}
+                      {s.texto}
+                    </span>
                   </td>
-                  <td className="px-3 py-3">
-                    <p className="text-tinta">{NOME_SISTEMA_PARCELAMENTO[p.sistema]}</p>
-                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-apagado">
-                      <Etiqueta>{p.sistema}</Etiqueta>
-                      <span className="tabular-nums">nº {p.numero}</span>
-                      <span>· pedido em {data(p.dataPedido)}</span>
-                    </p>
+                  <td className="max-w-72 px-3 py-2.5">
+                    <div className="truncate font-medium text-tinta">{nomeCliente(p)}</div>
+                    <div className="text-xs text-apagado tabular-nums">{documento(p.cliente)}</div>
                   </td>
-                  <td className="px-3 py-3">
-                    <p className={p.ativo ? "text-tinta" : "text-suave"}>{p.situacao}</p>
-                    <p className="text-xs text-apagado tabular-nums">
-                      desde {data(p.dataSituacao)}
-                    </p>
+                  <td className="px-3 py-2.5">
+                    <div className="text-tinta">{NOME_SISTEMA_PARCELAMENTO[p.sistema]}</div>
+                    <div className="text-xs text-suave tabular-nums">
+                      nº {p.numero} · pedido em {data(p.dataPedido)}
+                    </div>
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-3 py-2.5 text-suave tabular-nums">
                     {p.ultimaParcelaPaga ? (
                       <>
-                        <p className="text-tinta tabular-nums">
-                          {mesLongo(p.ultimaParcelaPaga)}
-                          {p.valorUltimaParcela !== null && (
-                            <span className="text-suave"> · {reais(p.valorUltimaParcela)}</span>
-                          )}
-                        </p>
-                        {p.ultimoPagamento && (
-                          <p className="text-xs text-apagado tabular-nums">
-                            último pagamento em {data(p.ultimoPagamento)}
-                          </p>
-                        )}
+                        {mesLongo(p.ultimaParcelaPaga)}
+                        {p.valorUltimaParcela !== null && ` · ${reais(p.valorUltimaParcela)}`}
                       </>
                     ) : (
-                      <p className="text-apagado">—</p>
-                    )}
-                    {p.ativo && (
-                      <span className="mt-1 block">
-                        <SeloRitmo parcelamento={p} mesAtual={mesAtual} />
-                      </span>
+                      "—"
                     )}
                   </td>
-                  <td className="px-5 py-3 text-right tabular-nums sm:px-6">
+                  <td className="px-3 py-2.5 text-right tabular-nums">
                     {p.valorPago !== null ? (
                       <>
-                        <p className="font-medium text-tinta">{reais(p.valorPago)}</p>
-                        <p className="text-xs text-apagado">
+                        <div className="font-medium text-tinta">{reais(p.valorPago)}</div>
+                        <div className="text-xs text-apagado">
                           {p.parcelasPagas} parcela{p.parcelasPagas === 1 ? "" : "s"}
-                        </p>
+                        </div>
                       </>
                     ) : (
-                      <p className="text-xs text-apagado">
-                        {p.ativo ? "detalhe não consultado" : "não detalhado (encerrado)"}
-                      </p>
+                      <span className="text-apagado">—</span>
                     )}
+                  </td>
+                  <td className="px-5 py-2.5 text-right sm:px-6">
+                    <Link
+                      href={`/parcelamentos/${p.cliente}`}
+                      title="Parcelas e guia do cliente"
+                      aria-label={`Abrir ${nomeCliente(p)}`}
+                      className="inline-grid size-8 place-items-center rounded-md text-suave ring-1 ring-linha transition-colors hover:text-turquesa"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="size-4"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                      >
+                        <circle cx="11" cy="11" r="7" />
+                        <path d="m20 20-3.5-3.5" />
+                      </svg>
+                    </Link>
                   </td>
                 </tr>
               );
@@ -217,27 +185,58 @@ export function TabelaParcelamentos({
           </tbody>
         </table>
         {visiveis.length === 0 && (
-          <p className="px-6 py-10 text-center text-sm text-suave">
+          <p className="py-8 text-center text-sm text-suave">
             {parcelamentos.length === 0
               ? "Nenhum parcelamento no banco. Rode: pnpm --filter @zen/ingest sync:parcelamentos --cnpj <CNPJ>"
-              : "Nenhum parcelamento com esses filtros."}
+              : "Nenhum parcelamento neste filtro."}
           </p>
         )}
       </div>
 
-      <p className="mt-5 text-xs text-apagado">
+      <p className="text-xs text-apagado">
         Situação na Receita em{" "}
         {parcelamentos.length > 0
           ? dataLocal(
               parcelamentos
                 .map((p) => p.sincronizadoEm)
                 .sort()
-                .at(-1) ?? "",
+                .at(-1) as string,
             )
           : "—"}
-        . “Atrasada” quer dizer dois meses ou mais desde a ultima parcela paga (referencia:{" "}
-        {mesCurto(mesAtual)}); confira no e-CAC antes de agir.
+        . “Com pendências” = dois meses ou mais desde a última parcela paga (referência:{" "}
+        {mesCurto(mesAtual)}) ou nenhuma paga; confira no e-CAC antes de agir.
       </p>
-    </>
+    </div>
+  );
+}
+
+function Indicador({
+  rotulo,
+  valor,
+  cor,
+  ativo,
+  onClick,
+}: {
+  rotulo: string;
+  valor: number;
+  cor?: string;
+  ativo: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={ativo}
+      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left ring-1 transition-colors ${
+        ativo ? "bg-papel ring-turquesa" : "ring-linha hover:bg-papel"
+      }`}
+    >
+      <span className="h-7 w-1 rounded-full" style={{ background: cor ?? "var(--color-suave)" }} />
+      <span>
+        <span className="block text-xs text-suave">{rotulo}</span>
+        <span className="block text-lg font-bold text-tinta tabular-nums">{valor}</span>
+      </span>
+    </button>
   );
 }

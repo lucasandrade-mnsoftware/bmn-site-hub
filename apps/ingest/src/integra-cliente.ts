@@ -13,11 +13,12 @@
  * não gastar consultas de outro grupo à toa. Nada aqui derruba a sincronização do cliente.
  * Risco aceito: um ex-MEI que virou Simples não tem os parcelamentos antigos do MEI consultados.
  */
-import { clientes, type Db, gravarMesDctfweb } from "@zen/db";
+import { clientes, type Db, gravarMesDctfweb, gravarMesMei } from "@zen/db";
 import {
   type ClienteIntegra,
   consultarDeclaracoesPgdas,
   consultarDividaAtivaMei,
+  consultarMesesMei,
   consultarReciboDctfweb,
   DfeError,
   type DividaAtivaMei,
@@ -212,6 +213,12 @@ export async function sincronizarIntegraCliente(
   }
   const parcelamentos = await sincronizarParcelamentosCliente(db, integra, cnpj, "mei");
   const ehMei = regime === "mei" || mei.dividas > 0 || parcelamentos.total > 0;
+  // Meses pagos/em aberto do DAS-MEI (12 emissões cobradas). Falha não derruba a cascata.
+  if (ehMei) {
+    await consultarMesesMei(integra, cnpj, mesesDctfweb(hoje), (m) =>
+      gravarMesMei(db, cnpj, m),
+    ).catch(() => {});
+  }
   // 3. Nenhum dos dois: passa direto.
   return ehMei
     ? { simples, mei, parcelamentos }

@@ -15,7 +15,8 @@
     "envio:guias": "node --env-file-if-exists=../../.env src/envio-guias-cli.ts",
     "envio:teste": "node --env-file-if-exists=../../.env src/envio-teste.ts",
     "dev": "node --env-file-if-exists=../../.env --watch src/worker.ts",
-    "fgts:guias": "node --env-file-if-exists=../../.env src/fgts-guias-cli.ts"
+    "fgts:guias": "node --env-file-if-exists=../../.env src/fgts-guias-cli.ts",
+    "ecac:parcelamento": "node --env-file-if-exists=../../.env src/ecac/parcelamento.ts"
   },
   "dependencies": {
     "@opentelemetry/api": "catalog:",

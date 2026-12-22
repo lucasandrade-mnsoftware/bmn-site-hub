@@ -13,6 +13,7 @@ import {
   criarEmissaoPgfn,
   criarParcelamentoPgfn,
   desativarParcelamentoPgfn,
+  detalheParcelamentoPgfn,
   emissaoPgfnEmAndamento,
   listarParcelamentosPgfn,
   marcarEmissaoPgfnFalhou,
@@ -36,6 +37,15 @@ const paramsId = {
  */
 export function rotasPgfn(app: FastifyInstance, db: Db, fila?: FilaPgfn) {
   app.get("/pgfn/parcelamentos", async () => listarParcelamentosPgfn(db));
+
+  app.get<{ Params: { id: string } }>(
+    "/pgfn/parcelamentos/:id",
+    { schema: { params: paramsId } },
+    async (req, res) => {
+      const d = await detalheParcelamentoPgfn(db, Number(req.params.id));
+      return d ?? erro(res, 404, { erro: "Parcelamento não encontrado." });
+    },
+  );
 
   /** PDF da guia emitida, lido do armazenamento gravado na emissão (local ou R2). */
   app.get<{ Params: { id: string } }>(

@@ -306,7 +306,7 @@ async function emitirLinhaDoMes(
 }
 
 /** Espera o PDF: download em qualquer aba, ou PDF aberto numa aba. null = janela fechada. */
-function esperarPdf(contexto: BrowserContext): Promise<Buffer | null> {
+export function esperarPdf(contexto: BrowserContext): Promise<Buffer | null> {
   return new Promise((ok, falha) => {
     let feito = false;
     const fim = (v: Buffer | null, e?: Error) => {

@@ -1,6 +1,6 @@
-import type { Db } from "@zen/db";
-import { type ClienteIntegra, gerarDasMei } from "@zen/dfe-client";
-import { limparCnpj, validarCnpj } from "@zen/shared";
+import { type Db, gravarMesMei } from "@zen/db";
+import { type ClienteIntegra, consultarMesesMei, gerarDasMei } from "@zen/dfe-client";
+import { limparCnpj, mesesAnteriores, validarCnpj } from "@zen/shared";
 import type { FastifyInstance } from "fastify";
 import { clienteMei, listarMei, meiDoCliente, registrarDasMei } from "../services/mei.ts";
 import { enviarPdf, erro, INTEGRA_NAO_CONFIGURADO, responderErroIntegra } from "./erros-integra.ts";
@@ -63,6 +63,38 @@ export function rotasMei(app: FastifyInstance, db: Db, integra?: ClienteIntegra)
         }
         await registrarDasMei(db, cnpj, req.body.periodo, das, req.usuario?.id ?? null);
         return enviarPdf(res, `das-mei-${cnpj}-${req.body.periodo}.pdf`, das.pdf);
+      } catch (e) {
+        return responderErroIntegra(res, e);
+      }
+    },
+  );
+
+  /**
+   * Últimos 12 meses do DAS-MEI: tenta gerar cada guia (12 emissões cobradas) e grava
+   * pago | aberto | não optante (`situacaoMesMei`). Devolve quantos de cada.
+   */
+  app.post<{ Params: { cnpj: string } }>(
+    "/mei/:cnpj/meses",
+    { schema: { params: paramsCliente } },
+    async (req, res) => {
+      if (!integra) return erro(res, 503, INTEGRA_NAO_CONFIGURADO);
+      const cnpj = limparCnpj(req.params.cnpj);
+      if (!validarCnpj(cnpj)) return erro(res, 400, { erro: "CNPJ inválido." });
+      const c = await clienteMei(db, cnpj);
+      if (!c) return erro(res, 404, { erro: "Cliente não encontrado." });
+      if (c.regime !== "mei") {
+        return erro(res, 422, { erro: "O regime deste cliente no cadastro não é MEI." });
+      }
+      const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Recife" }).format(
+        new Date(),
+      );
+      const conta = { pago: 0, aberto: 0, nao_optante: 0 };
+      try {
+        await consultarMesesMei(integra, cnpj, mesesAnteriores(hoje), async (m) => {
+          await gravarMesMei(db, cnpj, m);
+          conta[m.situacao]++;
+        });
+        return conta;
       } catch (e) {
         return responderErroIntegra(res, e);
       }

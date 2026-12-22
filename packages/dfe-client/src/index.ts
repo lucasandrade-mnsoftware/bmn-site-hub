@@ -104,9 +104,11 @@ export {
 export {
   CNPJ_TRIAL_PGMEI,
   consultarDividaAtivaMei,
+  consultarMesesMei,
   type DasMei,
   type DividaAtivaMei,
   gerarDasMei,
+  type MesMeiConsultado,
   SERVICOS_PGMEI,
 } from "./pgmei.ts";
 export {

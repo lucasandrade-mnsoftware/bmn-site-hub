@@ -11,6 +11,7 @@ import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { AcoesMesSimples } from "@/components/acoes-simples";
+import { AtualizarSimples } from "@/components/atualizar-simples";
 import { CalculadoraSimples } from "@/components/calculadora-simples";
 import { GraficoFaturamento } from "@/components/grafico-faturamento";
 import { IconeAlerta, IconeOk, IconeRelogio, IconeSimples } from "@/components/icones";
@@ -136,7 +137,8 @@ async function Conteudo({ params, searchParams }: Props) {
           <Cartao
             className="xl:col-span-3"
             titulo="Recolhimentos mensais"
-            descricao="Declarações e DAS do PGDAS-D. Os botões consultam a Receita na hora (cobrado)."
+            descricao="Declarações e DAS do PGDAS-D. Os botões consultam a Receita na hora."
+            acao={<AtualizarSimples cnpj={dados.cliente} ano={dados.ano} />}
           >
             <div className="max-h-[38rem] overflow-y-auto pr-1">
               <Meses dados={dados} hoje={hoje} />

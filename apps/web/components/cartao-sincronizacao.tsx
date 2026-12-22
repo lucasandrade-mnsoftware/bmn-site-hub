@@ -7,7 +7,7 @@ import { dataLocal } from "@/lib/formatar";
 import type { ResumoSincronizacao, SincronizacaoCliente } from "@/lib/tipos";
 import { IconeAlerta, IconeOk, IconeRelogio, IconeSincronizar } from "./icones";
 
-const STATUS: Record<
+export const STATUS_SINCRONIZACAO: Record<
   SincronizacaoCliente["status"],
   { rotulo: string; fundo: string; icone: React.ReactNode }
 > = {
@@ -17,7 +17,7 @@ const STATUS: Record<
     icone: <IconeRelogio className="size-4 text-suave" />,
   },
   rodando: {
-    rotulo: "Buscando no Zen…",
+    rotulo: "Sincronizando…",
     fundo: "bg-turquesa-suave",
     icone: <IconeSincronizar className="size-4 animate-spin text-turquesa" />,
   },
@@ -73,16 +73,14 @@ export function CartaoSincronizacao({
     }
   }
 
-  const s = sincronizacao ? STATUS[sincronizacao.status] : null;
+  const s = sincronizacao ? STATUS_SINCRONIZACAO[sincronizacao.status] : null;
   const notas = sincronizacao?.resumo?.notas;
 
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0 space-y-2 text-sm">
         {!sincronizacao || !s ? (
-          <p className="text-suave">
-            Este cliente ainda não foi sincronizado com o Zen (cadastro e notas).
-          </p>
+          <p className="text-suave">Este cliente ainda não foi sincronizado.</p>
         ) : (
           <>
             <p className="flex flex-wrap items-center gap-2">
@@ -93,7 +91,11 @@ export function CartaoSincronizacao({
                 {s.rotulo}
               </span>
               <span className="text-xs text-apagado">
-                {sincronizacao.origem === "cadastro" ? "automática no cadastro" : "pedida no botão"}{" "}
+                {sincronizacao.origem === "cadastro"
+                  ? "automática no cadastro"
+                  : sincronizacao.origem === "abertura"
+                    ? "automática ao abrir"
+                    : "pedida no botão"}{" "}
                 · notas desde {sincronizacao.desde.split("-").reverse().join("/")}
                 {sincronizacao.terminadoEm
                   ? ` · terminou ${dataLocal(sincronizacao.terminadoEm)}`
@@ -133,7 +135,7 @@ export function CartaoSincronizacao({
         disabled={enviando || emAndamento}
         className="shrink-0 rounded-full border border-linha px-4 py-2 text-sm font-medium text-tinta hover:border-turquesa hover:text-turquesa disabled:opacity-60"
       >
-        {enviando ? "Pedindo…" : emAndamento ? "Sincronizando…" : "Sincronizar com o Zen"}
+        {enviando ? "Pedindo…" : emAndamento ? "Sincronizando…" : "Sincronizar"}
       </button>
     </div>
   );

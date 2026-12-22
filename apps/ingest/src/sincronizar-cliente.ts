@@ -53,8 +53,8 @@ export async function sincronizarCliente(
     });
     // Depois do cadastro: o regime pode ter vindo do Zen agora.
     const regime = await regimeDoCliente(db, pedido.cnpj);
-    // Integra é cobrado: só na sincronização automática do cadastro, não no botão.
-    const doCadastro = pedido.origem === "cadastro";
+    // Toda sincronização é completa: Zen + Receita (Integra e CND, cobrados).
+    const doCadastro = true;
     const vazio = { total: 0, ativos: 0 };
     const integra: ResumoIntegra | undefined = !doCadastro
       ? undefined

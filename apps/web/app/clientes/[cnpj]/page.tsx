@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound, redirect, unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-
+import { SincronizacaoAuto } from "@/components/sincronizacao-auto";
 import {
   cndFederalCliente,
   faturamentoSimples,
@@ -14,6 +14,7 @@ import {
   obterMei,
   parcelamentosDoCliente,
   simplesDoCliente,
+  sincronizacaoCliente,
 } from "@/lib/dados";
 import { data, documento, hojeRecife, reaisCompacto } from "@/lib/formatar";
 import {
@@ -25,7 +26,7 @@ import {
   proximosVencimentos,
   type Vencimento,
 } from "@/lib/painel-cliente";
-import type { FaturamentoNotas } from "@/lib/tipos";
+import type { FaturamentoNotas, SincronizacaoCliente } from "@/lib/tipos";
 
 export const metadata: Metadata = { title: "Painel do cliente" };
 
@@ -96,7 +97,7 @@ async function Carregar({ params, searchParams }: Props) {
       </div>
     );
   }
-  const [simplesAtual, simplesAnterior, mei, dctfweb, parcelamentos, cnd, certificados, fat] =
+  const [simplesAtual, simplesAnterior, mei, dctfweb, parcelamentos, cnd, certificados, fat, sinc] =
     await Promise.all([
       opcional(simplesDoCliente(cnpj, ano)),
       opcional(simplesDoCliente(cnpj, ano - 1)),
@@ -106,6 +107,7 @@ async function Carregar({ params, searchParams }: Props) {
       opcional(cndFederalCliente(cnpj)),
       opcional(listarCertificados(cnpj)),
       opcional(faturamentoSimples(cnpj, hoje.slice(0, 7))),
+      opcional(sincronizacaoCliente(cnpj)),
     ]);
   const dados: DadosPainel = {
     cliente,
@@ -118,17 +120,19 @@ async function Carregar({ params, searchParams }: Props) {
   };
   // simplesDoCliente devolve o ano pedido; descarta repetido se a API cair no mesmo ano.
   dados.simples = dados.simples.filter((s, i, l) => l.findIndex((x) => x.ano === s.ano) === i);
-  return <Painel dados={dados} faturamento={fat} hoje={hoje} />;
+  return <Painel dados={dados} faturamento={fat} hoje={hoje} sincronizacao={sinc} />;
 }
 
 function Painel({
   dados,
   faturamento,
   hoje,
+  sincronizacao,
 }: {
   dados: DadosPainel;
   faturamento: FaturamentoNotas | null;
   hoje: string;
+  sincronizacao: SincronizacaoCliente | null;
 }) {
   const { cliente } = dados;
   const processos = processosDoCliente(dados, hoje);
@@ -160,7 +164,8 @@ function Painel({
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-start gap-3">
+          <SincronizacaoAuto cnpj={cliente.cnpj} sincronizacao={sincronizacao} />
           <Link
             href={`/clientes/${cliente.cnpj}/opcoes`}
             className="flex items-center gap-2 rounded-full bg-[#139a9e] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#17b3b7]"

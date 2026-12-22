@@ -77,6 +77,7 @@ export type {
   DadosCliente,
   DctfwebDoCliente,
   DebitoParcelado,
+  DetalheParcelamentoPgfn,
   EmissaoFgts,
   FaturamentoNotas,
   FaturamentoNotasMes,

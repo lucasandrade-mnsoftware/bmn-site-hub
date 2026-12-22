@@ -1,9 +1,8 @@
 import { type GrupoParcelamento, grupoParcelamento } from "@zen/shared";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
-
+import { Bloco } from "@/components/monitor-ui";
 import { TabelaParcelamentos } from "@/components/tabela-parcelamentos";
-import { CabecalhoPagina, Cartao } from "@/components/ui";
 import { ApiIndisponivel } from "@/lib/api";
 import { listarParcelamentos } from "@/lib/dados";
 import { mesAtualRecife } from "@/lib/formatar";
@@ -17,16 +16,15 @@ const TITULO: Record<GrupoParcelamento, string> = {
 export function PaginaParcelamentos({ grupo }: { grupo: GrupoParcelamento }) {
   return (
     <>
-      <CabecalhoPagina
-        titulo={TITULO[grupo]}
-        descricao="Parcelamentos na Receita (Integra Contador). Os da PGFN não aparecem aqui."
-      />
-      <Cartao>
+      <h1 className="mb-4 text-xl font-bold tracking-tight text-(--color-titulo) sm:text-2xl">
+        {TITULO[grupo]}
+      </h1>
+      <Bloco>
         {/* Dados do banco a cada acesso: ficam dentro do Suspense (cacheComponents). */}
         <Suspense fallback={<Carregando />}>
           <ConteudoParcelamentos grupo={grupo} />
         </Suspense>
-      </Cartao>
+      </Bloco>
     </>
   );
 }

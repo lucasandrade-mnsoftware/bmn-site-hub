@@ -6,6 +6,7 @@ export * from "./dctfweb.ts";
 export * from "./envio-guia.ts";
 export * from "./feriados.ts";
 export * from "./filas.ts";
+export * from "./mei.ts";
 export * from "./moeda.ts";
 export * from "./parcelamento.ts";
 export * from "./pgfn.ts";

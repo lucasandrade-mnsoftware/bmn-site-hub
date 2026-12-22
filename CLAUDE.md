@@ -138,7 +138,8 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   campos reais diferem da documentação (`anocalendario`, `datahoraEmissaoDas`,
   `detalhamentoDas`).
 - Simples no painel: `/simples` (quadro clientes × meses) e `/simples/[cnpj]` (meses,
-  PDFs, calculadora). As rotas POST da API só chamam o Integra depois de conferir no
+  PDFs, calculadora; botão "Atualizar da Receita" = `POST /simples/:cnpj/atualizar { ano }`, mesma consulta do
+  `sync:simples`; `gravarSimples`/`operacoesParaLinhas` moram no `@zen/db`). As rotas POST da API só chamam o Integra depois de conferir no
   banco (cliente consultado, mês declarado, DAS do cliente). Estado do mês em
   `shared/src/simples.ts` (`estadoMesSimples`; prazo: dia 20 do mês seguinte ou o próximo dia
   útil, com feriados nacionais de `shared/src/feriados.ts`). Na página do cliente, a situação
@@ -151,6 +152,10 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   (Simples Nacional, MEI) e menu **Parcelamentos** (`/parcelamentos/simples` e `/parcelamentos/mei`, pelas
   modalidades: `grupoParcelamento` em `shared/src/parcelamento.ts`); `/mei` lista clientes de regime `mei`,
   `/mei/[cnpj]` gera o DAS (`POST /mei/:cnpj/das`, só para regime MEI) e mostra o histórico.
+  Meses pagos do MEI (o PGMEI não informa pagamento): tenta gerar o DAS de cada um dos 12 meses anteriores
+  (`consultarMesesMei`, 12 emissões cobradas): veio DAS = aberto; sem DAS com "não optante" = fora do SIMEI (não
+  aparece); sem DAS por outro motivo = pago (`situacaoMesMei`, shared). Grava em `mei_meses`; roda na cascata do cadastro
+  (cliente MEI) e no botão "Atualizar 12 meses" (`POST /mei/:cnpj/meses`); o painel do cliente usa nas barras.
 - **Tabela `guias`** (única para toda guia emitida; `registrarGuia`/`listarGuias` em `packages/db/src/guias.ts`):
   `tipo` das_simples | das_mei | parcelamento_simples | parcelamento_mei | dctfweb; `sistema` (modalidade) só em
   parcelamento, coerente com o tipo (check no banco); `origem` painel | envio. Registrada no DAS do Simples, no DAS-MEI,
@@ -299,8 +304,9 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   parcelamentos do MEI; se não for nenhum dos dois, `fora` (passa direto). Erro temporário interrompe a cascata.
   Risco aceito: ex-MEI que virou Simples não tem os parcelamentos antigos do MEI consultados. A API só publica:
   não tem o token. Fila com política `short` (um pedido esperando por CNPJ). Na ficha,
-  `/clientes/[cnpj]` mostra o status e o botão "Sincronizar com o Zen"
-  (`POST /clientes/:cnpj/sincronizar`, só Zen: Simples e parcelamentos são cobrados).
+  `/clientes/[cnpj]` mostra o status e o botão "Sincronizar" (`POST /clientes/:cnpj/sincronizar`, origem `botao`:
+  **completa**, Zen + Receita, como no cadastro). Ao abrir o cliente, pede sozinha (se a última tem mais de 6 h) com
+  `{ automatica: true }` → origem `abertura`, também **completa** (Zen + Receita, cobrada).
 - Envio mensal da guia de parcelamento (Simples/MEI) pelo WhatsApp: o worker agenda
   `agenda-envio-guias` todo dia às 8h (Recife); no dia `ENVIO_GUIAS_DIA` (1 a 28; sem ela ou inválida, 10)
   ou no próximo dia útil (`diaEnvioGuias`, `lerDiaEnvioGuias`) enfileira um `envio-guia` por parcelamento ativo de cliente ativo. Cada um

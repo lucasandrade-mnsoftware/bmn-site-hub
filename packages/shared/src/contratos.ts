@@ -438,7 +438,7 @@ export type ClienteCadastro = DadosCliente & {
 /** GET /clientes/:cnpj/sincronizacao: a última sincronização do cliente com o Zen. */
 export type SincronizacaoCliente = {
   id: number;
-  origem: "cadastro" | "botao";
+  origem: "cadastro" | "botao" | "abertura";
   status: "na_fila" | "rodando" | "ok" | "falhou";
   /** ISO com hora. */
   pedidoEm: string;
@@ -635,6 +635,19 @@ export type MeiDoCliente = {
   }[];
   /** ISO com hora: quando os débitos acima foram consultados; null = nenhum registrado. */
   dividasConsultadasEm: string | null;
+  /**
+   * Meses do DAS-MEI pela tentativa de gerar a guia (mais recentes primeiro). Os meses
+   * "não optante" não vêm (fora do SIMEI).
+   */
+  meses: {
+    /** AAAA-MM */
+    periodo: string;
+    situacao: "pago" | "aberto";
+    valor: number | null;
+    /** AAAA-MM-DD */
+    vencimento: string | null;
+    consultadoEm: string;
+  }[];
 };
 
 // ---------------------------------------------------------------------------
@@ -881,6 +894,13 @@ export type ParcelamentoPgfn = {
   natureza: NaturezaPgfn;
   observacao: string | null;
   ultimaEmissao: EmissaoPgfn | null;
+};
+
+/** GET /pgfn/parcelamentos/:id: o parcelamento (ativo ou não) e todas as guias pedidas. */
+export type DetalheParcelamentoPgfn = {
+  parcelamento: ParcelamentoPgfn & { ativo: boolean; criadoEm: string };
+  /** Da mais recente para a mais antiga. */
+  emissoes: EmissaoPgfn[];
 };
 
 /** POST /pgfn/parcelamentos */

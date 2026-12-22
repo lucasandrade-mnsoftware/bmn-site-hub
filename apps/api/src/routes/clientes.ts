@@ -205,8 +205,8 @@ export function rotasClientes(
     },
   );
 
-  // Botão "Sincronizar com o Zen" na ficha (reprocessar ou clientes antigos).
-  app.post<{ Params: { cnpj: string } }>(
+  // Botão "Sincronizar" (completa: Zen + Receita) ou { automatica: true } ao abrir o cliente (também completa).
+  app.post<{ Params: { cnpj: string }; Body: { automatica?: boolean } | undefined }>(
     "/clientes/:cnpj/sincronizar",
     { schema: { params: paramsCnpj } },
     async (req, res) => {
@@ -217,7 +217,16 @@ export function rotasClientes(
         return res.code(404).send({ erro: "Cliente não encontrado." });
       }
       try {
-        return res.code(202).send(await pedirSincronizacao(db, fila, cnpj, "botao"));
+        return res
+          .code(202)
+          .send(
+            await pedirSincronizacao(
+              db,
+              fila,
+              cnpj,
+              req.body?.automatica === true ? "abertura" : "botao",
+            ),
+          );
       } catch {
         return res.code(503).send({ erro: "Fila de sincronização indisponível agora." });
       }
