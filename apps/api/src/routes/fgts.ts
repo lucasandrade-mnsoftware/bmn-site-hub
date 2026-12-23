@@ -3,6 +3,7 @@ import { limparCnpj, validarCnpj } from "@zen/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
+  cancelarEmissaoFgts,
   clienteFgts,
   criarEmissao,
   emissaoEmAndamento,
@@ -69,6 +70,24 @@ export function rotasFgts(app: FastifyInstance, db: Db, fila?: FilaFgts) {
         return erro(res, 503, { erro: "Fila do worker indisponível agora." });
       }
       return res.code(202).send({ id: emissaoId });
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    "/fgts/emissoes/:id/cancelar",
+    {
+      schema: {
+        params: {
+          type: "object",
+          properties: { id: { type: "string", pattern: "^\\d{1,9}$" } },
+          required: ["id"],
+        },
+      },
+    },
+    async (req, res) => {
+      if (!(await cancelarEmissaoFgts(db, Number(req.params.id))))
+        return erro(res, 409, { erro: "Este pedido não está mais em andamento." });
+      return { ok: true };
     },
   );
 

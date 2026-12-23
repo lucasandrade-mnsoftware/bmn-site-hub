@@ -58,9 +58,7 @@ export async function listarFgts(db: Db): Promise<ClienteFgts[]> {
     const u = todas.find((e) => e.cliente === c.cnpj);
     return {
       ...c,
-      ultimaEmissao: u
-        ? { competencia: u.competencia, status: u.status, pedidoEm: u.pedidoEm }
-        : null,
+      ultimaEmissao: u ? (({ cliente: _, ...e }) => e)(u) : null,
     };
   });
 }
@@ -111,6 +109,16 @@ export async function criarEmissao(
     .returning({ id: fgtsEmissoes.id });
   if (!e) throw new Error("Falha ao criar o pedido de emissão.");
   return e.id;
+}
+
+/** Cancela um pedido na fila ou rodando (o worker vê e fecha o navegador do robô). */
+export async function cancelarEmissaoFgts(db: Db, id: number): Promise<boolean> {
+  const r = await db
+    .update(fgtsEmissoes)
+    .set({ status: "falhou", erro: "Cancelado no painel.", terminadoEm: new Date() })
+    .where(and(eq(fgtsEmissoes.id, id), inArray(fgtsEmissoes.status, ["na_fila", "rodando"])))
+    .returning({ id: fgtsEmissoes.id });
+  return r.length > 0;
 }
 
 export async function marcarEmissaoFalhou(db: Db, id: number, erro: string): Promise<void> {

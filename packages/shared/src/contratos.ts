@@ -805,7 +805,7 @@ export type ClienteFgts = {
   nome: string;
   ativo: boolean;
   temFuncionarios: boolean | null;
-  ultimaEmissao: Pick<EmissaoFgts, "competencia" | "status" | "pedidoEm"> | null;
+  ultimaEmissao: EmissaoFgts | null;
 };
 
 /** GET /fgts/:cnpj */

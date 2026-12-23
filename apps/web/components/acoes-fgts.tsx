@@ -24,7 +24,16 @@ function mesAnterior(): string {
  * Pede a emissão das guias do FGTS de uma competência. O robô roda no worker: o pedido
  * entra na fila e a página se atualiza sozinha enquanto houver emissão em andamento.
  */
-export function AcoesFgts({ cnpj, emAndamento }: { cnpj: string; emAndamento: boolean }) {
+export function AcoesFgts({
+  cnpj,
+  emAndamento,
+  emissaoAberta,
+}: {
+  cnpj: string;
+  emAndamento: boolean;
+  /** Pedido na fila ou rodando (para cancelar). */
+  emissaoAberta: number | null;
+}) {
   const router = useRouter();
   const [periodo, setPeriodo] = useState(mesAnterior);
   const [ate, setAte] = useState(mesAnterior);
@@ -38,6 +47,20 @@ export function AcoesFgts({ cnpj, emAndamento }: { cnpj: string; emAndamento: bo
     const t = setInterval(() => router.refresh(), 5_000);
     return () => clearInterval(t);
   }, [emAndamento, router]);
+
+  async function cancelar() {
+    if (!emissaoAberta || !confirm("Cancelar o pedido de guia em andamento?")) return;
+    const r = await fetch(`/painel-api/fgts/emissoes/${emissaoAberta}/cancelar`, {
+      method: "POST",
+    }).catch(() => null);
+    const d = r && !r.ok ? ((await r.json().catch(() => null)) as { erro?: string } | null) : null;
+    setMensagem(
+      r?.ok
+        ? { ok: true, texto: "Pedido cancelado." }
+        : { ok: false, texto: d?.erro ?? "Não foi possível cancelar." },
+    );
+    router.refresh();
+  }
 
   // Um pedido por competência; o que falhar fica listado e os outros seguem.
   async function emitir() {
@@ -112,6 +135,15 @@ export function AcoesFgts({ cnpj, emAndamento }: { cnpj: string; emAndamento: bo
               ? `Emitir guias de ${meses.length} competências`
               : "Emitir guias do FGTS"}
         </button>
+        {emissaoAberta !== null && (
+          <button
+            type="button"
+            onClick={cancelar}
+            className="rounded-full px-4 py-2 text-sm font-medium text-critico ring-1 ring-linha transition-colors hover:bg-papel"
+          >
+            Cancelar pedido
+          </button>
+        )}
       </div>
       <p className="text-xs text-suave">
         Não há API do FGTS Digital: um robô entra no portal com o certificado (do escritório, ou o

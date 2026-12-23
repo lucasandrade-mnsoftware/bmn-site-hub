@@ -53,6 +53,10 @@ async function clicarSeVisivel(escopo: Page | Locator, nome: RegExp): Promise<bo
  * Desafio do CAPTCHA aberto na tela: iframe do desafio visível e com tamanho. O iframe
  * invisível do hCaptcha que o gov.br sempre carrega não conta.
  */
+async function temCaptcha(page: Page): Promise<boolean> {
+  return telaTemCaptcha(await textoDaPagina(page)) || (await desafioCaptchaVisivel(page));
+}
+
 async function desafioCaptchaVisivel(page: Page): Promise<boolean> {
   const frames = page.locator(
     'iframe[src*="hcaptcha.com"][src*="challenge"], iframe[src*="recaptcha"][src*="bframe"], iframe[title*="desafio" i], iframe[title*="challenge" i]',
@@ -65,13 +69,27 @@ async function desafioCaptchaVisivel(page: Page): Promise<boolean> {
   return false;
 }
 
-export async function entrar(page: Page): Promise<void> {
+/**
+ * `esperaCaptchaMs` > 0 (janela visível na tela do servidor): no CAPTCHA, espera a pessoa
+ * resolver pelo painel em vez de desistir. 0 = headless, CAPTCHA vira LoginBloqueado.
+ */
+export async function entrar(page: Page, esperaCaptchaMs = 0): Promise<void> {
   await page.goto(URL_SERVICOS, { waitUntil: "domcontentloaded", timeout: ESPERA_LONGA });
   const trocar = page.getByRole("button", { name: /Trocar Perfil/i });
   if (await trocar.isVisible().catch(() => false)) return;
 
+  // Janela visível: quem entra é a pessoa (Entrar com gov.br → certificado → captcha); o robô
+  // não clica em nada no login, só espera o portal logado e continua.
+  if (esperaCaptchaMs > 0) {
+    console.log("[fgts] Esperando a pessoa entrar no gov.br pela tela.");
+    await trocar.waitFor({ state: "visible", timeout: esperaCaptchaMs }).catch(() => {
+      throw new LoginBloqueado("Ninguém entrou no gov.br a tempo (15 min).");
+    });
+    return;
+  }
+
   for (let passo = 0; passo < 4; passo++) {
-    if (telaTemCaptcha(await textoDaPagina(page)) || (await desafioCaptchaVisivel(page))) {
+    if (await temCaptcha(page)) {
       throw new LoginBloqueado("O gov.br pediu CAPTCHA: login não automatizado.");
     }
     // Tela inicial do portal: "Entrar com GOV.BR" leva ao login do gov.br.

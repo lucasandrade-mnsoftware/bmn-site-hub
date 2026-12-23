@@ -52,6 +52,8 @@ export type DependenciasFgts = {
   log?: (mensagem: string) => void;
   /** Para testes: abre o navegador. Padrão: Chromium headless. */
   abrirNavegador?: () => Promise<Browser>;
+  /** Janela visível (tela do servidor): tempo para a pessoa resolver o CAPTCHA. 0 = desiste. */
+  esperaCaptchaMs?: number;
 };
 
 const pausa = (min: number, max: number) =>
@@ -141,6 +143,8 @@ async function abrirContexto(
       clientCertificates: [pronto.playwright],
       acceptDownloads: true,
       locale: "pt-BR",
+      // Cabe na tela virtual do servidor (1366×768) quando a janela é visível.
+      viewport: { width: 1366, height: 680 },
     });
     return { contexto };
   } catch (e) {
@@ -246,7 +250,7 @@ async function viaEcnpj(
   }
   const page = await aberto.contexto.newPage();
   try {
-    await entrar(page);
+    await entrar(page, deps.esperaCaptchaMs);
     return await emitirNaPagina(deps, page, cnpj, razaoSocial, competencia, "ECNPJ");
   } catch (e) {
     return [await linhaDeErro(deps, page, cnpj, razaoSocial, competencia, "ECNPJ", e)];
@@ -305,7 +309,7 @@ export async function emitirGuiasFgts(
       const page = await aberto.contexto.newPage();
       escritorio = { contexto: aberto.contexto, page };
       try {
-        await entrar(page);
+        await entrar(page, deps.esperaCaptchaMs);
       } catch (e) {
         const l = await linhaDeErro(deps, page, "escritorio", null, competencia, "PROCURACAO", e);
         falhaEscritorio = { status: l.status, detalhe: `Login do escritório: ${l.detalhe ?? ""}` };
@@ -353,7 +357,7 @@ export async function emitirGuiasFgts(
             deps.log?.(
               `[fgts] ${rotuloCnpj(cnpj)}: sessão caiu, entrando de novo (${tentativa}/2).`,
             );
-            await entrar(escritorio.page);
+            await entrar(escritorio.page, deps.esperaCaptchaMs);
             continue;
           }
           if (e instanceof SemProcuracao) {

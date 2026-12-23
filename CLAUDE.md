@@ -132,7 +132,8 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   digitado como confirmação, `ClienteIntegra.transmitirDctfweb`, sem nova tentativa).
 - Recusa da Receita sai como **422**, não 502 (`responderErroIntegra`).
 - FGTS Digital e PGFN não têm API: robôs Playwright no worker. **Nunca** contornar ou resolver
-  captcha por serviço; captcha = a pessoa resolve (PGFN) ou `LOGIN BLOQUEADO` (FGTS).
+  captcha por serviço; captcha = a pessoa resolve pela tela do servidor (PGFN; FGTS com `PGFN_TELA_WS`, espera 15 min) ou
+  `LOGIN BLOQUEADO` (FGTS headless, sem a tela).
 - Envio de guias pelo WhatsApp (Digisac): **padrão é ensaio** (tudo para `ENVIO_NUMERO_ENSAIO`);
   só `ENVIO_GUIAS_MODO=real` manda aos clientes.
 - Painel: cor nova usa os tokens do tema (`apps/web/lib/tema.ts`), nunca `bg-white`/hex soltos.

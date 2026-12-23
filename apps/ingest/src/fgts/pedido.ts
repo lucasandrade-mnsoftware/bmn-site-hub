@@ -6,7 +6,8 @@
 import { type Db, fgtsEmissoes } from "@zen/db";
 import { mascararDocumentos } from "@zen/dfe-client";
 import type { LinhaFgts, PedidoFgts } from "@zen/shared";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { type Browser, chromium } from "playwright";
 import type { DependenciasFgts } from "./emitir.ts";
 import type { LinhaGuiaFgts } from "./leitura.ts";
 
@@ -38,18 +39,43 @@ export async function processarPedidoFgts(
   ) => Promise<LinhaGuiaFgts[]>,
 ): Promise<LinhaFgts[]> {
   const db: Db = deps.db;
-  await db
+  // Cancelado na fila: nem abre o navegador.
+  const iniciado = await db
     .update(fgtsEmissoes)
     .set({ status: "rodando", erro: null })
-    .where(eq(fgtsEmissoes.id, pedido.emissaoId));
+    .where(and(eq(fgtsEmissoes.id, pedido.emissaoId), eq(fgtsEmissoes.status, "na_fila")))
+    .returning({ id: fgtsEmissoes.id });
+  if (iniciado.length === 0) return [];
+  const aindaRodando = and(
+    eq(fgtsEmissoes.id, pedido.emissaoId),
+    eq(fgtsEmissoes.status, "rodando"),
+  );
+  // Cancelado no painel enquanto roda: fecha o navegador e o robô para.
+  let navegador: Browser | undefined;
+  const vigia = setInterval(async () => {
+    const [l] = await db
+      .select({ status: fgtsEmissoes.status })
+      .from(fgtsEmissoes)
+      .where(eq(fgtsEmissoes.id, pedido.emissaoId))
+      .catch(() => []);
+    if (l && l.status !== "rodando") await navegador?.close().catch(() => {});
+  }, 3_000);
+  const abrir = deps.abrirNavegador ?? (() => chromium.launch({ headless: true }));
+  const depsVigiadas: DependenciasFgts = {
+    ...deps,
+    abrirNavegador: async () => {
+      navegador = await abrir();
+      return navegador;
+    },
+  };
   try {
     const linhas = (
-      await emitir(deps, [pedido.cnpj], periodoParaCompetencia(pedido.competencia))
+      await emitir(depsVigiadas, [pedido.cnpj], periodoParaCompetencia(pedido.competencia))
     ).map(paraLinhaFgts);
     await db
       .update(fgtsEmissoes)
       .set({ status: "ok", linhas, terminadoEm: new Date() })
-      .where(eq(fgtsEmissoes.id, pedido.emissaoId));
+      .where(aindaRodando);
     return linhas;
   } catch (e) {
     await db
@@ -59,7 +85,9 @@ export async function processarPedidoFgts(
         erro: mascararDocumentos((e as Error).message).slice(0, 500),
         terminadoEm: new Date(),
       })
-      .where(eq(fgtsEmissoes.id, pedido.emissaoId));
+      .where(aindaRodando);
     throw e;
+  } finally {
+    clearInterval(vigia);
   }
 }

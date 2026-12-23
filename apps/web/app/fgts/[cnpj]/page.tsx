@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { AcoesFgts } from "@/components/acoes-fgts";
 import { SeloEmissaoFgts, SeloLinhaFgts } from "@/components/selos-fgts";
+import { TelaSispar } from "@/components/tela-sispar";
 import { CabecalhoPagina, Cartao } from "@/components/ui";
 import { ApiIndisponivel } from "@/lib/api";
 import { obterFgts } from "@/lib/dados";
@@ -58,6 +59,7 @@ async function Conteudo({ params }: Pick<Props, "params">) {
     );
   }
   const { d } = resultado;
+  const rodando = d.emissoes.find((e) => e.status === "rodando");
   const emAndamento = d.emissoes.some((e) => e.status === "na_fila" || e.status === "rodando");
   return (
     <>
@@ -71,7 +73,22 @@ async function Conteudo({ params }: Pick<Props, "params">) {
         }
       />
       <Cartao className="mb-6" titulo="Emitir guias">
-        <AcoesFgts cnpj={d.cnpj} emAndamento={emAndamento} />
+        <AcoesFgts
+          cnpj={d.cnpj}
+          emAndamento={emAndamento}
+          emissaoAberta={
+            d.emissoes.find((e) => e.status === "na_fila" || e.status === "rodando")?.id ?? null
+          }
+        />
+        {/* Robô na tela do servidor: a pessoa passa pelo gov.br (CAPTCHA) e ele continua. */}
+        {process.env.PGFN_TELA_URL && rodando && (
+          <TelaSispar
+            cancelarEm={`/painel-api/fgts/emissoes/${rodando.id}/cancelar`}
+            url={process.env.PGFN_TELA_URL}
+            titulo="FGTS Digital · guias"
+            dica="Se o gov.br pedir o captcha, resolva; o robô entra, emite e salva sozinho. Fecha quando terminar."
+          />
+        )}
       </Cartao>
 
       {/* Lado a lado em telas largas: emissões à esquerda, guias para baixar à direita. */}

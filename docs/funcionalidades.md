@@ -90,7 +90,7 @@ curto; as regras que não podem ser quebradas continuam lá.
   LOGIN BLOQUEADO | ERRO). Login gov.br pelo `.pfx` no contexto (`clientCertificates`, origem
   `certificado.sso.acesso.gov.br`; PFX antigo RC2/3DES vira PEM em memória com node-forge, `prepararCertificado`).
   Certificado do escritório primeiro (Trocar Perfil → Procurador); se a troca falhar, o e-CNPJ da empresa em contexto
-  separado. Só role/label/texto (ids mudam). CAPTCHA = LOGIN BLOQUEADO (não contorna). SEM DEBITO só com a frase
+  separado. Só role/label/texto (ids mudam). CAPTCHA = LOGIN BLOQUEADO (não contorna), exceto com `PGFN_TELA_WS`: janela visível na tela do servidor, modal do noVNC em `/fgts/[cnpj]` enquanto `rodando`, e o robô espera até 15 min a pessoa resolver. SEM DEBITO só com a frase
   explícita; sessão que cai loga de novo (até 2x). Guia já registrada em `guias` (tipo `fgts`, `detalhe.tipoGuia`, mesmo
   vencimento) não é reemitida. PDF por download, aba (http/blob) ou embutido (`emitirBloco`, validado com `%PDF`;
   simulado localmente nos três casos). Erro: screenshot + HTML em `fgts-guias/evidencias` (fora do git, dados de

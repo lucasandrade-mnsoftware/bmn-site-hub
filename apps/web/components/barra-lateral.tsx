@@ -45,7 +45,7 @@ const ITENS: (ItemLink | Grupo)[] = [
       { href: "/simples", rotulo: "Simples Nacional" },
       { href: "/mei", rotulo: "MEI" },
       { href: "/dctfweb", rotulo: "DCTFWeb" },
-      { href: "/fgts", rotulo: "FGTS" },
+      // FGTS escondido do menu até o login no gov.br funcionar (a página /fgts continua no ar).
     ],
   },
   {

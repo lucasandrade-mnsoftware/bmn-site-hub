@@ -231,11 +231,38 @@ if (cnd) {
 const configDoCofreFgts = configCofre(process.env);
 // Navegador: serviço próprio no Easypanel (imagem do Playwright, mesma versão, run-server),
 // em PLAYWRIGHT_WS (ws://bmn-dashboard_navegador:3000/). Sem ela, abre o Chromium local.
-const { PLAYWRIGHT_WS } = process.env;
-const abrirNavegadorFgts = PLAYWRIGHT_WS ? () => chromium.connect(PLAYWRIGHT_WS) : undefined;
+// Com a tela do servidor (PGFN_TELA_WS), a janela é visível: no CAPTCHA do gov.br a pessoa
+// resolve pelo painel (modal) e o robô continua.
+const { PLAYWRIGHT_WS, PGFN_TELA_WS } = process.env;
+const abrirNavegadorFgts = PGFN_TELA_WS
+  ? () =>
+      chromium.connect(PGFN_TELA_WS, {
+        headers: {
+          "x-playwright-launch-options": JSON.stringify({
+            headless: false,
+            args: ["--window-position=0,0", "--window-size=1366,768"],
+          }),
+        },
+      })
+  : PLAYWRIGHT_WS
+    ? () => chromium.connect(PLAYWRIGHT_WS)
+    : undefined;
+const esperaCaptchaFgts = PGFN_TELA_WS ? 15 * 60_000 : 0;
 console.log(
-  `[fgts] Navegador do robô: ${PLAYWRIGHT_WS ? "serviço remoto (PLAYWRIGHT_WS)" : "Chromium local"}.`,
+  `[fgts] Navegador do robô: ${PGFN_TELA_WS ? "tela do servidor (CAPTCHA pela pessoa)" : PLAYWRIGHT_WS ? "serviço remoto (PLAYWRIGHT_WS)" : "Chromium local"}.`,
 );
+// Worker reiniciou no meio de uma emissão: o robô morreu junto; libera para pedir de novo.
+const fgtsPresos = await db
+  .update(fgtsEmissoes)
+  .set({
+    status: "falhou",
+    erro: "O worker reiniciou durante a emissão. Peça de novo.",
+    terminadoEm: new Date(),
+  })
+  .where(eq(fgtsEmissoes.status, "rodando"))
+  .returning({ id: fgtsEmissoes.id });
+if (fgtsPresos.length)
+  console.log(`[fgts] ${fgtsPresos.length} pedido(s) presos marcados como falhos.`);
 if (!(await boss.getQueue(FILA_FGTS))) {
   await boss.createQueue(FILA_FGTS, { policy: "short", retryLimit: 0 });
 }
@@ -254,6 +281,7 @@ await boss.work<PedidoFgts>(FILA_FGTS, { batchSize: 1 }, async (jobs) => {
         cofre: criarCofreInfisical(configDoCofreFgts),
         evidencias: join(tmpdir(), "fgts-evidencias"),
         abrirNavegador: abrirNavegadorFgts,
+        esperaCaptchaMs: esperaCaptchaFgts,
         log: (m) => console.log(m),
       },
       job.data,
