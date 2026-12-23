@@ -121,12 +121,6 @@ export const IconeChevron = (p: Props) => (
   </Icone>
 );
 
-export const IconeSeta = (p: Props) => (
-  <Icone {...p}>
-    <path d="M5 12h14M13 6l6 6-6 6" />
-  </Icone>
-);
-
 export const IconeEntrada = (p: Props) => (
   <Icone {...p}>
     <path d="M12 4v12M6 10l6 6 6-6M5 20h14" />

@@ -12,8 +12,8 @@ import {
   textoTemCnpj,
 } from "./leitura.ts";
 
-export const URL_SERVICOS = "https://fgtsdigital.sistema.gov.br/portal/servicos";
-export const URL_EMISSAO_RAPIDA =
+const URL_SERVICOS = "https://fgtsdigital.sistema.gov.br/portal/servicos";
+const URL_EMISSAO_RAPIDA =
   "https://fgtsdigital.sistema.gov.br/cobranca/#/gestao-guias/emissao-guia-rapida";
 
 const ESPERA_CURTA = 15_000;
@@ -25,7 +25,7 @@ export class SemProcuracao extends Error {}
 export class TelaInesperada extends Error {}
 
 /** Voltou para o login do gov.br no meio do caminho = sessão caiu. */
-export function conferirSessao(page: Page): void {
+function conferirSessao(page: Page): void {
   if (/sso\.acesso\.gov\.br/.test(page.url())) throw new SessaoCaiu("A sessão do gov.br caiu.");
 }
 

@@ -66,7 +66,7 @@ const temporario = (e: unknown) => e instanceof DfeError && e.temporario;
 const mensagem = (e: unknown) => mascararDocumentos((e as Error).message).slice(0, 200);
 
 /** Meses de histórico trazidos no cadastro de um cliente novo (Simples e DCTFWeb). */
-export const MESES_RETROATIVOS = 12;
+const MESES_RETROATIVOS = 12;
 
 /**
  * Anos do PGDAS-D que cobrem os últimos 12 meses: o atual e o anterior (uma consulta por
@@ -78,7 +78,7 @@ export function anosSimples(hoje: string): number[] {
 }
 
 /** Anos da dívida ativa do MEI: os últimos 5, do atual para trás (uma consulta por ano). */
-export const ANOS_DIVIDA_MEI = 5;
+const ANOS_DIVIDA_MEI = 5;
 export function anosDividaMei(hoje: string): number[] {
   const ano = Number(hoje.slice(0, 4));
   return Array.from({ length: ANOS_DIVIDA_MEI }, (_, i) => ano - i);
@@ -119,7 +119,7 @@ export async function sincronizarSimplesCliente(
 }
 
 /** Dívida ativa do MEI dos anos; grava só o que veio (anos recusados ficam como estavam). */
-export async function sincronizarDividaMeiCliente(
+async function sincronizarDividaMeiCliente(
   db: Db,
   integra: ClienteIntegra,
   cnpj: string,
@@ -145,7 +145,7 @@ export async function sincronizarDividaMeiCliente(
 }
 
 /** Parcelamentos de um grupo (as 4 modalidades do Simples ou as 4 do MEI). */
-export async function sincronizarParcelamentosCliente(
+async function sincronizarParcelamentosCliente(
   db: Db,
   integra: ClienteIntegra,
   cnpj: string,

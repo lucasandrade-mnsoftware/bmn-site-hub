@@ -71,7 +71,7 @@ function estadoPelaBarra(s: Segmentos): EstadoProcesso {
 }
 
 /** Os 12 meses fechados até o mês anterior a hoje (AAAA-MM), do mais antigo ao mais recente. */
-export function ultimos12Meses(hoje: string): string[] {
+function ultimos12Meses(hoje: string): string[] {
   const meses: string[] = [];
   let m = mesAnteriorSimples(hoje.slice(0, 7));
   for (let i = 0; i < 12; i++) {

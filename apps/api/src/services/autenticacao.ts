@@ -7,7 +7,7 @@ import { type Db, sessoes, usuarios } from "@zen/db";
 import { and, eq, gt, lt, ne } from "drizzle-orm";
 import { conferirSenha, gerarHashSenha } from "./senha.ts";
 
-export const DURACAO_SESSAO_MS = 12 * 60 * 60 * 1000;
+const DURACAO_SESSAO_MS = 12 * 60 * 60 * 1000;
 
 export type UsuarioLogado = { id: number; email: string; nome: string; admin: boolean };
 

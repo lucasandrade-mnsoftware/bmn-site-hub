@@ -32,7 +32,7 @@ export const URL_INTEGRA: Record<AmbienteIntegra, string> = {
   trial: "https://gateway.apiserpro.serpro.gov.br/integra-contador-trial/v1",
 };
 
-export const URL_AUTENTICACAO_INTEGRA = "https://autenticacao.sapi.serpro.gov.br/authenticate";
+const URL_AUTENTICACAO_INTEGRA = "https://autenticacao.sapi.serpro.gov.br/authenticate";
 
 /** Token da demonstração, publicado na própria documentação. Não serve em produção. */
 export const TOKEN_TRIAL_INTEGRA = "06aef429-a981-3ec5-a1f8-71d38d86481e";

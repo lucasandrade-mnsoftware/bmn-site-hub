@@ -35,7 +35,7 @@ export function papelDoCliente(consultado: string, n: Nfse): { cliente: string; 
   throw new Error("o documento consultado não aparece entre prestador, tomador e intermediário");
 }
 
-export function nfseParaLinha(consultado: string, nsu: number, xml: string, n: Nfse): NovaNfse {
+function nfseParaLinha(consultado: string, nsu: number, xml: string, n: Nfse): NovaNfse {
   const { cliente, papel } = papelDoCliente(consultado, n);
   return {
     cliente,
@@ -73,7 +73,7 @@ export function nfseParaLinha(consultado: string, nsu: number, xml: string, n: N
   };
 }
 
-export function eventoParaLinha(nsu: number, xml: string, e: EventoNfse): NovoNfseEvento {
+function eventoParaLinha(nsu: number, xml: string, e: EventoNfse): NovoNfseEvento {
   return {
     chave: e.chave,
     tipo: e.tipo,

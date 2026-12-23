@@ -21,7 +21,7 @@ export type ConfigDigisac = {
   timeoutMs?: number;
 };
 
-export class DigisacError extends Error {}
+class DigisacError extends Error {}
 
 export function criarDigisac(config: ConfigDigisac): CanalEnvio {
   const base = config.url.replace(/\/+$/, "");

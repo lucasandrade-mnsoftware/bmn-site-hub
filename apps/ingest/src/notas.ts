@@ -6,7 +6,7 @@ import type { NovaNfseZen, NovoDocumentoFiscal } from "@zen/db";
 import type { Cte, Nfce, Nfe, NfseZen } from "@zen/zen-client";
 
 /** Modelos de `documentos_fiscais`. */
-export type Modelo = "nfe" | "nfce" | "cte";
+type Modelo = "nfe" | "nfce" | "cte";
 /** O que o sync:notas sabe buscar. */
 export const MODELOS = ["nfe", "nfce", "cte", "nfse"] as const;
 export type ModeloSync = (typeof MODELOS)[number];

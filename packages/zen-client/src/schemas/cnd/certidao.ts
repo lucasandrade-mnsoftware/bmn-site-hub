@@ -54,4 +54,3 @@ export const paginaCertidoesSchema = z
   .transform((p) => ({ totalPaginas: p.pages, certidoes: p.certificates }));
 
 export type Certidao = z.output<typeof certidaoSchema>;
-export type PaginaCertidoes = z.output<typeof paginaCertidoesSchema>;

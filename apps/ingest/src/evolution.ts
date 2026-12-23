@@ -17,9 +17,6 @@ export type ConfigEvolution = {
   timeoutMs?: number;
 };
 
-/** Nome antigo, mantido para quem importa. */
-export type Evolution = CanalEnvio;
-
 export class EvolutionError extends Error {}
 
 /** Canal que manda o PDF + texto pelo WhatsApp (Evolution ou Digisac). */

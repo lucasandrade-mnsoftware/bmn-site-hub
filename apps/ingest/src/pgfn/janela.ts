@@ -37,7 +37,7 @@ import { eq } from "drizzle-orm";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright";
 import type { CanalEnvio } from "../evolution.ts";
 
-export const URL_SISPAR =
+const URL_SISPAR =
   "https://sisparnet.pgfn.fazenda.gov.br/sisparInternet/internet/darf/consultaParcelamentoDarfInternet.xhtml";
 /** Quanto a janela espera a pessoa (captcha) e a guia sair. */
 const ESPERA_PESSOA = 15 * 60_000;

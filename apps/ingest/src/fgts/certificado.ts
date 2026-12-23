@@ -8,9 +8,9 @@ import { createSecureContext, TLSSocket } from "node:tls";
 import forge from "node-forge";
 
 /** Onde o gov.br pede o certificado do cliente (TLS mútuo). */
-export const ORIGEM_CERTIFICADO_GOVBR = "https://certificado.sso.acesso.gov.br";
+const ORIGEM_CERTIFICADO_GOVBR = "https://certificado.sso.acesso.gov.br";
 
-export type CertificadoPlaywright =
+type CertificadoPlaywright =
   | { origin: string; pfx: Buffer; passphrase: string }
   | { origin: string; cert: Buffer; key: Buffer };
 

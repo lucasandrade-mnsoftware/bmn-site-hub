@@ -1,6 +1,6 @@
 import type { CertificadoResumo } from "@/lib/tipos";
 
-export const dataBr = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
+const dataBr = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 
 function diasAte(data: string): number {
   return Math.ceil((Date.parse(`${data}T23:59:59`) - Date.now()) / 86_400_000);

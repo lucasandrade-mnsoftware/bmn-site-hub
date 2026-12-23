@@ -258,7 +258,7 @@ const paraRegra = (s: ServicoCatalogo) => ({
  * Conclui as tarefas abertas da competência cuja baixa automática já aconteceu na Receita
  * (dados do sync:simples). Devolve quantas foram concluídas.
  */
-export async function aplicarBaixasAutomaticas(db: Db, competencia: string): Promise<number> {
+async function aplicarBaixasAutomaticas(db: Db, competencia: string): Promise<number> {
   const abertas = await db
     .select({ id: tarefas.id, cliente: tarefas.cliente, baixa: servicos.baixaAutomatica })
     .from(tarefas)

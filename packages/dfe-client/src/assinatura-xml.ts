@@ -7,7 +7,7 @@ import forge from "node-forge";
 import { SignedXml } from "xml-crypto";
 
 /** Chave privada (PEM) e certificado (base64 DER) de um .pfx/.p12. */
-export function lerPfx(pfx: Buffer, senha: string): { chave: string; certificado: string } {
+function lerPfx(pfx: Buffer, senha: string): { chave: string; certificado: string } {
   const p12 = forge.pkcs12.pkcs12FromAsn1(
     forge.asn1.fromDer(forge.util.createBuffer(pfx.toString("binary"))),
     senha,

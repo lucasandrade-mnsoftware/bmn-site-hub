@@ -56,7 +56,7 @@ export function documento(valor: string): string {
 }
 
 /** "2026-11-14T08:30:00-03:00" → "14/11/2026 às 08:30" (horário como veio, sem converter fuso). */
-export function dataHora(isoComHora: string): string {
+function dataHora(isoComHora: string): string {
   return `${data(isoComHora)} às ${isoComHora.slice(11, 16)}`;
 }
 

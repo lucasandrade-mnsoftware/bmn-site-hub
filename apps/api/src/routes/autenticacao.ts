@@ -20,7 +20,7 @@ declare module "fastify" {
 const ABERTAS = new Set(["/saude", "/auth/entrar"]);
 
 /** Token do cabeçalho Authorization, se houver. */
-export function tokenDe(req: FastifyRequest): string | null {
+function tokenDe(req: FastifyRequest): string | null {
   const h = req.headers.authorization;
   return h?.startsWith("Bearer ") ? h.slice(7).trim() || null : null;
 }

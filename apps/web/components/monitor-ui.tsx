@@ -13,14 +13,14 @@ export const COR_ESTADO: Record<EstadoProcesso, string> = {
   sem_dados: "#7b8ea0",
 };
 
-export const ROTULO_ESTADO: Record<EstadoProcesso, string> = {
+const ROTULO_ESTADO: Record<EstadoProcesso, string> = {
   em_dia: "Em dia",
   pendente: "Pendentes",
   atencao: "Atenção",
   sem_dados: "Sem dados",
 };
 
-export const DICA_ESTADO: Record<EstadoProcesso, string> = {
+const DICA_ESTADO: Record<EstadoProcesso, string> = {
   em_dia: "Nada vencido nem pendente.",
   pendente: "Dentro do prazo ou aguardando consulta.",
   atencao: "Vencido, sem declaração, em malha ou com débito.",
