@@ -171,6 +171,11 @@ async function emitirLinhaDoMes(
     p.evaluate(() => {
       const linhas: { prestacao: string; vencimento: string; saldo: string; emissao: string }[] =
         [];
+      // Saldo pela coluna "Valor Sd. Devedor" do cabeçalho da própria tabela; sem ele, a 3ª.
+      const colunaSaldo = (tr: Element) =>
+        Array.from(tr.closest("table")?.querySelectorAll("th") ?? []).findIndex((th) =>
+          /Sd\.? ?Devedor/i.test(th.textContent ?? ""),
+        );
       for (const tr of Array.from(document.querySelectorAll("tr"))) {
         const tds = Array.from(tr.children).filter((c) => c.tagName === "TD");
         if (tds.length < 6) continue;
@@ -183,7 +188,12 @@ async function emitirLinhaDoMes(
           )
           .join(" ")
           .toLowerCase();
-        linhas.push({ prestacao: texto[0] ?? "", vencimento, saldo: texto[2] ?? "", emissao });
+        linhas.push({
+          prestacao: texto[0] ?? "",
+          vencimento,
+          saldo: texto[colunaSaldo(tr) >= 0 ? colunaSaldo(tr) : 2] ?? "",
+          emissao,
+        });
       }
       return linhas;
     });
@@ -259,18 +269,22 @@ async function emitirLinhaDoMes(
   const tabela = await lerTabela().catch(() => []);
   const analise = analisarPrestacoesPgfn(
     tabela.map((l) => {
-      const saldo = lerValorSispar(l.saldo) ?? 0;
-      const icone = /impr|print|alert|aviso|warn|triang/.test(l.emissao);
+      // Saldo que não se lê NUNCA conta como pago (antes virava 0,00 = pago).
+      const saldo = lerValorSispar(l.saldo);
       return {
         prestacao: l.prestacao,
         vencimento: l.vencimento,
-        saldo,
-        paga: saldo === 0 || (!icone && /check|ok|pag|confirm|tick/.test(l.emissao)),
+        saldo: saldo ?? 0,
+        // Só o saldo 0,00 lido diz que está paga (o ícone acertava "ok"/"pag" em tudo).
+        paga: saldo === 0,
       };
     }),
     `${aaaa}-${mm}`,
   );
   aoAnalisar(analise);
+  log(
+    `tabela: ${tabela.length} prestação(ões); saldos lidos ${tabela.filter((l) => lerValorSispar(l.saldo) !== null).length}`,
+  );
 
   // O que emitir: a do mês (se não paga) e, se pedido, cada parcela em atraso.
   const alvos: { competencia: string; fim: string }[] = [];
@@ -584,6 +598,9 @@ export async function processarPedidoPgfn(
       contexto = await navegador.newContext({
         acceptDownloads: true,
         viewport: { width: 1366, height: 680 },
+        // O SISPAR formata números pelo idioma do navegador: em inglês, "24,623.80" não se lê.
+        locale: "pt-BR",
+        timezoneId: "America/Recife",
       });
     } else {
       contexto = await chromium.launchPersistentContext(config.perfil, {

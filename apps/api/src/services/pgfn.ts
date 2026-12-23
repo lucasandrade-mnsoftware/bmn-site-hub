@@ -230,15 +230,14 @@ export async function planoPgfnDoMes(
   let pulados = 0;
   for (const { id } of ativos) {
     const doParc = emissoes.filter((e) => e.parcelamento === id);
+    // Só a guia mais recente do mês decide (as antigas podem ser testes ou leituras erradas).
+    const ultima = doParc.find((e) => e.status === "ok");
     if (doParc.some((e) => e.status === "na_fila" || e.status === "rodando")) pulados++;
-    else if (doParc.some((e) => e.enviadaCliente)) pulados++;
-    // Mês já pago no SISPAR: não emite nem envia.
-    else if (doParc.some((e) => e.status === "ok" && e.situacao === "mes_pago")) pulados++;
-    else {
-      const gerada = doParc.find((e) => e.status === "ok" && e.arquivo);
-      if (gerada) aEnviar.push(gerada.id);
-      else aGerar.push(id);
-    }
+    else if (!ultima) aGerar.push(id);
+    // Mês já pago no SISPAR, ou guia já enviada: nada a fazer.
+    else if (ultima.situacao === "mes_pago" || ultima.enviadaCliente) pulados++;
+    else if (ultima.arquivo) aEnviar.push(ultima.id);
+    else aGerar.push(id);
   }
   return { aGerar, aEnviar, pulados };
 }

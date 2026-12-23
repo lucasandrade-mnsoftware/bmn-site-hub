@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 /**
  * A tela virtual do robô (noVNC) por cima da página: a pessoa marca o captcha do SISPAR
@@ -9,38 +10,49 @@ import { useState } from "react";
  * de uso único quando houver mais gente usando.
  */
 export function TelaSispar({ url }: { url: string }) {
-  const [aberta, setAberta] = useState(false);
+  const router = useRouter();
+  // Abre sozinha assim que o robô abre a janela (pedido "rodando"); fechada, some até recarregar.
+  const [aberta, setAberta] = useState(true);
+  // Aberta: atualiza a página; quando o robô termina, o pedido deixa de estar "rodando",
+  // este componente sai da tela e o modal fecha sozinho.
+  useEffect(() => {
+    if (!aberta) return;
+    const t = setInterval(() => router.refresh(), 3_000);
+    return () => clearInterval(t);
+  }, [aberta, router]);
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setAberta(true)}
-        className="rounded-lg bg-turquesa px-3 py-1.5 text-xs font-semibold text-white hover:bg-oceano-claro"
-      >
-        Abrir tela do SISPAR
-      </button>
       {aberta && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Tela do SISPAR"
-          className="fixed inset-0 z-50 flex flex-col bg-black/70 p-3 sm:p-6"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
         >
-          <div className="mb-2 flex items-center justify-between gap-3 text-sm text-white">
-            <span>Marque o captcha; o robô consulta, emite e salva sozinho.</span>
-            <button
-              type="button"
-              onClick={() => setAberta(false)}
-              className="rounded-lg bg-white/15 px-3 py-1.5 font-medium hover:bg-white/25"
-            >
-              Fechar
-            </button>
+          {/* Cartão no tamanho da tela virtual (1366×768), menor que a página. */}
+          <div className="flex w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-(--color-superficie) shadow-2xl ring-1 ring-linha">
+            <div className="flex items-center justify-between gap-3 border-b border-linha px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-tinta">SISPAR · guia da PGFN</p>
+                <p className="text-xs text-suave">
+                  Marque o captcha; o robô consulta, emite e salva sozinho. Fecha quando terminar.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAberta(false)}
+                aria-label="Fechar"
+                className="grid size-8 shrink-0 place-items-center rounded-lg text-suave ring-1 ring-linha transition-colors hover:text-tinta"
+              >
+                ✕
+              </button>
+            </div>
+            <iframe
+              src={url}
+              title="Tela do SISPAR"
+              className="aspect-[1366/768] w-full bg-black"
+            />
           </div>
-          <iframe
-            src={url}
-            title="Tela do SISPAR"
-            className="min-h-0 w-full flex-1 rounded-xl bg-black"
-          />
         </div>
       )}
     </>

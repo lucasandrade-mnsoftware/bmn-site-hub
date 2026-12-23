@@ -260,6 +260,7 @@ export function ParcelamentosPgfn({
                 <th className="px-3 py-2 font-medium">Cliente</th>
                 <th className="px-3 py-2 font-medium">Parcelamento</th>
                 <th className="px-3 py-2 font-medium">Última guia</th>
+                <th className="px-3 py-2 text-center font-medium">Paga</th>
                 <th className="px-3 py-2 text-center font-medium">Enviada</th>
                 <th className="px-5 py-2 text-right font-medium sm:px-6">Ações</th>
               </tr>
@@ -422,6 +423,20 @@ function Linha({
           >
             Cancelar pedido
           </button>
+        )}
+      </td>
+      <td className="px-3 py-2.5 text-center">
+        {/* Pela última leitura do SISPAR (a prestação do mês da guia). */}
+        {e?.situacao === "mes_pago" ? (
+          <span className="rounded-full bg-ok-suave px-2 py-0.5 text-xs font-semibold text-ok">
+            Sim
+          </span>
+        ) : e?.situacao ? (
+          <span className="rounded-full bg-critico-suave px-2 py-0.5 text-xs font-semibold text-critico">
+            Não
+          </span>
+        ) : (
+          <span className="text-apagado">—</span>
         )}
       </td>
       <td className="px-3 py-2.5 text-center">

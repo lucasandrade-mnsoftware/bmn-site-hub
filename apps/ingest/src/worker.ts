@@ -198,14 +198,15 @@ if (process.env.PGFN_ROBO_LOCAL === "1" || process.env.PGFN_TELA_WS) {
   // ENVIO_GUIAS_MODO=real manda ao "WhatsApp para envio" de cada cliente.
   const canalPgfn = configurarCanal(process.env);
   const modoPgfn = configurarModo(process.env);
+  // Envio das guias da PGFN pelo WhatsApp: DESLIGADO por padrão; liga com PGFN_ENVIO=1.
   const envioPgfn =
-    canalPgfn.ok && modoPgfn.ok
+    process.env.PGFN_ENVIO === "1" && canalPgfn.ok && modoPgfn.ok
       ? { canal: canalPgfn.envio, modo: modoPgfn.modo, numeroTeste: modoPgfn.numeroEnsaio }
       : undefined;
   console.log(
     envioPgfn
       ? `[pgfn] ${avisoModo(envioPgfn.modo, canalPgfn.ok ? canalPgfn.canal : "digisac", envioPgfn.numeroTeste)}`
-      : `[pgfn] Guias da PGFN sem WhatsApp (${!canalPgfn.ok ? canalPgfn.motivo : !modoPgfn.ok ? modoPgfn.motivo : ""}).`,
+      : `[pgfn] Guias da PGFN sem WhatsApp (${process.env.PGFN_ENVIO !== "1" ? "desligado; PGFN_ENVIO=1 liga" : !canalPgfn.ok ? canalPgfn.motivo : !modoPgfn.ok ? modoPgfn.motivo : ""}).`,
   );
   const presos = await liberarPedidosPgfnPresos(db);
   if (presos) console.log(`[pgfn] ${presos} pedido(s) presos em "rodando" marcados como falhos.`);
