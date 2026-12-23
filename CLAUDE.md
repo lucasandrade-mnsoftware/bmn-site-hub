@@ -349,11 +349,11 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   ou no próximo dia útil (`diaEnvioGuias`, `lerDiaEnvioGuias`) enfileira um `envio-guia` por parcelamento ativo de cliente ativo. Cada um
   lista as parcelas no Integra (as de meses anteriores = em atraso), emite a guia do mês e manda
   PDF + mensagem (`mensagemGuia`, modelos aprovados em `shared/src/envio-guia.ts`) pela
-  Evolution API (`apps/ingest/src/evolution.ts`), com pausa de 20–60 s. Registro em
+  API do Digisac (`apps/ingest/src/digisac.ts`), com pausa de 20–60 s. Registro em
   `envios_guia` (único por cliente + modalidade + mês + ensaio). **Padrão é ensaio**: sem
-  `ENVIO_GUIAS_MODO=real`, tudo vai para `EVOLUTION_NUMERO_ENSAIO`. Contato do cliente: campo
-  "WhatsApp para envio" do cadastro. Variáveis: `EVOLUTION_URL`, `EVOLUTION_INSTANCIA`,
-  `EVOLUTION_TOKEN` (nunca em log), além das `INTEGRA_*`.
+  `ENVIO_GUIAS_MODO=real`, tudo vai para `ENVIO_NUMERO_ENSAIO`. Contato do cliente: campo
+  "WhatsApp para envio" do cadastro. Variáveis: `DIGISAC_URL`, `DIGISAC_TOKEN`,
+  `DIGISAC_SERVICE_ID` (token nunca em log), além das `INTEGRA_*`.
 - **Login**: tabelas `usuarios` (senha só como hash scrypt, `apps/api/src/services/senha.ts`) e
   `sessoes` (só o SHA-256 do token; 12 h). A API exige `Authorization: Bearer` em toda rota menos
   `/saude` e `/auth/entrar` (`criarServidor({ sessao })`; os testes montam sem). O web guarda o

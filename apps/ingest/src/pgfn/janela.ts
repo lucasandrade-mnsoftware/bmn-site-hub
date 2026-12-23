@@ -35,7 +35,7 @@ import {
 } from "@zen/shared";
 import { eq } from "drizzle-orm";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright";
-import type { CanalEnvio } from "../evolution.ts";
+import type { CanalEnvio } from "../digisac.ts";
 
 const URL_SISPAR =
   "https://sisparnet.pgfn.fazenda.gov.br/sisparInternet/internet/darf/consultaParcelamentoDarfInternet.xhtml";

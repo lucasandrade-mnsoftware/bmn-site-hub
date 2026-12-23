@@ -29,7 +29,7 @@ import {
 } from "@zen/dfe-client";
 import { ehPagamentoDctfweb, mesCurtoAno, numeroWhatsapp, situacaoMesMei } from "@zen/shared";
 import { and, eq } from "drizzle-orm";
-import type { CanalEnvio } from "./evolution.ts";
+import type { CanalEnvio } from "./digisac.ts";
 
 export type TipoGuiaMes = "das_simples" | "das_mei" | "dctfweb";
 export type PedidoGuiaMes = { cnpj: string; tipo: TipoGuiaMes; periodo: string };
@@ -45,7 +45,7 @@ const NOME: Record<TipoGuiaMes, string> = {
 export type DependenciasGuiaMes = {
   db: Db;
   integra: ClienteIntegra;
-  evolution: CanalEnvio;
+  whatsapp: CanalEnvio;
   numeroEnsaio: string | null;
 };
 
@@ -258,7 +258,7 @@ export async function enviarGuiaMes(
       : "(cliente sem WhatsApp no cadastro)";
     legenda = `🧪 *ENSAIO* — seria enviado a ${cliente.nome}, WhatsApp ${para}.\n\n${legenda}`;
   }
-  await deps.evolution.enviarPdf({
+  await deps.whatsapp.enviarPdf({
     numero: ensaio ? (deps.numeroEnsaio as string) : (numeroCliente as string),
     pdf: g.pdf,
     nomeArquivo: `${p.tipo.replace("_", "-")}-${p.periodo}.pdf`,

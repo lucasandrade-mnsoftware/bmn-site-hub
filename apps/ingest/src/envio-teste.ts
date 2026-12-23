@@ -38,12 +38,10 @@ function pdfDeExemplo(): Buffer {
 
 const canal = configurarCanal(process.env);
 if (!canal.ok) sair(`Canal desligado: ${canal.motivo}.`);
-const numero = numeroWhatsapp(
-  process.env.ENVIO_NUMERO_ENSAIO ?? process.env.EVOLUTION_NUMERO_ENSAIO,
-);
+const numero = numeroWhatsapp(process.env.ENVIO_NUMERO_ENSAIO);
 if (!numero) sair("Defina ENVIO_NUMERO_ENSAIO no .env (seu WhatsApp com DDD).");
 
-console.log(avisoModo("teste", canal.canal, numero));
+console.log(avisoModo("teste", numero));
 const exemplo = {
   clienteNome: "Cliente de Teste",
   sistema: "PARCSN" as const,

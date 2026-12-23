@@ -626,7 +626,7 @@ export const enviosGuia = pgTable(
     mesesAtraso: text().array().notNull().default(sql`'{}'::text[]`),
     criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
     enviadoEm: timestamp({ withTimezone: true }),
-    /** Mensagem já mascarada (sem chave da Evolution, CPF/CNPJ trocados por <doc>). */
+    /** Mensagem já mascarada (sem token do Digisac, CPF/CNPJ trocados por <doc>). */
     erro: text(),
   },
   (t) => [uniqueIndex("envios_guia_unico_idx").on(t.cliente, t.sistema, t.competencia, t.ensaio)],

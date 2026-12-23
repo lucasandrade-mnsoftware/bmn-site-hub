@@ -33,7 +33,7 @@ export function vencimentoParcela(mes: string): string {
 }
 
 /**
- * WhatsApp para a Evolution API: só dígitos, com 55 na frente. Aceita "(81) 99999-9999",
+ * WhatsApp para o Digisac: só dígitos, com 55 na frente. Aceita "(81) 99999-9999",
  * "+55 81 99999-9999" etc. Devolve null se não parecer um celular/telefone brasileiro.
  */
 export function numeroWhatsapp(texto: string | null | undefined): string | null {

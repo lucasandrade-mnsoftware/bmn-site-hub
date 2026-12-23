@@ -30,7 +30,7 @@ export function inicioSyncCliente(hoje: string): string {
   return `${Number(hoje.slice(0, 4)) - 1}-01-01`;
 }
 
-/** Fila: enviar a guia do mês de um parcelamento ao cliente (WhatsApp, Evolution API). */
+/** Fila: enviar a guia do mês de um parcelamento ao cliente (WhatsApp, Digisac). */
 export const FILA_ENVIO_GUIA = "envio-guia";
 /** Fila agendada (todo dia às 8h): no dia de envio, enfileira um FILA_ENVIO_GUIA por parcelamento. */
 export const FILA_AGENDA_ENVIO_GUIAS = "agenda-envio-guias";

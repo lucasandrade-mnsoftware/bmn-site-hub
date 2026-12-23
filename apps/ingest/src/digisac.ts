@@ -9,7 +9,17 @@
  * O token fica no .env (DIGISAC_TOKEN) e nunca vai para log ou mensagem de erro.
  */
 import { mascararDocumentos } from "@zen/dfe-client";
-import type { CanalEnvio } from "./evolution.ts";
+
+/** Canal que manda o PDF + texto pelo WhatsApp. */
+export type CanalEnvio = {
+  enviarPdf(envio: {
+    /** Só dígitos, com 55 (ver numeroWhatsapp do @zen/shared). */
+    numero: string;
+    pdf: Buffer;
+    nomeArquivo: string;
+    legenda: string;
+  }): Promise<void>;
+};
 
 export type ConfigDigisac = {
   url: string;

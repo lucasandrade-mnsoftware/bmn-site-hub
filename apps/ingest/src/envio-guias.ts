@@ -6,10 +6,10 @@
  * 1. lista no Integra as parcelas que podem ter guia (vencidas e a do mês) — as de meses
  *    anteriores ao atual são as em atraso;
  * 2. emite a guia do mês (PDF);
- * 3. manda PDF + mensagem pela Evolution API;
+ * 3. manda PDF + mensagem pelo Digisac;
  * 4. registra em `envios_guia` (único por cliente + modalidade + mês + ensaio: nunca duplica).
  *
- * Modo ensaio: tudo vai para o número do escritório (EVOLUTION_NUMERO_ENSAIO), com um aviso
+ * Modo ensaio: tudo vai para o número do escritório (ENVIO_NUMERO_ENSAIO), com um aviso
  * no topo da mensagem dizendo para quem seria.
  */
 import { clientes, type Db, enviosGuia, parcelamentos, registrarGuia } from "@zen/db";
@@ -27,13 +27,12 @@ import {
   tipoGuiaParcelamento,
 } from "@zen/shared";
 import { and, eq } from "drizzle-orm";
-import type { CanalEnvio } from "./evolution.ts";
+import type { CanalEnvio } from "./digisac.ts";
 
 export type DependenciasEnvio = {
   db: Db;
   integra: ClienteIntegra;
-  /** Evolution ou Digisac (CANAL_ENVIO). */
-  evolution: CanalEnvio;
+  whatsapp: CanalEnvio;
   /** Número do escritório: com ele, nada vai para os clientes (modo ensaio). */
   numeroEnsaio: string | null;
 };
@@ -180,7 +179,7 @@ export async function enviarGuia(
         : "(cliente sem WhatsApp no cadastro)";
       legenda = `🧪 *ENSAIO* — seria enviado a ${cliente.nome}, WhatsApp ${para}.\n\n${legenda}`;
     }
-    await deps.evolution.enviarPdf({
+    await deps.whatsapp.enviarPdf({
       numero: destino,
       pdf: das.pdf,
       nomeArquivo: `guia-parcelamento-${sistema.toLowerCase()}-${mes}.pdf`,

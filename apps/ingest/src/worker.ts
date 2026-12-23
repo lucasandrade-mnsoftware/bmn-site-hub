@@ -5,12 +5,12 @@
  *   Contador, o Simples e os parcelamentos (conforme o regime; cobrado).
  * - "agenda-envio-guias": roda todo dia às 6h (Recife). No dia 10 (ou no próximo dia
  *   útil) enfileira um "envio-guia" por parcelamento ativo; cada um emite a guia no Integra
- *   e manda pelo WhatsApp (Evolution API), com pausa entre mensagens.
+ *   e manda pelo WhatsApp (Digisac), com pausa entre mensagens.
  *
  *   pnpm --filter @zen/ingest worker          # sobe junto no `pnpm dev` da raiz
  *
- * Usa ZEN_URL, ZEN_TOKEN e DATABASE_URL do .env; para o envio, INTEGRA_*, EVOLUTION_* e
- * ENVIO_GUIAS_MODO (sem "real", tudo vai para EVOLUTION_NUMERO_ENSAIO). No console, só contagens e CNPJ mascarado.
+ * Usa ZEN_URL, ZEN_TOKEN e DATABASE_URL do .env; para o envio, INTEGRA_*, DIGISAC_* e
+ * ENVIO_GUIAS_MODO (sem "real", tudo vai para ENVIO_NUMERO_ENSAIO). No console, só contagens e CNPJ mascarado.
  */
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -287,7 +287,7 @@ if (process.env.PGFN_ROBO_LOCAL === "1" || process.env.PGFN_TELA_WS) {
       : undefined;
   console.log(
     envioPgfn
-      ? `[pgfn] ${avisoModo(envioPgfn.modo, canalPgfn.ok ? canalPgfn.canal : "digisac", envioPgfn.numeroTeste)}`
+      ? `[pgfn] ${avisoModo(envioPgfn.modo, envioPgfn.numeroTeste)}`
       : `[pgfn] Guias da PGFN sem WhatsApp (${process.env.PGFN_ENVIO !== "1" ? "desligado; PGFN_ENVIO=1 liga" : !canalPgfn.ok ? canalPgfn.motivo : !modoPgfn.ok ? modoPgfn.motivo : ""}).`,
   );
   const presos = await liberarPedidosPgfnPresos(db);

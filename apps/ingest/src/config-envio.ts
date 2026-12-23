@@ -1,6 +1,6 @@
 /**
  * Monta, a partir do .env, o que o envio de guias precisa: Integra Contador (emitir a guia)
- * e o canal de WhatsApp (CANAL_ENVIO=digisac ou evolution). Devolve null + motivo se faltar
+ * e o canal de WhatsApp (Digisac). Devolve null + motivo se faltar
  * algo, para o worker seguir funcionando (sincronização de clientes) sem o envio.
  *
  * Modo: ENVIO_GUIAS_MODO=real manda aos clientes. Qualquer outro valor (ou vazio) é TESTE
@@ -15,37 +15,22 @@ import {
   fonteCertificadoIntegra,
 } from "@zen/dfe-client";
 import { numeroWhatsapp } from "@zen/shared";
-import { criarDigisac } from "./digisac.ts";
+import { type CanalEnvio, criarDigisac } from "./digisac.ts";
 import type { DependenciasEnvio } from "./envio-guias.ts";
-import { type CanalEnvio, criarEvolution } from "./evolution.ts";
-
-export type Canal = "digisac" | "evolution";
 
 /** Só o canal de WhatsApp (sem Integra): para o teste de envio, que não emite guia. */
 export function configurarCanal(
   env: NodeJS.ProcessEnv,
-): { ok: true; canal: Canal; envio: CanalEnvio } | { ok: false; motivo: string } {
-  const canal: Canal = env.CANAL_ENVIO === "evolution" ? "evolution" : "digisac";
-  const exigidas =
-    canal === "digisac"
-      ? ["DIGISAC_URL", "DIGISAC_TOKEN", "DIGISAC_SERVICE_ID"]
-      : ["EVOLUTION_URL", "EVOLUTION_INSTANCIA", "EVOLUTION_TOKEN"];
-  const faltam = exigidas.filter((n) => !env[n]);
+): { ok: true; envio: CanalEnvio } | { ok: false; motivo: string } {
+  const faltam = ["DIGISAC_URL", "DIGISAC_TOKEN", "DIGISAC_SERVICE_ID"].filter((n) => !env[n]);
   if (faltam.length > 0) return { ok: false, motivo: `faltam no .env: ${faltam.join(", ")}` };
-  const envio =
-    canal === "digisac"
-      ? criarDigisac({
-          url: env.DIGISAC_URL as string,
-          token: env.DIGISAC_TOKEN as string,
-          serviceId: env.DIGISAC_SERVICE_ID as string,
-          semTicket: env.DIGISAC_SEM_TICKET !== "false",
-        })
-      : criarEvolution({
-          url: env.EVOLUTION_URL as string,
-          instancia: env.EVOLUTION_INSTANCIA as string,
-          token: env.EVOLUTION_TOKEN as string,
-        });
-  return { ok: true, canal, envio };
+  const envio = criarDigisac({
+    url: env.DIGISAC_URL as string,
+    token: env.DIGISAC_TOKEN as string,
+    serviceId: env.DIGISAC_SERVICE_ID as string,
+    semTicket: env.DIGISAC_SEM_TICKET !== "false",
+  });
+  return { ok: true, envio };
 }
 
 /** Modo e número de teste. Teste sem número válido é erro (para não mandar a cliente). */
@@ -55,7 +40,7 @@ export function configurarModo(
   | { ok: true; modo: "real" | "teste"; numeroEnsaio: string | null }
   | { ok: false; motivo: string } {
   const modo = env.ENVIO_GUIAS_MODO === "real" ? "real" : "teste";
-  const numeroEnsaio = numeroWhatsapp(env.ENVIO_NUMERO_ENSAIO ?? env.EVOLUTION_NUMERO_ENSAIO);
+  const numeroEnsaio = numeroWhatsapp(env.ENVIO_NUMERO_ENSAIO);
   if (modo === "teste" && !numeroEnsaio) {
     return {
       ok: false,
@@ -68,15 +53,11 @@ export function configurarModo(
 }
 
 /** Linha de aviso para o console, bem visível, dizendo para onde as mensagens vão. */
-export function avisoModo(
-  modo: "real" | "teste",
-  canal: Canal,
-  numeroEnsaio: string | null,
-): string {
+export function avisoModo(modo: "real" | "teste", numeroEnsaio: string | null): string {
   return modo === "teste"
-    ? `🧪 MODO TESTE (${canal}): nenhuma mensagem vai para clientes; tudo vai para o seu número ` +
+    ? `🧪 MODO TESTE: nenhuma mensagem vai para clientes; tudo vai para o seu número ` +
         `(final ${numeroEnsaio?.slice(-4)}). Para enviar aos clientes: ENVIO_GUIAS_MODO=real no .env.`
-    : `🚨 MODO REAL (${canal}): as guias vão para o WhatsApp dos CLIENTES.`;
+    : `🚨 MODO REAL: as guias vão para o WhatsApp dos CLIENTES.`;
 }
 
 /**
@@ -129,7 +110,6 @@ export async function configurarEnvio(
       ok: true;
       deps: Omit<DependenciasEnvio, "db">;
       modo: "real" | "teste";
-      canal: Canal;
       aviso: string;
       fechar: () => void;
     }
@@ -145,9 +125,8 @@ export async function configurarEnvio(
   return {
     ok: true,
     modo: modo.modo,
-    canal: canal.canal,
-    aviso: avisoModo(modo.modo, canal.canal, modo.numeroEnsaio),
-    deps: { integra, evolution: canal.envio, numeroEnsaio: modo.numeroEnsaio },
+    aviso: avisoModo(modo.modo, modo.numeroEnsaio),
+    deps: { integra, whatsapp: canal.envio, numeroEnsaio: modo.numeroEnsaio },
     fechar: ig.fechar,
   };
 }

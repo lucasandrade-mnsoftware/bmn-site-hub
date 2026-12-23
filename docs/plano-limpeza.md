@@ -26,21 +26,13 @@ tipos `Evolution`, `CertificadoPlaywright`, `Modelo`.
 Ganho pequeno (só deixa claro o que é interno). Conferir antes se algum teste importa o símbolo.
 **Opinião: fazer junto da fase 1, é mecânico.**
 
-## Fase 3 — Recursos parados ou duplicados (precisa da sua decisão)
+## Fase 3 — Recursos parados ou duplicados
 
-1. **Dois canais de WhatsApp** (`digisac.ts` + `evolution.ts`, escolha por `CANAL_ENVIO`). O CLAUDE.md
-   só fala em Evolution. Qual está em produção? Se for só a Evolution: apagar `digisac.ts`, o ramo em
-   `config-envio.ts` e as variáveis `DIGISAC_*`.
-2. **NFS-e pelo ADN** (`sync:nfse`, `apps/ingest/src/nfse.ts`, `dfe-client/src/nfse.ts`, tabelas `nfse`
-   e `nfse_eventos`): o CLAUDE.md diz "parado e sem dados"; as NFS-e vêm do Zen (`nfse_zen`).
-   Opções: (a) manter parado, (b) apagar código + migration que dropa as tabelas.
-   **Opinião: manter** enquanto a troca do Zen pelas fontes oficiais for o objetivo da branch.
-3. **`packages/dfe-client/scripts/conferir-nfse.ts`**: script avulso que nenhum comando chama
-   (conferia XMLs do probe). Apagar se o ADN estiver parado.
-4. **`ecac:parcelamento`** (`apps/ingest/src/ecac/parcelamento.ts`): robô do SIEFPAR, sem fila, sem
-   tela, fora do CLAUDE.md. Experimento ou vai virar recurso? Se experimento: apagar + `ECAC_*` +
-   pasta `.ecac-navegador/`.
-5. **`envio:teste`**: útil para testar o canal sem custo. **Opinião: manter.**
+Decidido em 23/12/2026:
+1. WhatsApp: fica só o **Digisac**; Evolution removida (`evolution.ts`, `EVOLUTION_*`, `CANAL_ENVIO`). ✔
+2. NFS-e do ADN: **mantida** parada; as notas vêm do Zen, mas a saída do Zen continua o plano.
+3. `conferir-nfse.ts`: **removido**. ✔
+4. `ecac:parcelamento`: **mantido** (experimento em andamento).
 
 ## Fase 4 — Arquivos soltos (fora do git, só no seu disco)
 
