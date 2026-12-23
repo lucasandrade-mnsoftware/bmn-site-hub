@@ -63,20 +63,28 @@ export async function sincronizarCliente(
     etapa("Receita: Simples/MEI e parcelamentos");
     // Toda sincronização é completa: Zen + Receita (Integra e CND, cobrados).
     const doCadastro = true;
+    // Sincronização do mês (agenda): só o mês anterior, sem os 12 meses nem a certidão
+    // (essa já renova sozinha todo dia).
+    const mensal = pedido.origem === "agenda";
     const vazio = { total: 0, ativos: 0 };
     const integra: ResumoIntegra | undefined = !doCadastro
       ? undefined
       : deps.integra
-        ? await sincronizarIntegraCliente(db, deps.integra, pedido.cnpj, regime, deps.hoje).catch(
-            (e: unknown) => {
-              const erro = mascararDocumentos((e as Error).message).slice(0, 200);
-              return {
-                simples: { situacao: "falhou" as const, anos: [], erro },
-                mei: { situacao: "falhou" as const, dividas: 0, erro },
-                parcelamentos: { situacao: "falhou" as const, ...vazio, erro },
-              };
-            },
-          )
+        ? await sincronizarIntegraCliente(
+            db,
+            deps.integra,
+            pedido.cnpj,
+            regime,
+            deps.hoje,
+            mensal,
+          ).catch((e: unknown) => {
+            const erro = mascararDocumentos((e as Error).message).slice(0, 200);
+            return {
+              simples: { situacao: "falhou" as const, anos: [], erro },
+              mei: { situacao: "falhou" as const, dividas: 0, erro },
+              parcelamentos: { situacao: "falhou" as const, ...vazio, erro },
+            };
+          })
         : {
             simples: { situacao: "sem-integra", anos: [] },
             mei: { situacao: "sem-integra", dividas: 0 },
@@ -93,6 +101,7 @@ export async function sincronizarCliente(
             pedido.cnpj,
             await temFuncionariosDoCliente(db, pedido.cnpj),
             deps.hoje,
+            mensal,
           ).catch((e: unknown) => ({
             situacao: "falhou" as const,
             erro: mascararDocumentos((e as Error).message).slice(0, 200),
@@ -107,7 +116,7 @@ export async function sincronizarCliente(
         (await temFuncionariosDoCliente(db, pedido.cnpj)) === true)
     ) {
       etapa("Receita: pagamentos");
-      await sincronizarPagamentosCliente(db, deps.integra, pedido.cnpj, deps.hoje).catch(
+      await sincronizarPagamentosCliente(db, deps.integra, pedido.cnpj, deps.hoje, mensal).catch(
         (e: unknown) =>
           console.warn(
             `[sync] pagamentos: ${mascararDocumentos((e as Error).message).slice(0, 200)}`,
@@ -116,11 +125,13 @@ export async function sincronizarCliente(
     }
     etapa("Receita: certidão federal");
     // Certidão federal: independe do regime (1 consulta, cobrada; só no cadastro).
-    const cnd: ResumoSincronizacao["cnd"] = !doCadastro
+    const cnd: ResumoSincronizacao["cnd"] = mensal
       ? undefined
-      : deps.cnd
-        ? await sincronizarCndCliente(db, deps.cnd, pedido.cnpj)
-        : { situacao: "sem-cnd" };
+      : !doCadastro
+        ? undefined
+        : deps.cnd
+          ? await sincronizarCndCliente(db, deps.cnd, pedido.cnpj)
+          : { situacao: "sem-cnd" };
     const resumo: ResumoSincronizacao = {
       cadastro:
         cadastro.gravados > 0 ? "trazido" : cadastro.ausentes > 0 ? "fora-do-zen" : "falhou",

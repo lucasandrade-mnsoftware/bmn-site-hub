@@ -16,10 +16,10 @@ export type PedidoSyncCliente = {
   /** AAAA-MM-DD: de quando buscar as notas. */
   desde: string;
   /**
-   * Quem pediu: "cadastro" (automático), "botao" (manual) ou "abertura" (ao abrir o cliente).
+   * Quem pediu: "cadastro" (automático), "botao" (manual) , "abertura" (ao abrir o cliente) ou "agenda" (sincronização do mês).
    * Todas são completas: Zen + Receita.
    */
-  origem: "cadastro" | "botao" | "abertura";
+  origem: "cadastro" | "botao" | "abertura" | "agenda";
 };
 
 /**

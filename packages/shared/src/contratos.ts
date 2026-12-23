@@ -444,7 +444,7 @@ export type ClienteCadastro = DadosCliente & {
 /** GET /clientes/:cnpj/sincronizacao: a última sincronização do cliente com o Zen. */
 export type SincronizacaoCliente = {
   id: number;
-  origem: "cadastro" | "botao" | "abertura";
+  origem: "cadastro" | "botao" | "abertura" | "agenda";
   status: "na_fila" | "rodando" | "ok" | "falhou";
   /** ISO com hora. */
   pedidoEm: string;

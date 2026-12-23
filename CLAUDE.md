@@ -334,6 +334,16 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   `/clientes/[cnpj]` mostra o status e o botão "Sincronizar" (`POST /clientes/:cnpj/sincronizar`, origem `botao`:
   **completa**, Zen + Receita, como no cadastro). Ao abrir o cliente, pede sozinha (se a última tem mais de 6 h) com
   `{ automatica: true }` → origem `abertura`, também **completa** (Zen + Receita, cobrada).
+- **Notas diárias**: o worker (`notas-diarias`, 1h) traz do Zen as notas de todos os clientes ativos, do dia 1 do mês
+  passado até hoje (`sincronizarNotas`).
+- **Sincronização do mês**: no dia `ENVIO_GUIAS_DIA` (o mesmo do envio das guias), às 2h (Recife), o worker
+  (`agenda-sync-mensal`) põe na fila a sincronização **só do mês anterior** de cada cliente ativo (origem `agenda`: notas do mês, PGDAS-D do
+  ano dele, 1 mês de DCTFWeb (o mês do DAS-MEI sai da emissão do envio, uma só), pagamentos desde o dia 1 do mês; sem a CND, que renova sozinha); pula quem já tem uma aberta. O envio das guias (6h) só começa quando não há sincronização aberta
+  (senão tenta de novo a cada 10 min).
+- **Guias de apuração do mês** (`apps/ingest/src/envio-guias-mes.ts`): no mesmo dia do envio das parcelas, fila
+  `envio-guia-mes` emite e manda (mesmo canal e ensaio) o DAS do Simples (mês declarado, não pago, com valor), o DAS-MEI
+  (regime MEI) e a guia da DCTFWeb (tem funcionários, não paga) da competência anterior; guia do mesmo tipo e mês já na
+  tabela `guias` (inclusive gerada no botão do painel) não é reemitida. FGTS e PGFN ficam de fora.
 - Envio mensal da guia de parcelamento (Simples/MEI) pelo WhatsApp: o worker agenda
   `agenda-envio-guias` todo dia às 8h (Recife); no dia `ENVIO_GUIAS_DIA` (1 a 28; sem ela ou inválida, 10)
   ou no próximo dia útil (`diaEnvioGuias`, `lerDiaEnvioGuias`) enfileira um `envio-guia` por parcelamento ativo de cliente ativo. Cada um

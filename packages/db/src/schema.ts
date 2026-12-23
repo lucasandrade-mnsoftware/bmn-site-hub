@@ -575,7 +575,7 @@ export const sincronizacoes = pgTable(
   {
     id: serial().primaryKey(),
     cliente: documento().notNull(),
-    /** "cadastro" (automático), "botao" (manual) ou "abertura" (ao abrir o cliente). */
+    /** "cadastro" (automático), "botao" (manual) , "abertura" (ao abrir o cliente) ou "agenda" (sincronização do mês). */
     origem: text().notNull(),
     status: statusSync().notNull().default("na_fila"),
     /** AAAA-MM-DD: de quando buscar as notas. */

@@ -185,11 +185,13 @@ export async function sincronizarPagamentosCliente(
   integra: ClienteIntegra,
   cnpj: string,
   hoje: string,
+  /** Só desde o 1º dia do mês anterior (sincronização do mês). */
+  mensal = false,
 ): Promise<number> {
   const lista = await consultarPagamentos(
     integra,
     cnpj,
-    `${Number(hoje.slice(0, 4)) - 1}-01-01`,
+    mensal ? `${mesAnteriorDctfweb(hoje)}-01` : `${Number(hoje.slice(0, 4)) - 1}-01-01`,
     hoje,
   );
   await gravarPagamentos(db, cnpj, lista);
@@ -203,7 +205,10 @@ export async function sincronizarIntegraCliente(
   cnpj: string,
   regime: Regime | null,
   hoje: string,
+  /** Sincronização do mês: só o ano e o mês anteriores, não 12 meses. */
+  mensal = false,
 ): Promise<ResumoIntegra> {
+  const anoAnterior = [Number(mesAnteriorDctfweb(hoje).slice(0, 4))];
   const vazio = { total: 0, ativos: 0 };
   if (regime === "presumido" || regime === "real" || regime === "outro") {
     return {
@@ -217,7 +222,12 @@ export async function sincronizarIntegraCliente(
   const simples: ResumoSimples =
     regime === "mei"
       ? { situacao: "nao-simples", anos: [] }
-      : await sincronizarSimplesCliente(db, integra, cnpj, anosSimples(hoje));
+      : await sincronizarSimplesCliente(
+          db,
+          integra,
+          cnpj,
+          mensal ? anoAnterior : anosSimples(hoje),
+        );
   if (simples.situacao === "consultado") {
     return {
       simples,
@@ -234,7 +244,12 @@ export async function sincronizarIntegraCliente(
   }
 
   // 2. MEI.
-  const mei = await sincronizarDividaMeiCliente(db, integra, cnpj, anosDividaMei(hoje));
+  const mei = await sincronizarDividaMeiCliente(
+    db,
+    integra,
+    cnpj,
+    mensal ? anoAnterior : anosDividaMei(hoje),
+  );
   if (mei.situacao === "falhou") {
     return { simples, mei, parcelamentos: { situacao: "falhou", ...vazio, erro: mei.erro } };
   }
@@ -242,7 +257,8 @@ export async function sincronizarIntegraCliente(
   const ehMei = regime === "mei" || mei.dividas > 0 || parcelamentos.total > 0;
   // Meses pagos/em aberto do DAS-MEI (12 emissões cobradas). Falha não derruba a cascata.
   // O PAGTOWEB ainda não substitui: o código de receita do DAS-MEI não foi confirmado.
-  if (ehMei) {
+  // Na sincronização do mês, o envio da guia (envio-guias-mes) faz essa emissão: uma só.
+  if (ehMei && !mensal) {
     await consultarMesesMei(integra, cnpj, mesesDctfweb(hoje), (m) =>
       gravarMesMei(db, cnpj, m),
     ).catch(() => {});
@@ -288,9 +304,11 @@ export async function sincronizarDctfwebCliente(
   cnpj: string,
   temFuncionarios: boolean | null,
   hoje: string,
+  /** Sincronização do mês: só o mês anterior. */
+  mensal = false,
 ): Promise<ResumoDctfweb> {
   if (temFuncionarios !== true) return { situacao: "sem-funcionarios" };
-  const meses = mesesDctfweb(hoje);
+  const meses = mesesDctfweb(hoje, mensal ? 1 : undefined);
   let resumo: ResumoDctfweb | null = null;
   let consultados = 0;
   let declarados = 0;

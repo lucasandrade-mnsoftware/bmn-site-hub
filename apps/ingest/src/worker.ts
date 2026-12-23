@@ -3,7 +3,7 @@
  * - "sync-cliente": a API publica quando um cliente é cadastrado (ou no botão "Sincronizar
  *   com o Zen"); aqui, com o token do Zen, trazemos cadastro e notas e, pelo Integra
  *   Contador, o Simples e os parcelamentos (conforme o regime; cobrado).
- * - "agenda-envio-guias": roda todo dia às 8h (Recife). No dia 10 (ou no próximo dia
+ * - "agenda-envio-guias": roda todo dia às 6h (Recife). No dia 10 (ou no próximo dia
  *   útil) enfileira um "envio-guia" por parcelamento ativo; cada um emite a guia no Integra
  *   e manda pelo WhatsApp (Evolution API), com pausa entre mensagens.
  *
@@ -14,7 +14,7 @@
  */
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { clientesCndARenovar, createDb, fgtsEmissoes } from "@zen/db";
+import { clientes, clientesCndARenovar, createDb, fgtsEmissoes, sincronizacoes } from "@zen/db";
 import { configCnd, configCofre, criarCnd, criarCofreInfisical } from "@zen/dfe-client";
 import {
   DIA_ENVIO_GUIAS_PADRAO,
@@ -31,7 +31,7 @@ import {
   type PedidoSyncCliente,
 } from "@zen/shared";
 import { createZen } from "@zen/zen-client";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
 import { chromium } from "playwright";
 import { rotuloCnpj } from "./cadastro-zen.ts";
@@ -45,8 +45,16 @@ import {
   pausaEntreEnvios,
 } from "./config-envio.ts";
 import { enviarGuia, pedidosDoMes } from "./envio-guias.ts";
+import {
+  competenciaAnterior,
+  enviarGuiaMes,
+  FILA_ENVIO_GUIA_MES,
+  type PedidoGuiaMes,
+  pedidosGuiasDoMes,
+} from "./envio-guias-mes.ts";
 import { emitirGuiasFgts } from "./fgts/emitir.ts";
 import { processarPedidoFgts } from "./fgts/pedido.ts";
+import { sincronizarNotas } from "./notas-sync.ts";
 import { configJanelaPgfn, liberarPedidosPgfnPresos, processarPedidoPgfn } from "./pgfn/janela.ts";
 import { sincronizarCliente } from "./sincronizar-cliente.ts";
 
@@ -119,6 +127,80 @@ await boss.work<PedidoSyncCliente>(FILA_SYNC_CLIENTE, { batchSize: 1 }, async (j
   }
 });
 console.log("[fila] Worker esperando pedidos de sincronização de clientes.");
+
+// ----- Notas do Zen todo dia (1h): do dia 1 do mês passado até hoje, todos os clientes ativos.
+// O Zen não cobra; upsert, pode repetir à vontade.
+const FILA_NOTAS_DIARIAS = "notas-diarias";
+if (!(await boss.getQueue(FILA_NOTAS_DIARIAS))) {
+  await boss.createQueue(FILA_NOTAS_DIARIAS, { policy: "short" });
+}
+await boss.schedule(FILA_NOTAS_DIARIAS, "0 1 * * *", null, { tz: "America/Recife" });
+await boss.work(FILA_NOTAS_DIARIAS, async () => {
+  const hoje = hojeRecife();
+  const ativos = await db
+    .select({ cnpj: clientes.cnpj })
+    .from(clientes)
+    .where(eq(clientes.ativo, true));
+  const r = await sincronizarNotas(db, zen, {
+    documentos: ativos.map((c) => c.cnpj),
+    inicio: `${competenciaAnterior(hoje)}-01`,
+    fim: hoje,
+  });
+  const n = r.porModelo;
+  console.log(
+    `[notas] ${ativos.length} cliente(s): NF-e ${n.nfe}, NFC-e ${n.nfce}, CT-e ${n.cte}, NFS-e ${n.nfse}; ${r.falhas.length} falha(s).`,
+  );
+});
+console.log("[notas] Notas do Zen todo dia à 1h (desde o dia 1 do mês passado).");
+
+// ----- Sincronização completa do mês (Zen + Receita) de todo cliente ativo, no mesmo dia do
+// envio das guias (ENVIO_GUIAS_DIA), às 2h (antes do envio, às 6h). Cobrada: Integra por cliente.
+const FILA_AGENDA_SYNC = "agenda-sync-mensal";
+const diaSync = lerDiaEnvioGuias(process.env.ENVIO_GUIAS_DIA) ?? DIA_ENVIO_GUIAS_PADRAO;
+if (!(await boss.getQueue(FILA_AGENDA_SYNC))) {
+  await boss.createQueue(FILA_AGENDA_SYNC, { policy: "short" });
+}
+await boss.schedule(FILA_AGENDA_SYNC, `0 2 ${diaSync} * *`, null, { tz: "America/Recife" });
+await boss.work(FILA_AGENDA_SYNC, async () => {
+  const ativos = await db
+    .select({ cnpj: clientes.cnpj })
+    .from(clientes)
+    .where(eq(clientes.ativo, true));
+  const abertas = new Set(
+    (
+      await db
+        .select({ cliente: sincronizacoes.cliente })
+        .from(sincronizacoes)
+        .where(inArray(sincronizacoes.status, ["na_fila", "rodando"]))
+    ).map((s) => s.cliente),
+  );
+  // Só o mês: notas desde o 1º dia do mês anterior.
+  const desde = `${competenciaAnterior(hojeRecife())}-01`;
+  let pedidos = 0;
+  for (const { cnpj } of ativos) {
+    if (abertas.has(cnpj)) continue;
+    const [linha] = await db
+      .insert(sincronizacoes)
+      .values({ cliente: cnpj, origem: "agenda", desde })
+      .returning({ id: sincronizacoes.id });
+    if (!linha) continue;
+    const id = await boss.send(
+      FILA_SYNC_CLIENTE,
+      { sincronizacaoId: linha.id, cnpj, desde, origem: "agenda" } satisfies PedidoSyncCliente,
+      { singletonKey: cnpj },
+    );
+    if (id === null) {
+      await db
+        .update(sincronizacoes)
+        .set({ status: "falhou", erro: "Já havia um pedido na fila para este cliente." })
+        .where(eq(sincronizacoes.id, linha.id));
+    } else pedidos++;
+  }
+  console.log(`[agenda] Sincronização do mês: ${pedidos} cliente(s) na fila.`);
+});
+console.log(
+  `[agenda] Sincronização completa de todos os clientes ativos todo dia ${diaSync}, às 2h.`,
+);
 
 // ----- Certidão federal: renova sozinha as que vencem nos próximos 15 dias (todo dia, 7h)
 const FILA_RENOVA_CND = "renova-cnd";
@@ -240,7 +322,7 @@ const envio = await configurarEnvio(process.env, db);
 if (!envio.ok) {
   console.warn(`[envio] Envio de guias desligado: ${envio.motivo}.`);
 } else {
-  for (const fila of [FILA_AGENDA_ENVIO_GUIAS, FILA_ENVIO_GUIA]) {
+  for (const fila of [FILA_AGENDA_ENVIO_GUIAS, FILA_ENVIO_GUIA, FILA_ENVIO_GUIA_MES]) {
     if (!(await boss.getQueue(fila))) {
       // Um envio esperando por parcelamento e mês; nova tentativa em 10 min se falhar.
       await boss.createQueue(fila, { policy: "short", retryLimit: 2, retryDelay: 600 });
@@ -255,18 +337,48 @@ if (!envio.ok) {
   }
   const diaEnvio = diaLido ?? DIA_ENVIO_GUIAS_PADRAO;
 
-  // Todo dia às 8h; o próprio trabalho confere se hoje é o dia do envio.
-  await boss.schedule(FILA_AGENDA_ENVIO_GUIAS, "0 8 * * *", null, { tz: "America/Recife" });
+  // Todo dia às 6h; o próprio trabalho confere se hoje é o dia do envio.
+  await boss.schedule(FILA_AGENDA_ENVIO_GUIAS, "0 6 * * *", null, { tz: "America/Recife" });
 
-  await boss.work(FILA_AGENDA_ENVIO_GUIAS, async () => {
-    const hoje = hojeRecife();
+  await boss.work<{ hoje?: string } | null>(FILA_AGENDA_ENVIO_GUIAS, async ([job]) => {
+    // Reagendado (esperando a sincronização) leva o dia original: pode passar da meia-noite.
+    const hoje = job?.data?.hoje ?? hojeRecife();
     const mes = hoje.slice(0, 7);
     if (hoje !== diaEnvioGuias(mes, diaEnvio)) return;
+    // Primeiro a sincronização do mês termina; só depois as guias (pelos dados novos).
+    const [aberta] = await db
+      .select({ id: sincronizacoes.id })
+      .from(sincronizacoes)
+      .where(inArray(sincronizacoes.status, ["na_fila", "rodando"]))
+      .limit(1);
+    if (aberta) {
+      await boss.send(FILA_AGENDA_ENVIO_GUIAS, { hoje }, { startAfter: 600 });
+      console.log("[envio] Sincronização do mês ainda rodando: guias daqui a 10 min.");
+      return;
+    }
     const pedidos = await pedidosDoMes(db, mes);
     for (const p of pedidos) {
       await boss.send(FILA_ENVIO_GUIA, p, { singletonKey: `${p.cnpj}:${p.sistema}:${p.mes}` });
     }
     console.log(`[envio] ${pedidos.length} guia(s) de ${mes} na fila. ${envio.aviso}`);
+    // Guias de apuração (DAS do Simples, DAS-MEI, DCTFWeb) da competência anterior.
+    const periodo = competenciaAnterior(hoje);
+    const doMes = await pedidosGuiasDoMes(db, periodo);
+    for (const p of doMes) {
+      await boss.send(FILA_ENVIO_GUIA_MES, p, { singletonKey: `${p.cnpj}:${p.tipo}:${p.periodo}` });
+    }
+    console.log(`[envio] ${doMes.length} guia(s) de apuração de ${periodo} na fila.`);
+  });
+
+  await boss.work<PedidoGuiaMes>(FILA_ENVIO_GUIA_MES, { batchSize: 1 }, async (jobs) => {
+    for (const job of jobs) {
+      const rotulo = `${rotuloCnpj(job.data.cnpj)} ${job.data.tipo} ${job.data.periodo}`;
+      const r = await enviarGuiaMes({ db, ...envio.deps }, job.data);
+      console.log(
+        `[envio] ${rotulo}: ${r.resultado}${r.motivo ? ` (${r.motivo.slice(0, 200)})` : ""}.`,
+      );
+      if (r.resultado === "enviado") await pausaEntreEnvios();
+    }
   });
 
   // Uma mensagem por vez, com pausa aleatória depois de cada envio.
@@ -279,7 +391,7 @@ if (!envio.ok) {
     }
   });
   console.log(
-    `[envio] Agenda das guias ligada (dia ${diaEnvio} ou próximo dia útil, 8h). ` +
+    `[envio] Agenda das guias ligada (dia ${diaEnvio} ou próximo dia útil, 6h). ` +
       `Este mês: ${diaEnvioGuias(hojeRecife().slice(0, 7), diaEnvio).split("-").reverse().join("/")}.`,
   );
   console.log(`[envio] ${envio.aviso}`);

@@ -95,7 +95,9 @@ export function CartaoSincronizacao({
                   ? "automática no cadastro"
                   : sincronizacao.origem === "abertura"
                     ? "automática ao abrir"
-                    : "pedida no botão"}{" "}
+                    : sincronizacao.origem === "agenda"
+                      ? "automática do mês"
+                      : "pedida no botão"}{" "}
                 · notas desde {sincronizacao.desde.split("-").reverse().join("/")}
                 {sincronizacao.terminadoEm
                   ? ` · terminou ${dataLocal(sincronizacao.terminadoEm)}`

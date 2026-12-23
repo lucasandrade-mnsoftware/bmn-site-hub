@@ -19,7 +19,10 @@ type Linha = typeof sincronizacoes.$inferSelect;
 function paraContrato(l: Linha): SincronizacaoCliente {
   return {
     id: l.id,
-    origem: l.origem === "botao" || l.origem === "abertura" ? l.origem : "cadastro",
+    origem:
+      l.origem === "botao" || l.origem === "abertura" || l.origem === "agenda"
+        ? l.origem
+        : "cadastro",
     status: l.status,
     pedidoEm: l.pedidoEm.toISOString(),
     iniciadoEm: l.iniciadoEm?.toISOString() ?? null,
