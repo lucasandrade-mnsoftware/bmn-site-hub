@@ -14,6 +14,18 @@ export const ESTADO_MES: Record<
     fundo: "bg-ok-suave",
     icone: <IconeOk className="size-3.5 text-ok" />,
   },
+  parcelado: {
+    rotulo: "Declarado, débito parcelado",
+    curto: "Parcelado",
+    fundo: "bg-turquesa-suave",
+    icone: <IconeOk className="size-3.5 text-turquesa" />,
+  },
+  "sem-valor": {
+    rotulo: "Declarado, sem valor devido",
+    curto: "Sem valor",
+    fundo: "bg-ok-suave",
+    icone: <IconeOk className="size-3.5 text-ok" />,
+  },
   "sem-pagamento": {
     rotulo: "Declarado, sem DAS pago",
     curto: "Sem pagamento",

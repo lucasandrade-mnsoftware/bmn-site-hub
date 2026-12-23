@@ -467,3 +467,15 @@ export async function calcularPgdas(
     idDeclaracaoInesperado: lido.data.idDeclaracao?.trim() || null,
   };
 }
+
+/**
+ * Total do Débito Declarado (exigível + suspenso) do PDF da declaração do PGDAS-D: o 9º valor
+ * da linha (IRPJ, CSLL, COFINS, PIS, CPP, ICMS, IPI, ISS, Total). null se não achou.
+ */
+export function totalDebitoDeclaracaoPgdas(texto: string): number | null {
+  const i = texto.search(/Total do D[ée]bito Declarado \(exig[íi]vel/);
+  if (i < 0) return null;
+  const valores = texto.slice(i).match(/\d{1,3}(?:\.\d{3})*,\d{2}/g) ?? [];
+  const total = valores[8];
+  return total ? Number(total.replace(/\./g, "").replace(",", ".")) : null;
+}

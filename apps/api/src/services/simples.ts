@@ -1,4 +1,11 @@
-import { clientes, type Db, simplesConsultas, simplesOperacoes } from "@zen/db";
+import {
+  clientes,
+  type Db,
+  parcelamentos,
+  simplesConsultas,
+  simplesOperacoes,
+  simplesSemValor,
+} from "@zen/db";
 import {
   type ClienteIntegra,
   calcularPgdas,
@@ -9,10 +16,12 @@ import {
 } from "@zen/dfe-client";
 import {
   type CalculoSimples,
+  grupoParcelamento,
   type MesSimples,
   nomeTributoSimples,
   type OperacaoSimples,
   type PedidoCalculoSimples,
+  parcelamentoAtivo,
   receitasPorMercado,
   resumirMesSimples,
   type SimplesDoCliente,
@@ -33,8 +42,59 @@ function paraOperacao(l: LinhaOperacao): OperacaoSimples {
   };
 }
 
+/**
+ * Períodos (AAAA-MM) que entraram na consolidação de um parcelamento do Simples em vigor,
+ * por cliente. "Não validado" (primeira parcela não paga) não conta.
+ */
+async function periodosParcelados(db: Db, cnpjs: string[]): Promise<Map<string, Set<string>>> {
+  const r = new Map<string, Set<string>>();
+  if (cnpjs.length === 0) return r;
+  const linhas = await db
+    .select({
+      cliente: parcelamentos.cliente,
+      sistema: parcelamentos.sistema,
+      situacao: parcelamentos.situacao,
+      detalhe: parcelamentos.detalhe,
+    })
+    .from(parcelamentos)
+    .where(inArray(parcelamentos.cliente, cnpjs));
+  for (const l of linhas) {
+    if (grupoParcelamento(l.sistema) !== "simples") continue;
+    if (!parcelamentoAtivo(l.situacao) || /n[ãa]o validad/i.test(l.situacao)) continue;
+    const itens =
+      (
+        l.detalhe as {
+          consolidacaoOriginal?: { detalhesConsolidacao?: { periodoApuracao?: unknown }[] };
+        }
+      )?.consolidacaoOriginal?.detalhesConsolidacao ?? [];
+    const set = r.get(l.cliente) ?? new Set<string>();
+    for (const i of itens) {
+      const p = String(i.periodoApuracao ?? "");
+      if (/^\d{6}$/.test(p)) set.add(`${p.slice(0, 4)}-${p.slice(4)}`);
+    }
+    r.set(l.cliente, set);
+  }
+  return r;
+}
+
+/** Meses declarados sem valor devido, por cliente. */
+async function periodosSemValor(db: Db, cnpjs: string[]): Promise<Map<string, Set<string>>> {
+  const r = new Map<string, Set<string>>();
+  if (cnpjs.length === 0) return r;
+  const linhas = await db
+    .select({ cliente: simplesSemValor.cliente, periodo: simplesSemValor.periodo })
+    .from(simplesSemValor)
+    .where(inArray(simplesSemValor.cliente, cnpjs));
+  for (const l of linhas) r.set(l.cliente, (r.get(l.cliente) ?? new Set()).add(l.periodo));
+  return r;
+}
+
 /** Operações agrupadas por período, períodos mais recentes primeiro. */
-function porPeriodo(linhas: LinhaOperacao[]): { mes: MesSimples; operacoes: OperacaoSimples[] }[] {
+function porPeriodo(
+  linhas: LinhaOperacao[],
+  parcelados: Set<string> = new Set(),
+  semValor: Set<string> = new Set(),
+): { mes: MesSimples; operacoes: OperacaoSimples[] }[] {
   const grupos = new Map<string, OperacaoSimples[]>();
   for (const l of linhas) {
     const lista = grupos.get(l.periodo) ?? [];
@@ -44,7 +104,11 @@ function porPeriodo(linhas: LinhaOperacao[]): { mes: MesSimples; operacoes: Oper
   return [...grupos.entries()]
     .sort((a, b) => b[0].localeCompare(a[0]))
     .map(([periodo, operacoes]) => ({
-      mes: resumirMesSimples(periodo, operacoes),
+      mes: {
+        ...resumirMesSimples(periodo, operacoes),
+        parcelado: parcelados.has(periodo),
+        semValorDevido: semValor.has(periodo),
+      },
       operacoes: operacoes.sort((a, b) => (a.data ?? "").localeCompare(b.data ?? "")),
     }));
 }
@@ -85,12 +149,21 @@ export async function listarSimples(db: Db, ano: number): Promise<SimplesResumo[
       ),
     );
 
+  const cnpjs = consultados.map((c) => c.cliente);
+  const [parcelados, semValor] = await Promise.all([
+    periodosParcelados(db, cnpjs),
+    periodosSemValor(db, cnpjs),
+  ]);
   return consultados
     .map((c) => ({
       cliente: c.cliente,
       clienteNome: c.clienteNome,
       ano,
-      meses: porPeriodo(linhas.filter((l) => l.cliente === c.cliente))
+      meses: porPeriodo(
+        linhas.filter((l) => l.cliente === c.cliente),
+        parcelados.get(c.cliente),
+        semValor.get(c.cliente),
+      )
         .map((p) => p.mes)
         .sort((a, b) => a.periodo.localeCompare(b.periodo)),
       sincronizadoEm: c.sincronizadoEm.toISOString(),
@@ -124,7 +197,11 @@ export async function simplesDoCliente(
     ano: alvo,
     anosSincronizados: anos,
     sincronizadoEm: consulta?.sincronizadoEm.toISOString() ?? new Date(0).toISOString(),
-    periodos: porPeriodo(linhas),
+    periodos: porPeriodo(
+      linhas,
+      (await periodosParcelados(db, [cliente])).get(cliente),
+      (await periodosSemValor(db, [cliente])).get(cliente),
+    ),
   };
 }
 

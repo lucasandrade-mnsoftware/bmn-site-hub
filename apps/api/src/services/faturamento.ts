@@ -3,7 +3,7 @@
  * NFC-e e NFS-e prestadas, sem canceladas, pela data de emissão. Estimativa para comparar
  * com o PGDAS-D: não desconta devoluções (o Zen não traz o CFOP).
  */
-import { type Db, documentosFiscais, nfseZen } from "@zen/db";
+import { type Db, documentosFiscais, nfseZen, pagamentos } from "@zen/db";
 import { type FaturamentoNotas, type FaturamentoNotasMes, mesAnteriorSimples } from "@zen/shared";
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { limitesDoMes } from "./notas.ts";
@@ -92,5 +92,20 @@ export async function faturamentoNotas(
   const acumuladoAno = centavos(
     lista.filter((m) => m.mes.startsWith(ano)).reduce((t, m) => t + m.total, 0),
   );
-  return { cliente, ate, meses: lista, acumuladoAno };
+  // Recolhimento: DAS do Simples pagos por período de apuração (PAGTOWEB). Receita 3333 = DAS
+  // do Simples (confirmado em produção; o tipo vem por extenso, não "DAS").
+  const pagos = await db
+    .select({ mes: pagamentos.periodo, valor: sql<string>`sum(${pagamentos.valorTotal})` })
+    .from(pagamentos)
+    .where(
+      and(
+        eq(pagamentos.cliente, cliente),
+        inArray(pagamentos.periodo, meses),
+        eq(pagamentos.codigoReceita, "3333"),
+      ),
+    )
+    .groupBy(pagamentos.periodo);
+  const pagoPorMes = new Map(pagos.map((p) => [p.mes, Number(p.valor)]));
+  const recolhimento = meses.map((mes) => ({ mes, valor: centavos(pagoPorMes.get(mes) ?? 0) }));
+  return { cliente, ate, meses: lista, acumuladoAno, recolhimento };
 }

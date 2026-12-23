@@ -79,3 +79,18 @@ export function saldoPorOrigemDctfweb(
   }
   return r;
 }
+
+/**
+ * Pagamento (PAGTOWEB) é da guia da DCTFWeb? Receita 1410 ou 4444 com algum desmembramento que
+ * não seja a multa por atraso (5440, MAED). Confirmado em produção (23/12/2026): 1410 é a guia
+ * paga, com divisão em CP (1082, 1099...); 4444 com 5440 é a MAED.
+ */
+export function ehPagamentoDctfweb(
+  codigoReceita: string | null,
+  desmembramentos: { receitaPrincipal?: { codigo?: string | null } | null }[],
+): boolean {
+  if (codigoReceita !== "1410" && codigoReceita !== "4444") return false;
+  return desmembramentos.some(
+    (d) => d.receitaPrincipal?.codigo && d.receitaPrincipal.codigo !== "5440",
+  );
+}

@@ -437,6 +437,23 @@ export const simplesOperacoes = pgTable(
  * Quais anos de cada cliente o sync já consultou, e quando. Separa "não consultado" de
  * "consultado e sem declarações" (que não deixa linha em simples_operacoes).
  */
+/**
+ * Meses do Simples declarados sem valor devido (débito 0,00): visto no PDF da declaração ou
+ * no E0139 do Gerar DAS. A consulta das declarações não traz valores.
+ */
+export const simplesSemValor = pgTable(
+  "simples_sem_valor",
+  {
+    cliente: documento()
+      .notNull()
+      .references(() => clientes.cnpj),
+    /** AAAA-MM */
+    periodo: char({ length: 7 }).notNull(),
+    registradoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.cliente, t.periodo] })],
+);
+
 export const simplesConsultas = pgTable(
   "simples_consultas",
   {
@@ -707,6 +724,31 @@ export const dividasMei = pgTable(
 );
 
 export type DividaMeiLinha = typeof dividasMei.$inferSelect;
+
+/** Documentos de arrecadação federais pagos (PAGTOWEB): DAS, DARF, DAE... */
+export const pagamentos = pgTable(
+  "pagamentos",
+  {
+    cliente: documento()
+      .notNull()
+      .references(() => clientes.cnpj),
+    numeroDocumento: text().notNull(),
+    /** "DAS", "DARF"... (descrição abreviada da Receita). */
+    tipo: text(),
+    codigoReceita: text(),
+    /** AAAA-MM: período de apuração. */
+    periodo: char({ length: 7 }),
+    dataArrecadacao: date({ mode: "string" }),
+    valorTotal: numeric({ precision: 15, scale: 2, mode: "number" }).notNull(),
+    /** O documento como a Receita devolveu (desmembramentos, multa, juros). */
+    detalhe: jsonb(),
+    sincronizadoEm: sincronizadoEm(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.cliente, t.numeroDocumento] }),
+    index("pagamentos_cliente_periodo_idx").on(t.cliente, t.periodo),
+  ],
+);
 
 /**
  * Situação de cada mês do DAS-MEI pela tentativa de gerar a guia (o PGMEI não informa

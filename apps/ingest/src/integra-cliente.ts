@@ -13,13 +13,21 @@
  * não gastar consultas de outro grupo à toa. Nada aqui derruba a sincronização do cliente.
  * Risco aceito: um ex-MEI que virou Simples não tem os parcelamentos antigos do MEI consultados.
  */
-import { clientes, type Db, gravarDebitosDctfweb, gravarMesDctfweb, gravarMesMei } from "@zen/db";
+import {
+  clientes,
+  type Db,
+  gravarDebitosDctfweb,
+  gravarMesDctfweb,
+  gravarMesMei,
+  gravarPagamentos,
+} from "@zen/db";
 import {
   type ClienteIntegra,
   consultarDeclaracaoCompletaDctfweb,
   consultarDeclaracoesPgdas,
   consultarDividaAtivaMei,
   consultarMesesMei,
+  consultarPagamentos,
   consultarReciboDctfweb,
   DfeError,
   type DividaAtivaMei,
@@ -171,6 +179,23 @@ export async function sincronizarParcelamentosCliente(
     : { situacao: "consultado", grupo, total, ativos };
 }
 
+/** Pagamentos federais (PAGTOWEB) desde 1º/jan do ano anterior até `hoje` (AAAA-MM-DD). */
+export async function sincronizarPagamentosCliente(
+  db: Db,
+  integra: ClienteIntegra,
+  cnpj: string,
+  hoje: string,
+): Promise<number> {
+  const lista = await consultarPagamentos(
+    integra,
+    cnpj,
+    `${Number(hoje.slice(0, 4)) - 1}-01-01`,
+    hoje,
+  );
+  await gravarPagamentos(db, cnpj, lista);
+  return lista.length;
+}
+
 /** A cascata: Simples → MEI → nenhum (passa direto). */
 export async function sincronizarIntegraCliente(
   db: Db,
@@ -216,6 +241,7 @@ export async function sincronizarIntegraCliente(
   const parcelamentos = await sincronizarParcelamentosCliente(db, integra, cnpj, "mei");
   const ehMei = regime === "mei" || mei.dividas > 0 || parcelamentos.total > 0;
   // Meses pagos/em aberto do DAS-MEI (12 emissões cobradas). Falha não derruba a cascata.
+  // O PAGTOWEB ainda não substitui: o código de receita do DAS-MEI não foi confirmado.
   if (ehMei) {
     await consultarMesesMei(integra, cnpj, mesesDctfweb(hoje), (m) =>
       gravarMesMei(db, cnpj, m),

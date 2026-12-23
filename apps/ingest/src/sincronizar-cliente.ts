@@ -17,6 +17,7 @@ import {
   regimeDoCliente,
   sincronizarDctfwebCliente,
   sincronizarIntegraCliente,
+  sincronizarPagamentosCliente,
   temFuncionariosDoCliente,
 } from "./integra-cliente.ts";
 import { sincronizarNotas } from "./notas-sync.ts";
@@ -97,6 +98,22 @@ export async function sincronizarCliente(
             erro: mascararDocumentos((e as Error).message).slice(0, 200),
           }))
         : { situacao: "sem-integra" };
+    // Pagamentos (PAGTOWEB, 1 consulta): DAS do Simples e guias da DCTFWeb. Uma vez só, para quem
+    // é do Simples ou tem funcionários. Falha (ex.: procuração sem o serviço 00004) não derruba.
+    if (
+      doCadastro &&
+      deps.integra &&
+      (integra?.simples.situacao === "consultado" ||
+        (await temFuncionariosDoCliente(db, pedido.cnpj)) === true)
+    ) {
+      etapa("Receita: pagamentos");
+      await sincronizarPagamentosCliente(db, deps.integra, pedido.cnpj, deps.hoje).catch(
+        (e: unknown) =>
+          console.warn(
+            `[sync] pagamentos: ${mascararDocumentos((e as Error).message).slice(0, 200)}`,
+          ),
+      );
+    }
     etapa("Receita: certidão federal");
     // Certidão federal: independe do regime (1 consulta, cobrada; só no cadastro).
     const cnd: ResumoSincronizacao["cnd"] = !doCadastro

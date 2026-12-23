@@ -4,10 +4,11 @@ import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { CabecalhoProcesso } from "@/components/cabecalho-processo";
 import { Bloco } from "@/components/monitor-ui";
 import { type LinhaProcesso, TabelaProcesso } from "@/components/tabela-processo";
 import { listarClientesCadastrados, listarMei } from "@/lib/dados";
-import { documento, hojeRecife, reais } from "@/lib/formatar";
+import { dataLocal, documento, hojeRecife, reais } from "@/lib/formatar";
 import { type DadosMonitor, situacaoMei } from "@/lib/monitor";
 
 export const metadata: Metadata = { title: "MEI" };
@@ -21,22 +22,11 @@ const mesBr = (m: string) => m.split("-").reverse().join("/");
 export default function PaginaMei() {
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-(--color-titulo) sm:text-3xl">
-            MEI
-          </h1>
-          <p className="mt-1 text-sm text-suave">
-            DAS-MEI dos clientes com regime MEI, gerado na hora pelo Integra Contador.
-          </p>
-        </div>
-        <Link
-          href="/clientes/novo"
-          className="rounded-full bg-turquesa px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-oceano-claro"
-        >
-          Adicionar cliente
-        </Link>
-      </div>
+      <CabecalhoProcesso
+        titulo="MEI"
+        descricao="DAS-MEI dos clientes de regime MEI, pelo Integra Contador."
+        acao={{ href: "/clientes/novo", rotulo: "Adicionar cliente" }}
+      />
       <Suspense
         fallback={<div className="h-96 animate-pulse rounded-2xl bg-(--color-superficie)" />}
       >
@@ -90,14 +80,14 @@ async function Conteudo() {
         estado: s.estado,
         situacao:
           s.estado === "em_dia"
-            ? "DAS do mês gerado"
+            ? "Em dia"
             : s.estado === "sem_dados"
-              ? "Nenhum DAS gerado"
+              ? "Não consultado"
               : (s.motivo ?? "Pendente"),
         celulas: [
           das ? mesBr(das.periodo) : "—",
-          das?.vencimento ? das.vencimento.split("-").reverse().join("/") : "—",
           das?.total == null ? "—" : reais(das.total),
+          das?.geradoEm ? dataLocal(das.geradoEm) : "—",
         ],
         href: `/mei/${c.cnpj}`,
       };
@@ -106,11 +96,10 @@ async function Conteudo() {
   return (
     <Bloco
       titulo="Clientes monitorados"
-      descricao="O PGMEI não informa pagamento: a situação diz se o DAS-MEI do mês já foi gerado. Clique num indicador para filtrar."
+      descricao="Situação pelos DAS-MEI vencidos e não pagos nos últimos 12 meses; último mês e valor = último DAS gerado. Clique num indicador para filtrar; o nome abre o processo e o ícone de pessoa, o cliente."
     >
       <TabelaProcesso
         linhas={linhas}
-        colunas={["Último DAS", "Vencimento", "Valor"]}
         vazio={
           <>
             Nenhum cliente com regime MEI. Defina o regime no{" "}

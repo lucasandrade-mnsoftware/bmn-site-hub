@@ -270,7 +270,11 @@ function Resumo({
           titulo="Faturamento"
           descricao="Últimos 12 meses. Compare com o declarado para ver se bate."
         >
-          {faturamento ? <GraficoFaturamento meses={faturamento.meses} /> : <SemFaturamento />}
+          {faturamento ? (
+            <GraficoFaturamento meses={faturamento.meses} recolhimento={faturamento.recolhimento} />
+          ) : (
+            <SemFaturamento />
+          )}
         </Cartao>
       </div>
     </>
@@ -299,11 +303,13 @@ function Meses({ dados, hoje }: { dados: SimplesDoCliente; hoje: string }) {
         const operacoes = grupo?.operacoes ?? [];
         return (
           <li key={periodo} className="py-4">
-            <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <h3 className="flex items-center gap-3 font-semibold text-tinta">
-                <span>{primeiraMaiuscula(mesLongo(periodo))}</span>
+            <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex shrink-0 flex-col items-start gap-1.5">
+                <h3 className="font-semibold whitespace-nowrap text-tinta">
+                  {primeiraMaiuscula(mesLongo(periodo))}
+                </h3>
                 <SeloMesSimples estado={estadoMesSimples(mes, periodo, hoje)} />
-              </h3>
+              </div>
               <AcoesMesSimples
                 cnpj={dados.cliente}
                 periodo={periodo}

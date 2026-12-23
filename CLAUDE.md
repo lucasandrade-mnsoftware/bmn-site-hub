@@ -143,8 +143,17 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   banco (cliente consultado, mês declarado, DAS do cliente). Estado do mês em
   `shared/src/simples.ts` (`estadoMesSimples`; prazo: dia 20 do mês seguinte ou o próximo dia
   útil, com feriados nacionais de `shared/src/feriados.ts`). Na página do cliente, a situação
-  separa pago, pendente (no prazo), DAS vencido, sem declaração e malha; o faturamento vem da
-  soma das notas de saída (`GET /simples/:cnpj/faturamento`), ainda sem a receita declarada.
+  separa pago, pendente (no prazo), DAS vencido, sem declaração e malha; mês declarado sem DAS pago que está na consolidação
+  (`detalhesConsolidacao`) de um parcelamento do Simples em vigor (não "não validado") vira **parcelado** e conta como em dia
+  (`periodosParcelados` na API; estado `parcelado` no shared); mês declarado **sem valor devido** (débito 0,00) vira `sem-valor`
+  (em dia), gravado em `simples_sem_valor` quando o "Gerar DAS" recebe o E0139 ou quando a Declaração baixada tem o Total do
+  Débito Declarado 0,00 (`totalDebitoDeclaracaoPgdas`); a consulta das declarações não traz valores; o faturamento vem da
+  soma das notas de saída (`GET /simples/:cnpj/faturamento`), ainda sem a receita declarada. **Recolhimento**: o mesmo
+  endpoint traz `recolhimento` (DAS pagos por período de apuração, tabela `pagamentos`), e os gráficos alternam
+  Faturamento | Recolhimento. Pagamentos vêm do **PAGTOWEB** (`consultarPagamentos`, PAGAMENTOS71, cobrado, páginas de 100;
+  procuração do serviço 00004), na sincronização quando o cliente é do Simples e em `pnpm --filter @zen/ingest sync:pagamentos
+  --cnpj <CNPJ>`; formato confirmado em produção (23/12/2026): o tipo vem por extenso, então o DAS do Simples é a **receita 3333**; o
+  documento cru fica em `pagamentos.detalhe`.
 - Guias do MEI (`src/pgmei.ts`, PGMEI no Integra): `gerarDasMei` (GERARDASPDF21, endpoint **Emitir**,
   `periodoApuracao` AAAAMM; formato confirmado no trial, contribuinte `00000000000100`). Cobrado; o PGMEI não
   informa pagamento. `consultarDividaAtivaMei` (DIVIDAATIVA24, endpoint **Consultar**, `anoCalendario` em texto;
@@ -154,8 +163,12 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   `/mei/[cnpj]` gera o DAS (`POST /mei/:cnpj/das`, só para regime MEI) e mostra o histórico.
   Meses pagos do MEI (o PGMEI não informa pagamento): tenta gerar o DAS de cada um dos 12 meses anteriores
   (`consultarMesesMei`, 12 emissões cobradas): veio DAS = aberto; sem DAS com "não optante" = fora do SIMEI (não
-  aparece); sem DAS por outro motivo = pago (`situacaoMesMei`, shared). Grava em `mei_meses`; roda na cascata do cadastro
-  (cliente MEI) e no botão "Atualizar 12 meses" (`POST /mei/:cnpj/meses`); o painel do cliente usa nas barras.
+  aparece); sem DAS por outro motivo = pago (`situacaoMesMei`, shared). Situação do MEI (lista `/mei`, Dashboard e painel
+  do cliente) pelos meses: nenhum DAS vencido sem pagamento = em dia; um = pendente; mais de um ou dívida ativa = atenção;
+  sem meses consultados = sem dados (gerar o DAS não conta como em dia). Grava em `mei_meses`; roda na cascata do cadastro
+  (cliente MEI) e no botão "Atualizar 12 meses" (`POST /mei/:cnpj/meses`); o painel do cliente usa nas barras. PAGTOWEB para
+  o MEI fica pendente: o código de receita do DAS-MEI não foi confirmado (os MEIs testados não tinham o serviço 00004 na
+  procuração ou não pagavam DAS).
 - **Tabela `guias`** (única para toda guia emitida; `registrarGuia`/`listarGuias` em `packages/db/src/guias.ts`):
   `tipo` das_simples | das_mei | parcelamento_simples | parcelamento_mei | dctfweb; `sistema` (modalidade) só em
   parcelamento, coerente com o tipo (check no banco); `origem` painel | envio. Registrada no DAS do Simples, no DAS-MEI,
@@ -183,7 +196,10 @@ Regras das APIs oficiais (detalhes e fontes em `docs/apis-oficiais.md`):
   `transmitirDeclaracaoDctfweb` baixa o XML (CONSXMLDECLARACAO38), assina com o e-CNPJ do escritório (`assinarXmlDctfweb`,
   xml-crypto: enveloped, RSA-SHA256, C14N; o XML fica idêntico) e envia por `ClienteIntegra.transmitirDctfweb` (endpoint
   Declarar, sem nova tentativa, recusa qualquer outro serviço). Funcionou de verdade em 22/12/2026 (assinado com o e-CNPJ
-  do escritório). O PGDAS-D continua nunca transmitindo (`simular`). Painel: Guias → DCTFWeb
+  do escritório). O PGDAS-D continua nunca transmitindo (`simular`). **Pagamento da guia** (PAGTOWEB): receita **1410** (ou 4444) com
+  desmembramento em CP é a guia da DCTFWeb paga; 4444 só com 5440 é a multa MAED (`ehPagamentoDctfweb`, shared; confirmado
+  23/12/2026). `MesDctfweb.pago` soma por mês de apuração (o 13º vem em guia separada); a página do cliente mostra "Paga".
+  A sincronização consulta os pagamentos uma vez para quem é do Simples ou tem funcionários. Painel: Guias → DCTFWeb
   (`/dctfweb`: clientes com "Tem funcionários"; `/dctfweb/[cnpj]`: Recibo e Gerar guia, cobrados). Sincronização do
   cadastro: recibos dos **12 meses anteriores** (um por mês; para em erro temporário ou sem procuração) para quem tem funcionários, paralelo à cascata. O **MIT** (IRPJ, CSLL, PIS,
   COFINS do Presumido/Real) fica para a próxima etapa; a guia em andamento (GERARGUIAANDAMENTO313) não foi incluída.

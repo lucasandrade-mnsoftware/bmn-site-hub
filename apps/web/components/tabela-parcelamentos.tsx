@@ -129,7 +129,12 @@ export function TabelaParcelamentos({
                     </span>
                   </td>
                   <td className="max-w-72 px-3 py-2.5">
-                    <div className="truncate font-medium text-tinta">{nomeCliente(p)}</div>
+                    <Link
+                      href={`/parcelamentos/${p.cliente}`}
+                      className="block truncate font-medium text-tinta hover:text-turquesa"
+                    >
+                      {nomeCliente(p)}
+                    </Link>
                     <div className="text-xs text-apagado tabular-nums">{documento(p.cliente)}</div>
                   </td>
                   <td className="px-3 py-2.5">
@@ -162,9 +167,9 @@ export function TabelaParcelamentos({
                   </td>
                   <td className="px-5 py-2.5 text-right sm:px-6">
                     <Link
-                      href={`/parcelamentos/${p.cliente}`}
-                      title="Parcelas e guia do cliente"
-                      aria-label={`Abrir ${nomeCliente(p)}`}
+                      href={`/clientes/${p.cliente}`}
+                      title="Página do cliente"
+                      aria-label={`Página do cliente ${nomeCliente(p)}`}
                       className="inline-grid size-8 place-items-center rounded-md text-suave ring-1 ring-linha transition-colors hover:text-turquesa"
                     >
                       <svg
@@ -174,8 +179,8 @@ export function TabelaParcelamentos({
                         stroke="currentColor"
                         strokeWidth="2"
                       >
-                        <circle cx="11" cy="11" r="7" />
-                        <path d="m20 20-3.5-3.5" />
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4 20c0-4 4-6 8-6s8 2 8 6" />
                       </svg>
                     </Link>
                   </td>

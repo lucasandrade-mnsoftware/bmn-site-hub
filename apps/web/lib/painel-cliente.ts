@@ -170,7 +170,14 @@ function processoMei(d: DadosPainel, hoje: string): Processo | null {
     chave: "mei",
     nome: "MEI (PGMEI)",
     href,
-    estado: dividas.length > 0 ? "atencao" : estadoPelaBarra(s),
+    estado:
+      dividas.length > 0 || vencidos >= 2
+        ? "atencao"
+        : vencidos === 1
+          ? "pendente"
+          : meses.length > 0
+            ? "em_dia"
+            : estadoPelaBarra(s),
     resumo: partes.join(" · ") || "Sem débitos em dívida ativa.",
     segmentos: meses.length > 0 ? s : { ok: 1, pendente: 0, atencao: 0 },
     unidade: "meses",

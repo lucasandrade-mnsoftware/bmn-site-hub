@@ -14,7 +14,7 @@ export type LinhaProcesso = {
   estado: EstadoProcesso;
   /** Texto do selo (ex.: "Em dia", "2 DAS vencidos"). */
   situacao: string;
-  /** Uma célula por coluna extra, na ordem de `colunas`. */
+  /** As três colunas padrão, nesta ordem: Último mês, Valor, Última consulta ("—" se não houver). */
   celulas: ReactNode[];
   /** Para onde a lupa leva (histórico do cliente neste processo). */
   href: string;
@@ -31,15 +31,10 @@ const ROTULO_FILTRO: Record<EstadoProcesso, string> = {
  * Tabela-padrão das abas de processo (fluxo MonitorHub): busca por nome/CNPJ, filtro por
  * situação (os próprios indicadores), selo colorido e a lupa que abre o cliente.
  */
-export function TabelaProcesso({
-  linhas,
-  colunas,
-  vazio,
-}: {
-  linhas: LinhaProcesso[];
-  colunas: string[];
-  vazio: ReactNode;
-}) {
+/** Colunas iguais em todas as páginas de processo. */
+const COLUNAS = ["Último mês", "Valor", "Última consulta"];
+
+export function TabelaProcesso({ linhas, vazio }: { linhas: LinhaProcesso[]; vazio: ReactNode }) {
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<EstadoProcesso | null>(null);
 
@@ -101,7 +96,7 @@ export function TabelaProcesso({
               <tr>
                 <th className="px-5 py-2.5 font-medium sm:px-6">Situação</th>
                 <th className="px-3 py-2.5 font-medium">Cliente</th>
-                {colunas.map((c) => (
+                {COLUNAS.map((c) => (
                   <th key={c} className="px-3 py-2.5 font-medium">
                     {c}
                   </th>
@@ -126,24 +121,21 @@ export function TabelaProcesso({
                       </span>
                     </td>
                     <td className="px-3 py-3">
-                      <Link
-                        href={`/clientes/${l.cnpj}`}
-                        className="font-medium text-tinta hover:text-turquesa"
-                      >
+                      <Link href={l.href} className="font-medium text-tinta hover:text-turquesa">
                         {l.nome}
                       </Link>
                       <p className="text-xs text-apagado tabular-nums">{l.documento}</p>
                     </td>
                     {l.celulas.map((c, i) => (
-                      <td key={colunas[i]} className="px-3 py-3 text-suave">
+                      <td key={COLUNAS[i]} className="px-3 py-3 text-suave">
                         {c}
                       </td>
                     ))}
                     <td className="px-5 py-3 text-right sm:px-6">
                       <Link
-                        href={l.href}
-                        title="Abrir o histórico do cliente"
-                        aria-label={`Abrir ${l.nome}`}
+                        href={`/clientes/${l.cnpj}`}
+                        title="Página do cliente"
+                        aria-label={`Página do cliente ${l.nome}`}
                         className="inline-grid size-8 place-items-center rounded-lg text-suave ring-1 ring-linha transition-colors hover:text-turquesa"
                       >
                         <svg
@@ -153,8 +145,8 @@ export function TabelaProcesso({
                           stroke="currentColor"
                           strokeWidth="2"
                         >
-                          <circle cx="11" cy="11" r="7" />
-                          <path d="m20 20-3.5-3.5" />
+                          <circle cx="12" cy="8" r="4" />
+                          <path d="M4 20c0-4 4-6 8-6s8 2 8 6" />
                         </svg>
                       </Link>
                     </td>

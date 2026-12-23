@@ -16,6 +16,7 @@
     "envio:teste": "node --env-file-if-exists=../../.env src/envio-teste.ts",
     "dev": "node --env-file-if-exists=../../.env --watch src/worker.ts",
     "fgts:guias": "node --env-file-if-exists=../../.env src/fgts-guias-cli.ts",
+    "sync:pagamentos": "node --env-file-if-exists=../../.env src/sync-pagamentos.ts",
     "ecac:parcelamento": "node --env-file-if-exists=../../.env src/ecac/parcelamento.ts"
   },
   "dependencies": {

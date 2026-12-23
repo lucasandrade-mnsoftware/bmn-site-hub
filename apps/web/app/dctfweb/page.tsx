@@ -4,6 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { CabecalhoProcesso } from "@/components/cabecalho-processo";
 import { Bloco } from "@/components/monitor-ui";
 import { type LinhaProcesso, TabelaProcesso } from "@/components/tabela-processo";
 import { listarClientesCadastrados, listarDctfweb } from "@/lib/dados";
@@ -29,23 +30,11 @@ function textoSituacao(estado: LinhaProcesso["estado"], motivo: string | null): 
 export default function PaginaDctfweb() {
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-(--color-titulo) sm:text-3xl">
-            DCTFWeb
-          </h1>
-          <p className="mt-1 text-sm text-suave">
-            Declaração previdenciária dos clientes com funcionários: recibo e guia pelo Integra
-            Contador.
-          </p>
-        </div>
-        <Link
-          href="/clientes"
-          className="rounded-full bg-turquesa px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-oceano-claro"
-        >
-          Marcar funcionários no cadastro
-        </Link>
-      </div>
+      <CabecalhoProcesso
+        titulo="DCTFWeb"
+        descricao="Declaração previdenciária dos clientes com funcionários: recibo, guia e transmissão pelo Integra Contador."
+        acao={{ href: "/clientes", rotulo: "Marcar funcionários no cadastro" }}
+      />
       <Suspense
         fallback={<div className="h-96 animate-pulse rounded-2xl bg-(--color-superficie)" />}
       >
@@ -110,11 +99,10 @@ async function Conteudo() {
   return (
     <Bloco
       titulo="Clientes monitorados"
-      descricao="Situação pelo recibo do mês mais recente consultado. Recibo e guia são cobrados no Integra: ficam dentro do cliente (lupa). Clique num indicador para filtrar."
+      descricao="Situação pelo recibo do mês mais recente consultado; valor = saldo a pagar. Clique num indicador para filtrar; o nome abre o processo e o ícone de pessoa, o cliente."
     >
       <TabelaProcesso
         linhas={linhas}
-        colunas={["Último mês", "Saldo a pagar", "Última consulta"]}
         vazio={
           <>
             Nenhum cliente com funcionários. Marque “Tem funcionários” no{" "}

@@ -186,6 +186,10 @@ export type MesSimples = {
   dasEmitidos: number;
   /** Algum DAS do mês consta como pago. */
   pago: boolean;
+  /** O mês entrou na consolidação de um parcelamento do Simples em vigor. */
+  parcelado?: boolean;
+  /** Declarado sem valor devido (débito 0,00), visto no PDF da declaração ou no Gerar DAS. */
+  semValorDevido?: boolean;
 };
 
 /** GET /simples?ano=AAAA (sem ano: o mais recente consultado). */
@@ -242,6 +246,8 @@ export type FaturamentoNotas = {
   meses: FaturamentoNotasMes[];
   /** Saídas do ano-calendário de `ate` até `ate` (estimativa da RBA). */
   acumuladoAno: number;
+  /** DAS pagos por período de apuração (PAGTOWEB), alinhado com `meses`. */
+  recolhimento: { mes: string; valor: number }[];
 };
 
 /**
@@ -617,6 +623,10 @@ export type ClienteMei = {
   nome: string;
   ativo: boolean;
   ultimoDas: Pick<GuiaResumo, "periodo" | "total" | "vencimento" | "geradoEm"> | null;
+  /** DAS-MEI vencidos e não pagos nos meses consultados (`mei_meses`); null = nunca consultado. */
+  vencidos: number | null;
+  /** Débitos em dívida ativa registrados. */
+  dividas: number;
 };
 
 /** GET /mei/:cnpj: os DAS-MEI já gerados. */
@@ -678,6 +688,8 @@ export type MesDctfweb = {
    * null = ainda não consultada.
    */
   saldoPorOrigem: SaldoPorOrigemDctfweb | null;
+  /** Guia paga do mês (PAGTOWEB): soma e data do pagamento mais recente; null = sem pagamento achado. */
+  pago: { valor: number; data: string | null } | null;
   /** Débitos da declaração completa, por código de receita (null = não consultada). */
   debitos: { codigo: string; descricao: string; debito: number; saldo: number }[] | null;
   consultadoEm: string;

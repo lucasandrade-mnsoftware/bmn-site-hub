@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { origemDaReceitaDctfweb, saldoPorOrigemDctfweb } from "../src/index.ts";
+import { ehPagamentoDctfweb, origemDaReceitaDctfweb, saldoPorOrigemDctfweb } from "../src/index.ts";
 
 describe("origemDaReceitaDctfweb", () => {
   it("contribuições da folha = eSocial", () => {
@@ -34,5 +34,17 @@ describe("saldoPorOrigemDctfweb", () => {
       ]),
       { 1: 100.3, 7: 15, outros: 5 },
     );
+  });
+});
+
+describe("ehPagamentoDctfweb", () => {
+  const d = (codigo: string) => ({ receitaPrincipal: { codigo } });
+  it("1410 ou 4444 com CP = guia da DCTFWeb", () => {
+    assert.equal(ehPagamentoDctfweb("1410", [d("1099")]), true);
+    assert.equal(ehPagamentoDctfweb("4444", [d("1082"), d("1099")]), true);
+  });
+  it("só a MAED (5440) ou outra receita = não", () => {
+    assert.equal(ehPagamentoDctfweb("4444", [d("5440")]), false);
+    assert.equal(ehPagamentoDctfweb("3333", [d("1099")]), false);
   });
 });

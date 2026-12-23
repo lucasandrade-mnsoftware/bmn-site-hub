@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { AbasPagina } from "@/components/abas-pagina";
+import { CabecalhoProcesso } from "@/components/cabecalho-processo";
 import { Bloco } from "@/components/monitor-ui";
 import { QuadroSimplesAno } from "@/components/quadro-simples";
 import { type LinhaProcesso, TabelaProcesso } from "@/components/tabela-processo";
@@ -29,22 +30,11 @@ function anoDe(valor: string | string[] | undefined): number | undefined {
 export default function PaginaSimples({ searchParams }: Props) {
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-(--color-titulo) sm:text-3xl">
-            Simples Nacional
-          </h1>
-          <p className="mt-1 text-sm text-suave">
-            PGDAS-D e DAS de cada cliente, consultados na Receita pelo Integra Contador.
-          </p>
-        </div>
-        <Link
-          href="/clientes/novo"
-          className="rounded-full bg-turquesa px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-oceano-claro"
-        >
-          Adicionar cliente
-        </Link>
-      </div>
+      <CabecalhoProcesso
+        titulo="Simples Nacional"
+        descricao="PGDAS-D e DAS de cada cliente, consultados na Receita pelo Integra Contador."
+        acao={{ href: "/clientes/novo", rotulo: "Adicionar cliente" }}
+      />
       <Suspense
         fallback={<div className="h-96 animate-pulse rounded-2xl bg-(--color-superficie)" />}
       >
@@ -57,7 +47,7 @@ export default function PaginaSimples({ searchParams }: Props) {
 async function Conteudo({ searchParams }: { searchParams: Props["searchParams"] }) {
   const sp = await searchParams;
   await connection();
-  const aba = sp.aba === "quadro" ? "quadro" : "clientes";
+  const aba = sp.aba === "clientes" ? "clientes" : "quadro";
   const ano = anoDe(sp.ano);
   const hoje = hojeRecife();
   const [quadro, clientes] = await Promise.all([
@@ -70,12 +60,13 @@ async function Conteudo({ searchParams }: { searchParams: Props["searchParams"] 
       return null;
     }),
   ]);
+  // Quadro do ano primeiro (padrão); Clientes em segundo.
   const abas = [
-    { chave: "clientes", rotulo: "Clientes", href: `/simples${ano ? `?ano=${ano}` : ""}` },
+    { chave: "quadro", rotulo: "Quadro do ano", href: `/simples${ano ? `?ano=${ano}` : ""}` },
     {
-      chave: "quadro",
-      rotulo: "Quadro do ano",
-      href: `/simples?aba=quadro${ano ? `&ano=${ano}` : ""}`,
+      chave: "clientes",
+      rotulo: "Clientes",
+      href: `/simples?aba=clientes${ano ? `&ano=${ano}` : ""}`,
     },
   ];
   if (!quadro || !clientes) {
@@ -97,7 +88,7 @@ async function Conteudo({ searchParams }: { searchParams: Props["searchParams"] 
         {quadro.anos.map((a) => (
           <Link
             key={a}
-            href={`/simples?${aba === "quadro" ? "aba=quadro&" : ""}ano=${a}`}
+            href={`/simples?${aba === "clientes" ? "aba=clientes&" : ""}ano=${a}`}
             aria-current={a === quadro.ano ? "page" : undefined}
             className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
               a === quadro.ano
@@ -159,7 +150,8 @@ async function Conteudo({ searchParams }: { searchParams: Props["searchParams"] 
             : (s.motivo ?? "Pendente"),
       celulas: [
         declarado ? declarado.split("-").reverse().join("/") : "—",
-        linha ? dataLocal(linha.sincronizadoEm) : "não consultado",
+        "—",
+        linha ? dataLocal(linha.sincronizadoEm) : "—",
       ],
       href: `/simples/${c.cnpj}${quadro.ano ? `?ano=${quadro.ano}` : ""}`,
     };
@@ -170,12 +162,11 @@ async function Conteudo({ searchParams }: { searchParams: Props["searchParams"] 
       <AbasPagina abas={abas} ativa={aba} />
       <Bloco
         titulo="Clientes monitorados"
-        descricao={`Situação do PGDAS-D e do DAS em ${quadro.ano ?? "—"}. Clique num indicador para filtrar.`}
+        descricao={`Situação do PGDAS-D e do DAS em ${quadro.ano ?? "—"}; último mês = último declarado. Clique num indicador para filtrar; o nome abre o processo e o ícone de pessoa, o cliente.`}
       >
         {anos}
         <TabelaProcesso
           linhas={linhas}
-          colunas={["Último declarado", "Última consulta"]}
           vazio={
             <>
               Nenhum cliente do Simples. Defina o regime no{" "}

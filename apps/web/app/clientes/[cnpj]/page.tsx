@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound, redirect, unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { AlternarGrafico } from "@/components/alternar-grafico";
 import { SincronizacaoAuto } from "@/components/sincronizacao-auto";
 import {
   cndFederalCliente,
@@ -240,7 +241,10 @@ function Painel({
               </span>
             )}
           </div>
-          <GraficoFaturamento faturamento={faturamento} />
+          <AlternarGrafico
+            faturamento={<GraficoFaturamento faturamento={faturamento} />}
+            recolhimento={<GraficoFaturamento faturamento={faturamento} recolhimento />}
+          />
         </section>
 
         <Enquadramento dados={dados} faturamento={faturamento} hoje={hoje} />
@@ -382,21 +386,37 @@ function CartaoVencimento({ v, hoje }: { v: Vencimento; hoje: string }) {
 }
 
 /** Barras empilhadas por mês: NF-e, NFC-e e NFS-e prestadas. */
-function GraficoFaturamento({ faturamento }: { faturamento: FaturamentoNotas | null }) {
-  const meses = faturamento?.meses ?? [];
+function GraficoFaturamento({
+  faturamento,
+  recolhimento = false,
+}: {
+  faturamento: FaturamentoNotas | null;
+  /** Mostra o DAS pago (PAGTOWEB) no lugar das notas: uma série só, no campo `nfse`. */
+  recolhimento?: boolean;
+}) {
+  const pago = new Map((faturamento?.recolhimento ?? []).map((r) => [r.mes, r.valor]));
+  const meses = (faturamento?.meses ?? []).map((m) =>
+    recolhimento
+      ? { ...m, nfe: 0, nfce: 0, nfse: pago.get(m.mes) ?? 0, total: pago.get(m.mes) ?? 0 }
+      : m,
+  );
   const maior = Math.max(0, ...meses.map((m) => m.total));
   if (!faturamento || maior === 0) {
     return (
       <p className="mt-10 mb-6 text-center text-sm text-(--p-suave)">
-        Nenhuma nota de saída nos últimos 12 meses.
+        {recolhimento
+          ? "Nenhum DAS pago nos últimos 12 meses (vem da consulta de pagamentos na sincronização)."
+          : "Nenhuma nota de saída nos últimos 12 meses."}
       </p>
     );
   }
-  const series = [
-    { k: "nfse" as const, nome: "NFS-e", cor: "#3fd0c9" },
-    { k: "nfe" as const, nome: "NF-e", cor: "#4f8fe0" },
-    { k: "nfce" as const, nome: "NFC-e", cor: "#a58bf0" },
-  ];
+  const series = recolhimento
+    ? [{ k: "nfse" as const, nome: "DAS pago", cor: "#2fbf8f" }]
+    : [
+        { k: "nfse" as const, nome: "NFS-e", cor: "#3fd0c9" },
+        { k: "nfe" as const, nome: "NF-e", cor: "#4f8fe0" },
+        { k: "nfce" as const, nome: "NFC-e", cor: "#a58bf0" },
+      ];
   return (
     <div className="mt-5">
       <div className="mb-3 flex flex-wrap gap-4 text-xs text-(--p-suave)">
@@ -408,12 +428,12 @@ function GraficoFaturamento({ faturamento }: { faturamento: FaturamentoNotas | n
         ))}
       </div>
       <div className="overflow-x-auto">
-        <div className="flex h-48 min-w-[36rem] items-end gap-2 border-b border-(--p-borda)">
+        <div className="mt-6 flex h-64 min-w-[36rem] items-end gap-2 border-b border-(--p-borda)">
           {meses.map((m) => (
             <div
               key={m.mes}
               className="group relative flex h-full flex-1 flex-col justify-end"
-              title={`${m.mes.split("-").reverse().join("/")}: ${reaisCompacto(m.total)} em ${m.quantidade} nota(s)`}
+              title={`${m.mes.split("-").reverse().join("/")}: ${reaisCompacto(m.total)}${recolhimento ? " de DAS pago" : ` em ${m.quantidade} nota(s)`}`}
             >
               {series.map((s) =>
                 m[s.k] > 0 ? (

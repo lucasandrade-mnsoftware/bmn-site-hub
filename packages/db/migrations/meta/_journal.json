@@ -176,6 +176,20 @@
       "when": 1797959679659,
       "tag": "0024_arquivos",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798029710570,
+      "tag": "0025_pagamentos",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798035198849,
+      "tag": "0026_simples_sem_valor",
+      "breakpoints": true
     }
   ]
 }

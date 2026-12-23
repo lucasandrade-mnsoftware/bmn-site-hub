@@ -140,12 +140,12 @@ function situacaoCertificado(d: DadosMonitor, cnpj: string): Situacao {
 export function situacaoMei(d: DadosMonitor, cliente: ClienteLista): Situacao | null {
   if (cliente.regimeTributario !== "mei") return null;
   const m = d.mei.find((x) => x.cnpj === cliente.cnpj);
-  const anterior = mesAnteriorSimples(d.hoje.slice(0, 7));
-  if (!m?.ultimoDas) return { estado: "sem_dados", motivo: null };
-  // O PGMEI não informa pagamento: só sabemos se o DAS do mês foi gerado.
-  return m.ultimoDas.periodo >= anterior
-    ? { estado: "em_dia", motivo: null }
-    : { estado: "pendente", motivo: "DAS-MEI do mês não gerado" };
+  // Pelos meses consultados: nenhum vencido = em dia; um = pendente; mais de um ou dívida = atenção.
+  if (!m || m.vencidos === null) return { estado: "sem_dados", motivo: null };
+  if (m.dividas > 0) return { estado: "atencao", motivo: `${m.dividas} débito(s) em dívida ativa` };
+  if (m.vencidos >= 2) return { estado: "atencao", motivo: `${m.vencidos} DAS vencidos` };
+  if (m.vencidos === 1) return { estado: "pendente", motivo: "1 DAS vencido" };
+  return { estado: "em_dia", motivo: null };
 }
 
 /** Cada cliente ativo com a situação em cada processo em que se enquadra. */

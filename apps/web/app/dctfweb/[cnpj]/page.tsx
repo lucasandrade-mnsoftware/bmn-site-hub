@@ -84,15 +84,20 @@ async function Conteudo({ params }: Pick<Props, "params">) {
           cnpj={d.cnpj}
           debitosPorMes={Object.fromEntries(d.meses.map((m) => [m.periodo, m.debitos]))}
           declarados={d.meses.filter((m) => m.declarada).map((m) => m.periodo)}
+          situacoes={Object.fromEntries(
+            d.meses.map((m) => [m.periodo, { situacao: m.situacao, aviso: m.aviso }]),
+          )}
         />
       </Cartao>
-      <Cartao
-        className="mb-6"
-        titulo="Transmissão"
-        descricao="Envia à Receita a declaração em andamento. O que é necessário e o que este cliente já tem:"
-      >
-        <TransmissaoDctfweb cnpj={d.cnpj} meses={d.meses} certificados={certificados} />
-      </Cartao>
+      <div id="transmissao" className="scroll-mt-24">
+        <Cartao
+          className="mb-6"
+          titulo="Transmissão"
+          descricao="Envia à Receita a declaração em andamento. O que é necessário e o que este cliente já tem:"
+        >
+          <TransmissaoDctfweb cnpj={d.cnpj} meses={d.meses} certificados={certificados} />
+        </Cartao>
+      </div>
       {/* Lado a lado em telas largas: recibos consultados à esquerda, guias baixadas à direita. */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Cartao titulo="Recibos consultados" descricao="Situação de cada mês consultado.">
@@ -105,6 +110,18 @@ async function Conteudo({ params }: Pick<Props, "params">) {
                   <div className="flex items-center gap-3">
                     <span className="w-16 font-medium">{mesBr(m.periodo)}</span>
                     <SeloDctfweb mes={m} />
+                    {m.pago ? (
+                      <span className="rounded-full bg-ok-suave px-2 py-0.5 text-xs font-medium text-ok tabular-nums">
+                        Paga {reais(m.pago.valor)}
+                        {m.pago.data && ` em ${data(m.pago.data)}`}
+                      </span>
+                    ) : (
+                      m.declarada && (
+                        <span className="rounded-full bg-papel px-2 py-0.5 text-xs text-suave">
+                          Sem pagamento
+                        </span>
+                      )
+                    )}
                     <span className="ml-auto text-xs text-apagado">
                       {dataLocal(m.consultadoEm)}
                     </span>

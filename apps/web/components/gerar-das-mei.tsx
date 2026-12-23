@@ -72,7 +72,11 @@ export function GerarDasMei({ cnpj, jaGerados }: { cnpj: string; jaGerados: stri
             type="month"
             className={campo}
             value={periodo}
-            onChange={(e) => setPeriodo(e.target.value)}
+            onChange={(e) => {
+              const v = e.target.value;
+              setPeriodo(v);
+              if (v && ate && v > ate) setAte(v);
+            }}
             required
           />
         </label>
@@ -82,7 +86,11 @@ export function GerarDasMei({ cnpj, jaGerados }: { cnpj: string; jaGerados: stri
             type="month"
             className={campo}
             value={ate}
-            onChange={(e) => setAte(e.target.value)}
+            onChange={(e) => {
+              const v = e.target.value;
+              setAte(v);
+              if (v && periodo && v < periodo) setPeriodo(v);
+            }}
             required
           />
         </label>

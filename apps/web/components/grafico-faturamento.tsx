@@ -5,10 +5,10 @@ import { useState } from "react";
 import { mesCurto, mesLongo, reais, reaisCompacto } from "@/lib/formatar";
 import type { FaturamentoNotasMes } from "@/lib/tipos";
 
-const ALTURA = 220;
+const ALTURA = 300;
 const LINHAS_GRADE = 4;
 
-type Fonte = "notas" | "receita";
+type Fonte = "notas" | "recolhimento";
 
 /** Teto redondo divisível pelas linhas de grade (mesma regra do gráfico de notas). */
 function tetoRedondo(valor: number): number {
@@ -24,9 +24,20 @@ function tetoRedondo(valor: number): number {
  * Uma série: sem legenda (o título diz o que é), rótulo direto só no maior mês, dica ao
  * passar o mouse/focar e tabela acessível.
  */
-export function GraficoFaturamento({ meses }: { meses: FaturamentoNotasMes[] }) {
+export function GraficoFaturamento({
+  meses: notas,
+  recolhimento = [],
+}: {
+  meses: FaturamentoNotasMes[];
+  /** DAS pagos por mês (PAGTOWEB), alinhado com `meses`. */
+  recolhimento?: { mes: string; valor: number }[];
+}) {
   const [fonte, setFonte] = useState<Fonte>("notas");
   const [ativo, setAtivo] = useState<number | null>(null);
+  const pago = new Map(recolhimento.map((r) => [r.mes, r.valor]));
+  // Recolhimento usa o mesmo desenho: o total do mês vira o DAS pago.
+  const meses =
+    fonte === "notas" ? notas : notas.map((m) => ({ ...m, total: pago.get(m.mes) ?? 0 }));
   const teto = tetoRedondo(Math.max(0, ...meses.map((m) => m.total)));
   const altura = (v: number) => (v > 0 ? Math.max(3, (v / teto) * ALTURA) : 0);
   const total12 = meses.reduce((t, m) => t + m.total, 0);
@@ -34,7 +45,7 @@ export function GraficoFaturamento({ meses }: { meses: FaturamentoNotasMes[] }) 
 
   return (
     <figure>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-10 flex flex-wrap items-center justify-between gap-3">
         <div
           role="group"
           aria-label="Fonte do faturamento"
@@ -52,11 +63,15 @@ export function GraficoFaturamento({ meses }: { meses: FaturamentoNotasMes[] }) 
           </button>
           <button
             type="button"
-            disabled
-            title="Em breve: receita declarada no PGDAS-D (lida do extrato do DAS)"
-            className="cursor-not-allowed rounded-full px-3.5 py-1.5 text-sm font-medium text-apagado"
+            aria-pressed={fonte === "recolhimento"}
+            onClick={() => setFonte("recolhimento")}
+            className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
+              fonte === "recolhimento"
+                ? "bg-(--color-superficie) text-tinta shadow-sm"
+                : "text-suave"
+            }`}
           >
-            Receita declarada · em breve
+            Recolhimento (DAS)
           </button>
         </div>
         <p className="text-sm text-suave">
@@ -66,7 +81,9 @@ export function GraficoFaturamento({ meses }: { meses: FaturamentoNotasMes[] }) 
 
       {total12 === 0 ? (
         <p className="py-12 text-center text-sm text-suave">
-          Nenhuma nota de saída nesses 12 meses. Traga as notas do Zen com o sync:notas.
+          {fonte === "notas"
+            ? "Nenhuma nota de saída nesses 12 meses. Traga as notas do Zen com o sync:notas."
+            : "Nenhum DAS pago nesses 12 meses no banco. Os pagamentos vêm na sincronização (consulta de pagamentos da Receita)."}
         </p>
       ) : (
         <div className="flex gap-3">
@@ -103,7 +120,11 @@ export function GraficoFaturamento({ meses }: { meses: FaturamentoNotasMes[] }) 
                   key={m.mes}
                   role="img"
                   tabIndex={0}
-                  aria-label={`${mesLongo(m.mes)}: ${reais(m.total)} em ${m.quantidade} notas`}
+                  aria-label={
+                    fonte === "notas"
+                      ? `${mesLongo(m.mes)}: ${reais(m.total)} em ${m.quantidade} notas`
+                      : `${mesLongo(m.mes)}: ${reais(m.total)} de DAS pago`
+                  }
                   onMouseEnter={() => setAtivo(i)}
                   onMouseLeave={() => setAtivo(null)}
                   onFocus={() => setAtivo(i)}
@@ -124,7 +145,18 @@ export function GraficoFaturamento({ meses }: { meses: FaturamentoNotasMes[] }) 
                       {reaisCompacto(m.total)}
                     </span>
                   )}
-                  {ativo === i && (
+                  {ativo === i && fonte === "recolhimento" && (
+                    <div className="pointer-events-none absolute bottom-full z-10 mb-2 w-max rounded-xl border border-linha bg-(--color-superficie) px-3 py-2 text-xs shadow-md">
+                      <p className="font-semibold text-tinta">{mesLongo(m.mes)}</p>
+                      <p className="flex gap-3 text-suave">
+                        DAS pago
+                        <span className="ml-auto font-medium text-tinta tabular-nums">
+                          {reais(m.total)}
+                        </span>
+                      </p>
+                    </div>
+                  )}
+                  {ativo === i && fonte === "notas" && (
                     <div className="pointer-events-none absolute bottom-full z-10 mb-2 w-max rounded-xl border border-linha bg-(--color-superficie) px-3 py-2 text-xs shadow-md">
                       <p className="mb-1 font-semibold text-tinta">{mesLongo(m.mes)}</p>
                       {(
@@ -164,11 +196,12 @@ export function GraficoFaturamento({ meses }: { meses: FaturamentoNotasMes[] }) 
       )}
 
       <figcaption className="mt-4 text-xs text-apagado">
-        Soma das notas de saída no Zen (NF-e, NFC-e e NFS-e prestadas, sem canceladas). Não desconta
-        devoluções: é para conferir com o declarado, não substitui o PGDAS-D.
+        {fonte === "notas"
+          ? "Soma das notas de saída no Zen (NF-e, NFC-e e NFS-e prestadas, sem canceladas). Não desconta devoluções: é para conferir com o declarado, não substitui o PGDAS-D."
+          : "DAS pagos, pelo mês de apuração, da consulta de pagamentos da Receita (PAGTOWEB). Inclui multa e juros quando pago em atraso."}
       </figcaption>
 
-      <details className="mt-3 text-sm">
+      <details className={`mt-3 text-sm ${fonte === "notas" ? "" : "hidden"}`}>
         <summary className="cursor-pointer text-suave hover:text-turquesa">Ver como tabela</summary>
         <table className="mt-3 w-full text-left tabular-nums">
           <thead className="text-xs text-suave">

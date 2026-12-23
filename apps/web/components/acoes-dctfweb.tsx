@@ -56,12 +56,15 @@ export function AcoesDctfweb({
   cnpj,
   debitosPorMes,
   declarados,
+  situacoes,
 }: {
   cnpj: string;
   /** Débitos da declaração completa de cada mês (AAAA-MM); null = não consultada. */
   debitosPorMes: Record<string, MesDctfweb["debitos"]>;
   /** Meses com recibo gravado (só eles podem consultar a declaração completa). */
   declarados: string[];
+  /** Situação e aviso da Receita de cada mês consultado (AAAA-MM). */
+  situacoes: Record<string, { situacao: MesDctfweb["situacao"]; aviso: string | null }>;
 }) {
   const router = useRouter();
   const [periodo, setPeriodo] = useState(mesAnterior);
@@ -203,7 +206,11 @@ export function AcoesDctfweb({
               type="month"
               className={campo}
               value={periodo}
-              onChange={(e) => setPeriodo(e.target.value)}
+              onChange={(e) => {
+                const v = e.target.value;
+                setPeriodo(v);
+                if (v && ate && v > ate) setAte(v);
+              }}
               required
             />
           </label>
@@ -213,7 +220,11 @@ export function AcoesDctfweb({
               type="month"
               className={campo}
               value={ate}
-              onChange={(e) => setAte(e.target.value)}
+              onChange={(e) => {
+                const v = e.target.value;
+                setAte(v);
+                if (v && periodo && v < periodo) setPeriodo(v);
+              }}
               required
             />
           </label>
@@ -302,11 +313,6 @@ export function AcoesDctfweb({
           que o sistema lê para mostrar o valor de cada origem. Recibo, detalhamento e guia são
           cobrados no Integra Contador.
         </p>
-        {erro && (
-          <p role="alert" className="whitespace-pre-line text-sm leading-relaxed text-critico">
-            {erro}
-          </p>
-        )}
       </div>
 
       {/* Direita: o valor do que está marcado, grande, e o detalhe de cada origem. */}
@@ -338,6 +344,8 @@ export function AcoesDctfweb({
           debitos={debitos}
           origens={origens}
           declarado={declarados.includes(mesPainel)}
+          situacao={situacoes[mesPainel] ?? null}
+          erro={erro}
           buscando={buscandoValores}
           ocupado={rodando !== null}
           aoBuscar={buscarValores}
@@ -359,7 +367,13 @@ function PainelValores({
   ocupado,
   aoBuscar,
   soma,
+  situacao,
+  erro,
 }: {
+  /** Situação do mês na Receita (null = nunca consultado). */
+  situacao: { situacao: MesDctfweb["situacao"]; aviso: string | null } | null;
+  /** Erro do último Recibo/Gerar guia: aparece aqui, no lugar dos valores. */
+  erro: string | null;
   periodo: string;
   debitos: MesDctfweb["debitos"];
   origens: OrigemDctfweb[];
@@ -370,13 +384,61 @@ function PainelValores({
   soma: number | null;
 }) {
   const mes = periodo.split("-").reverse().join("/");
+  // Erros conhecidos viram a tela do caso (em aberto, sem procuração), não o texto cru.
+  if (erro && /em andamento|n[ãa]o foi transmitida/i.test(erro)) {
+    situacao = { situacao: "em_andamento", aviso: erro };
+    erro = null;
+  } else if (erro && /procura[çc][ãa]o|AcessoNegado/i.test(erro)) {
+    situacao = { situacao: "sem_procuracao", aviso: erro };
+    erro = null;
+  }
+  if (erro) {
+    return (
+      <div
+        role="alert"
+        className="flex min-h-64 flex-col items-center justify-center gap-2 rounded-2xl bg-critico-suave p-6 text-center ring-1 ring-critico/30"
+      >
+        <p className="text-sm font-semibold text-critico">A Receita não concluiu</p>
+        <p className="whitespace-pre-line text-sm leading-relaxed text-tinta">{erro}</p>
+      </div>
+    );
+  }
+  if (!debitos && situacao?.situacao === "em_andamento") {
+    return (
+      <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl bg-alerta-suave p-6 text-center ring-1 ring-alerta-texto/30">
+        <p className="text-base font-semibold text-tinta">{mes} está em aberto</p>
+        <p className="max-w-md text-sm text-suave">
+          A declaração foi fechada (eSocial/Reinf/MIT), mas ainda não foi transmitida: sem
+          transmissão não há recibo nem guia. Dá para transmitir aqui mesmo.
+        </p>
+        <a
+          href="#transmissao"
+          className="rounded-full bg-turquesa px-4 py-2 text-sm font-medium text-white hover:bg-oceano-claro"
+        >
+          Ir para a transmissão
+        </a>
+      </div>
+    );
+  }
+  if (!debitos && situacao && situacao.situacao !== "declarada") {
+    return (
+      <div className="flex min-h-64 flex-col items-center justify-center gap-2 rounded-2xl bg-critico-suave p-6 text-center ring-1 ring-critico/30">
+        <p className="text-base font-semibold text-tinta">
+          {situacao.situacao === "sem_procuracao" ? "Sem procuração" : `Sem recibo de ${mes}`}
+        </p>
+        <p className="max-w-md text-sm text-suave">
+          {situacao.aviso ?? "A Receita não devolveu o recibo deste mês."}
+        </p>
+      </div>
+    );
+  }
   if (!debitos) {
     return (
       <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl bg-papel p-6 text-center ring-1 ring-linha">
         <p className="text-sm text-suave">
           {declarado
             ? `Os valores de ${mes} por origem ainda não foram consultados.`
-            : `Sem recibo de ${mes}: consulte o Recibo para ver os valores por origem.`}
+            : `${mes} ainda não foi consultado: clique em Recibo para ver a situação e os valores.`}
         </p>
         {declarado && (
           <button

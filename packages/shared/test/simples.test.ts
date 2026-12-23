@@ -179,3 +179,35 @@ describe("proximoVencimentoSimples", () => {
     });
   });
 });
+
+describe("estadoMesSimples: parcelado", () => {
+  it("declarado sem DAS pago, mas parcelado = parcelado (conta como em dia)", () => {
+    const mes = {
+      periodo: "2026-01",
+      declarada: true,
+      retificada: false,
+      malha: null,
+      dasEmitidos: 1,
+      pago: false,
+      parcelado: true,
+    };
+    assert.equal(estadoMesSimples(mes, "2026-01", "2026-12-23"), "parcelado");
+    assert.equal(situacaoPagamentoSimples("parcelado", "2026-01", "2026-12-23"), "pago");
+  });
+});
+
+describe("estadoMesSimples: sem valor devido", () => {
+  it("declarado zerado = sem-valor (conta como em dia)", () => {
+    const mes = {
+      periodo: "2026-01",
+      declarada: true,
+      retificada: false,
+      malha: null,
+      dasEmitidos: 0,
+      pago: false,
+      semValorDevido: true,
+    };
+    assert.equal(estadoMesSimples(mes, "2026-01", "2026-12-23"), "sem-valor");
+    assert.equal(situacaoPagamentoSimples("sem-valor", "2026-01", "2026-12-23"), "pago");
+  });
+});

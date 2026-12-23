@@ -1,8 +1,16 @@
-import { type Db, gravarSimples, operacoesParaLinhas, registrarGuia } from "@zen/db";
+import {
+  type Db,
+  gravarSimples,
+  marcarMesSemValorSimples,
+  operacoesParaLinhas,
+  registrarGuia,
+} from "@zen/db";
 import {
   type ClienteIntegra,
   CNPJ_TRIAL_INTEGRA,
   consultarDeclaracoesPgdas,
+  textoDoPdf,
+  totalDebitoDeclaracaoPgdas,
 } from "@zen/dfe-client";
 import {
   ehAtividadeSimples,
@@ -200,8 +208,13 @@ export function rotasSimples(app: FastifyInstance, db: Db, integra?: ClienteInte
           req.body.periodo,
           req.body.dataConsolidacao,
         );
-        if ("avisos" in r)
+        if ("avisos" in r) {
+          // E0139 = mês declarado sem valor devido: grava para o mês sair como em dia.
+          if (r.avisos.some((a) => /E0139|n[ãa]o haver valor devido/i.test(a))) {
+            await marcarMesSemValorSimples(db, alvo.cliente, req.body.periodo);
+          }
           return semDocumento(res, r.avisos, "A Receita não emitiu o DAS deste mês.");
+        }
         await registrarGuia(db, {
           cliente: alvo.cliente,
           tipo: "das_simples",
@@ -283,6 +296,11 @@ export function rotasSimples(app: FastifyInstance, db: Db, integra?: ClienteInte
         );
         if ("avisos" in r)
           return semDocumento(res, r.avisos, "A Receita não devolveu o documento.");
+        // A declaração diz o débito do mês: 0,00 = sem valor devido (leitura falhou = ignora).
+        if (req.body.documento === "declaracao") {
+          const total = totalDebitoDeclaracaoPgdas(await textoDoPdf(r.pdf).catch(() => ""));
+          if (total === 0) await marcarMesSemValorSimples(db, alvo.cliente, req.body.periodo);
+        }
         return enviarPdf(res, `pgdasd-${req.body.documento}-${req.body.periodo}.pdf`, r.pdf);
       } catch (e) {
         return responderErroIntegra(res, e);

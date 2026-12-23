@@ -5,5 +5,6 @@ export * from "./cnd.ts";
 export * from "./dctfweb.ts";
 export * from "./guias.ts";
 export * from "./mei.ts";
+export * from "./pagamentos.ts";
 export * from "./schema.ts";
 export * from "./simples.ts";

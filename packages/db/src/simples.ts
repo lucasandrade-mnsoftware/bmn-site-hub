@@ -4,7 +4,12 @@
  */
 import { sql } from "drizzle-orm";
 import type { Db } from "./client.ts";
-import { type NovaSimplesOperacao, simplesConsultas, simplesOperacoes } from "./schema.ts";
+import {
+  type NovaSimplesOperacao,
+  simplesConsultas,
+  simplesOperacoes,
+  simplesSemValor,
+} from "./schema.ts";
 
 /** Mesmo formato do `PeriodoPgdas` do dfe-client. */
 export type PeriodoPgdasLido = {
@@ -78,4 +83,13 @@ export async function gravarSimples(
         set: { sincronizadoEm: sql`now()` },
       });
   });
+}
+
+/** Marca o mês como declarado sem valor devido (idempotente). */
+export async function marcarMesSemValorSimples(
+  db: Db,
+  cliente: string,
+  periodo: string,
+): Promise<void> {
+  await db.insert(simplesSemValor).values({ cliente, periodo }).onConflictDoNothing();
 }

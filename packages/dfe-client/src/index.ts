@@ -42,6 +42,7 @@ export {
   lerPdfReciboDctfweb,
   lerReciboDctfweb,
   type TributoReciboDctfweb,
+  textoDoPdf,
 } from "./dctfweb-pdf.ts";
 export { ConsumoIndevidoError, DfeError } from "./erros.ts";
 export {
@@ -77,6 +78,7 @@ export {
   type Nfse,
   raizXml,
 } from "./nfse-xml.ts";
+export { consultarPagamentos, type PagamentoArrecadado } from "./pagtoweb.ts";
 export {
   type DetalheParcelamento,
   emitirDasParcela,
@@ -102,6 +104,7 @@ export {
   type PedidoCalculoPgdas,
   type PeriodoPgdas,
   SERVICOS_PGDASD,
+  totalDebitoDeclaracaoPgdas,
 } from "./pgdasd.ts";
 export {
   CNPJ_TRIAL_PGMEI,

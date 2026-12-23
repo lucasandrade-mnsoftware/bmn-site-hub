@@ -2,7 +2,7 @@
 import { clientes, type Db, dividasMei, listarGuias, meiMeses, registrarGuia } from "@zen/db";
 import type { DasMei } from "@zen/dfe-client";
 import type { ClienteMei, MeiDoCliente } from "@zen/shared";
-import { and, asc, desc, eq, ne } from "drizzle-orm";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 
 export async function clienteMei(db: Db, cnpj: string) {
   const [c] = await db
@@ -13,18 +13,32 @@ export async function clienteMei(db: Db, cnpj: string) {
 }
 
 export async function listarMei(db: Db): Promise<ClienteMei[]> {
-  const [lista, todas] = await Promise.all([
+  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Recife" }).format(new Date());
+  const [lista, todas, meses, dividas] = await Promise.all([
     db
       .select({ cnpj: clientes.cnpj, nome: clientes.nome, ativo: clientes.ativo })
       .from(clientes)
       .where(eq(clientes.regimeTributario, "mei"))
       .orderBy(desc(clientes.ativo), asc(clientes.nome)),
     listarGuias(db, { tipo: "das_mei" }),
+    db
+      .select({
+        cliente: meiMeses.cliente,
+        vencidos: sql<number>`count(*) filter (where ${meiMeses.situacao} = 'aberto' and ${meiMeses.vencimento} < ${hoje})::int`,
+      })
+      .from(meiMeses)
+      .groupBy(meiMeses.cliente),
+    db
+      .select({ cliente: dividasMei.cliente, n: sql<number>`count(*)::int` })
+      .from(dividasMei)
+      .groupBy(dividasMei.cliente),
   ]);
   return lista.map((c) => {
     const u = todas.find((g) => g.cliente === c.cnpj);
     return {
       ...c,
+      vencidos: meses.find((m) => m.cliente === c.cnpj)?.vencidos ?? null,
+      dividas: dividas.find((x) => x.cliente === c.cnpj)?.n ?? 0,
       ultimoDas: u
         ? { periodo: u.periodo, total: u.total, vencimento: u.vencimento, geradoEm: u.geradoEm }
         : null,

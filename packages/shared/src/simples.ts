@@ -198,6 +198,8 @@ export function resumirMesSimples(
 
 export type EstadoMesSimples =
   | "pago"
+  | "parcelado"
+  | "sem-valor"
   | "sem-pagamento"
   | "malha"
   | "atrasada"
@@ -231,7 +233,11 @@ export function estadoMesSimples(
   hoje: string,
 ): EstadoMesSimples {
   if (mes?.malha && !/^liberada/i.test(mes.malha.trim())) return "malha";
-  if (mes?.declarada) return mes.pago ? "pago" : "sem-pagamento";
+  if (mes?.declarada) {
+    if (mes.pago) return "pago";
+    if (mes.parcelado) return "parcelado";
+    return mes.semValorDevido ? "sem-valor" : "sem-pagamento";
+  }
   if (periodo >= hoje.slice(0, 7)) return "futuro";
   return hoje > prazoDeclaracaoSimples(periodo) ? "atrasada" : "a-declarar";
 }
@@ -272,6 +278,8 @@ export function situacaoPagamentoSimples(
 ): SituacaoPagamentoSimples | null {
   switch (estado) {
     case "pago":
+    case "parcelado":
+    case "sem-valor":
       return "pago";
     case "malha":
       return "malha";
