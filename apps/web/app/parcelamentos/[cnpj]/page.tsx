@@ -79,7 +79,7 @@ async function Conteudo({ params }: { params: PageProps<"/parcelamentos/[cnpj]">
           </>
         }
       />
-      <div className="space-y-6">
+      <div className="space-y-10">
         {ativos.map((p) => (
           <CartaoParcelamento key={`${p.sistema}-${p.numero}`} p={p} mesAtual={mesAtual} />
         ))}
@@ -123,9 +123,16 @@ async function Conteudo({ params }: { params: PageProps<"/parcelamentos/[cnpj]">
   );
 }
 
+/** Bloco solto, no mesmo estilo dos cartões do resumo. */
+const ilha = "rounded-2xl bg-(--color-superficie) p-5 ring-1 ring-linha sm:p-6";
+
 function CartaoParcelamento({ p, mesAtual }: { p: ParcelamentoDetalhado; mesAtual: string }) {
   const totalAtualizado = p.debitos.reduce((t, d) => t + d.valorAtualizado, 0);
-  const resumo = [
+  const resumo: { rotulo: string; valor: React.ReactNode }[] = [
+    {
+      rotulo: "Situação",
+      valor: <SeloRitmo parcelamento={p} mesAtual={mesAtual} />,
+    },
     { rotulo: "Pedido em", valor: data(p.dataPedido) },
     { rotulo: "Parcelas pagas", valor: p.parcelasPagas === null ? "—" : String(p.parcelasPagas) },
     { rotulo: "Total pago", valor: p.valorPago === null ? "—" : reais(p.valorPago) },
@@ -140,8 +147,8 @@ function CartaoParcelamento({ p, mesAtual }: { p: ParcelamentoDetalhado; mesAtua
   ];
 
   return (
-    <Cartao>
-      <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+    <div className="space-y-5">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="flex flex-wrap items-center gap-2 font-semibold text-tinta">
             {NOME_SISTEMA_PARCELAMENTO[p.sistema]}
@@ -152,22 +159,26 @@ function CartaoParcelamento({ p, mesAtual }: { p: ParcelamentoDetalhado; mesAtua
             {p.situacao} desde {data(p.dataSituacao)}
           </p>
         </div>
-        <SeloRitmo parcelamento={p} mesAtual={mesAtual} />
       </div>
 
-      <dl className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {resumo.map((r) => (
-          <div key={r.rotulo} className="rounded-xl bg-papel px-4 py-3">
+          <div
+            key={r.rotulo}
+            className="rounded-xl bg-(--color-superficie) px-4 py-3 ring-1 ring-linha"
+          >
             <dt className="text-xs text-suave">{r.rotulo}</dt>
-            <dd className="mt-0.5 font-semibold text-tinta tabular-nums">{r.valor}</dd>
+            <dd className="mt-1 text-lg font-bold text-tinta tabular-nums">{r.valor}</dd>
           </div>
         ))}
       </dl>
 
-      <GuiasParcelamento cnpj={p.cliente} sistema={p.sistema} mesAtual={mesAtual} />
+      <Cartao>
+        <GuiasParcelamento cnpj={p.cliente} sistema={p.sistema} mesAtual={mesAtual} />
+      </Cartao>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <section>
+      <div className="grid gap-5 xl:grid-cols-2">
+        <section className={ilha}>
           <h3 className="mb-2 text-sm font-semibold text-tinta">
             Pagamentos <span className="font-normal text-suave">({p.pagamentos.length})</span>
           </h3>
@@ -218,7 +229,7 @@ function CartaoParcelamento({ p, mesAtual }: { p: ParcelamentoDetalhado; mesAtua
           )}
         </section>
 
-        <section>
+        <section className={ilha}>
           <h3 className="mb-2 text-sm font-semibold text-tinta">
             Débitos parcelados{" "}
             <span className="font-normal text-suave">
@@ -271,7 +282,7 @@ function CartaoParcelamento({ p, mesAtual }: { p: ParcelamentoDetalhado; mesAtua
           )}
         </section>
       </div>
-    </Cartao>
+    </div>
   );
 }
 

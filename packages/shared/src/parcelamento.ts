@@ -60,5 +60,6 @@ export function tipoGuiaParcelamento(
  * aparece como ativa (com o texto dela) em vez de sumir da lista de ativos.
  */
 export function parcelamentoAtivo(situacao: string): boolean {
-  return !/^\s*encerrad/i.test(situacao);
+  // "Não validado – primeira parcela não paga": o pedido nunca valeu, conta como encerrado.
+  return !/^\s*(encerrad|n[ãa]o validad)/i.test(situacao);
 }

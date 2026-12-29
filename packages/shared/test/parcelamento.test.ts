@@ -12,6 +12,7 @@ describe("parcelamentoAtivo", () => {
     assert.equal(parcelamentoAtivo("Em parcelamento"), true);
     assert.equal(parcelamentoAtivo("Encerrado a Pedido do Contribuinte"), false);
     assert.equal(parcelamentoAtivo("Encerrado Pedido do Contribuinte"), false);
+    assert.equal(parcelamentoAtivo("Não validado – primeira parcela não paga"), false);
     assert.equal(parcelamentoAtivo("Encerrado por Rescisão"), false);
   });
 
