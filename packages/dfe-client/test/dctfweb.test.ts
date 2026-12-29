@@ -51,6 +51,25 @@ describe("DCTFWeb", () => {
     );
   });
 
+  it("MG18 (gerador do recibo falhou na Receita): erro temporário, não 'não declarada'", async () => {
+    const integra = {
+      consultar: async () => ({
+        dados: null,
+        mensagens: [
+          { codigo: "[Aviso-DCTFWEB-MSGIC01]", texto: "Houve erro de negócio." },
+          {
+            codigo: "[Aviso-DCTFWEB-MG18]",
+            texto: "Gerador Relatório Recibo Entrega executado, mas retornou erro.",
+          },
+        ],
+      }),
+    } as unknown as ClienteIntegra;
+    await assert.rejects(
+      consultarReciboDctfweb(integra, "00000000000000", "2027-11"),
+      (e: unknown) => e instanceof DfeError && e.temporario && e.codigo === "MG18",
+    );
+  });
+
   it("mês fora do formato não chama o Integra", async () => {
     const f = integraFalso(null);
     await assert.rejects(gerarGuiaDctfweb(f.integra, "00000000000000", "202711"));

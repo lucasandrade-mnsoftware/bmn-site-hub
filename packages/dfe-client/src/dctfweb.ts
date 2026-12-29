@@ -69,6 +69,16 @@ export async function consultarReciboDctfweb(
     dados: dadosDoMes(mes),
   });
   const avisos = r.mensagens.filter(ehAviso);
+  // MG18 = o gerador do PDF do recibo falhou na Receita (visto 29/12/2026 em todos os
+  // clientes): não diz nada sobre a declaração. Temporário, para não gravar "não declarada".
+  const gerador = avisos.find((a) => a.codigo.includes("-MG18"));
+  if (r.dados === null && gerador) {
+    throw new DfeError(`Receita: ${gerador.texto} Tente mais tarde.`, {
+      servico: "Integra Contador",
+      codigo: "MG18",
+      temporario: true,
+    });
+  }
   if (r.dados === null) return { pdf: null, avisos };
   return { pdf: pdfDe(r.dados, idServico), avisos };
 }

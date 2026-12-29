@@ -584,10 +584,28 @@ export async function processarPedidoPgfn(
   const log = (m: string) => console.log(`[pgfn] Pedido ${pedido.emissaoId}: ${m}.`);
   let contexto: BrowserContext | undefined;
   let navegador: Browser | undefined;
+  // Cancelado no painel enquanto a janela está aberta: fecha o navegador para liberar a fila
+  // (senão o robô segue esperando o captcha e o próximo pedido não começa).
+  let cancelado = false;
+  const vigia = setInterval(async () => {
+    const [l] = await db
+      .select({ status: pgfnEmissoes.status })
+      .from(pgfnEmissoes)
+      .where(eq(pgfnEmissoes.id, pedido.emissaoId))
+      .catch(() => []);
+    if (l && l.status !== "rodando" && !cancelado) {
+      cancelado = true;
+      log("cancelado no painel; fechando a janela");
+      await contexto?.close().catch(() => {});
+      await navegador?.close().catch(() => {});
+    }
+  }, 3_000);
   try {
     if (config.tela) {
       // Janela visível na tela virtual do servidor (a pessoa usa pelo noVNC no painel).
       navegador = await chromium.connect(config.tela, {
+        // Tela fora do ar: falha em 60 s em vez de travar a fila.
+        timeout: 60_000,
         headers: {
           "x-playwright-launch-options": JSON.stringify({
             headless: false,
@@ -688,6 +706,7 @@ export async function processarPedidoPgfn(
       ? `ok (${saidas.join("; ")})`
       : "guia do mês já paga e sem pendentes pedidos; nada emitido";
   } catch (err) {
+    if (cancelado) return "cancelado no painel";
     const msg = mascararDocumentos((err as Error).message).slice(0, 500);
     await db
       .update(pgfnEmissoes)
@@ -695,6 +714,7 @@ export async function processarPedidoPgfn(
       .where(eq(pgfnEmissoes.id, pedido.emissaoId));
     return `falhou (${msg.slice(0, 120)})`;
   } finally {
+    clearInterval(vigia);
     await contexto?.close().catch(() => {});
     await navegador?.close().catch(() => {});
   }

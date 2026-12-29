@@ -237,6 +237,8 @@ const { PLAYWRIGHT_WS, PGFN_TELA_WS } = process.env;
 const abrirNavegadorFgts = PGFN_TELA_WS
   ? () =>
       chromium.connect(PGFN_TELA_WS, {
+        // Tela fora do ar: falha em 60 s em vez de travar a fila.
+        timeout: 60_000,
         headers: {
           "x-playwright-launch-options": JSON.stringify({
             headless: false,
@@ -245,7 +247,7 @@ const abrirNavegadorFgts = PGFN_TELA_WS
         },
       })
   : PLAYWRIGHT_WS
-    ? () => chromium.connect(PLAYWRIGHT_WS)
+    ? () => chromium.connect(PLAYWRIGHT_WS, { timeout: 60_000 })
     : undefined;
 const esperaCaptchaFgts = PGFN_TELA_WS ? 15 * 60_000 : 0;
 console.log(
