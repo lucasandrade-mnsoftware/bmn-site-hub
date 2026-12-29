@@ -1056,6 +1056,8 @@ export const pgfnEmissoes = pgTable(
           pagamento: string | null;
         }[]
       >(),
+    /** "Data da Adesão" lida no SISPAR (dd/mm/aaaa). */
+    dataAdesao: text(),
     /** Pedido também das parcelas em atraso (cada uma vira outra linha, com o mês dela). */
     incluirPendentes: boolean().notNull().default(false),
     /** Guia mandada ao cliente (pelo robô ou marcada à mão no painel). */

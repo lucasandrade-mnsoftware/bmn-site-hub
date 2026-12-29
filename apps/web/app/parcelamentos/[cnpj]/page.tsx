@@ -130,9 +130,13 @@ function CartaoParcelamento({ p, mesAtual }: { p: ParcelamentoDetalhado; mesAtua
     { rotulo: "Parcelas pagas", valor: p.parcelasPagas === null ? "—" : String(p.parcelasPagas) },
     { rotulo: "Total pago", valor: p.valorPago === null ? "—" : reais(p.valorPago) },
     {
-      rotulo: "Última parcela paga",
-      valor: p.ultimaParcelaPaga ? mesLongo(p.ultimaParcelaPaga) : "—",
+      rotulo: "Falta pagar",
+      valor:
+        p.restantes?.valorPrestacao == null
+          ? "—"
+          : reais(p.restantes.valorPrestacao * p.restantes.parcelas),
     },
+    { rotulo: "Parcelas restantes", valor: p.restantes ? String(p.restantes.parcelas) : "—" },
   ];
 
   return (
@@ -151,7 +155,7 @@ function CartaoParcelamento({ p, mesAtual }: { p: ParcelamentoDetalhado; mesAtua
         <SeloRitmo parcelamento={p} mesAtual={mesAtual} />
       </div>
 
-      <dl className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {resumo.map((r) => (
           <div key={r.rotulo} className="rounded-xl bg-papel px-4 py-3">
             <dt className="text-xs text-suave">{r.rotulo}</dt>

@@ -63,4 +63,5 @@ export type PedidoFgts = {
  * já preenchido, e espera a pessoa resolver o captcha e gerar a guia.
  */
 export const FILA_PGFN_PARCELA = "pgfn-parcela";
-export type PedidoPgfnParcela = { emissaoId: number };
+/** `enviar: false` = só gera a guia, sem mandar ao cliente (sem o campo, envia). */
+export type PedidoPgfnParcela = { emissaoId: number; enviar?: boolean };

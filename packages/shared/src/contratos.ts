@@ -101,6 +101,12 @@ export type ParcelamentoResumo = {
   /** AAAA-MM-DD: data de arrecadação mais recente. */
   ultimoPagamento: string | null;
   valorUltimaParcela: number | null;
+  /**
+   * Parcelas que faltam (total da consolidação, ou da reconsolidação mais recente, menos as
+   * pagas depois dela) e o valor de referência: a última parcela paga (com Selic) ou a
+   * parcela básica. Null sem detalhe ou se não for ativo.
+   */
+  restantes: { parcelas: number; valorPrestacao: number | null } | null;
   /** ISO com hora. */
   detalhadoEm: string | null;
   sincronizadoEm: string;
@@ -921,6 +927,8 @@ export type DetalheParcelamentoPgfn = {
   emissoes: EmissaoPgfn[];
   /** Tabela de prestações da consulta mais recente ao SISPAR (null = ainda não lida). */
   prestacoes: { lidaEm: string; linhas: PrestacaoSispar[] } | null;
+  /** "Data da Adesão" da leitura mais recente do SISPAR (dd/mm/aaaa). */
+  dataAdesao: string | null;
 };
 
 /** POST /pgfn/parcelamentos */

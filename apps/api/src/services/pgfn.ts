@@ -60,6 +60,7 @@ export async function detalheParcelamentoPgfn(
       restantes: restantesDe(linhas),
     },
     emissoes,
+    dataAdesao: linhas.find((x) => x.dataAdesao)?.dataAdesao ?? null,
     prestacoes: (() => {
       const e = linhas.find((x) => x.prestacoes?.length);
       return e?.prestacoes

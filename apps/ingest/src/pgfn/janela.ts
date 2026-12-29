@@ -162,6 +162,7 @@ async function emitirLinhaDoMes(
   incluirPendentes: boolean,
   log: (m: string) => void,
   aoAnalisar: (a: AnalisePgfn | null) => void,
+  aoParar: (motivo: string) => void,
 ): Promise<{ competencia: string; pdf: Buffer }[]> {
   const [mm, aaaa] = competencia.split("/");
   const alvo = `/${mm}/${aaaa}`;
@@ -301,6 +302,13 @@ async function emitirLinhaDoMes(
       saldo: lerValorSispar(l.saldo),
       pagamento: l.pagamento,
     }));
+    analise.dataAdesao =
+      (
+        await p
+          .locator("body")
+          .innerText()
+          .catch(() => "")
+      ).match(/Data da Ades[ãa]o:\s*(\d{2}\/\d{2}\/\d{4})/)?.[1] ?? null;
   }
   aoAnalisar(analise);
   log(
@@ -382,7 +390,21 @@ async function emitirLinhaDoMes(
     const emitir = p
       .getByRole("button", { name: /^\s*Emitir\s*$/i })
       .or(p.locator('input[type="submit"][value="Emitir"], input[type="button"][value="Emitir"]'));
-    await emitir.first().waitFor({ state: "visible", timeout: 30_000 });
+    await emitir
+      .first()
+      .waitFor({ state: "visible", timeout: 30_000 })
+      .catch(async () => {
+        // Para saber o que o SISPAR mostrou no lugar (ex.: parcela vencida pede outro passo).
+        const botoes = await p
+          .locator('button, input[type="submit"], input[type="button"]')
+          .evaluateAll((els) =>
+            els.map((el) => (el as HTMLInputElement).value || el.textContent?.trim()).join(" | "),
+          )
+          .catch(() => "?");
+        throw new Error(
+          `Sem o botão Emitir no quadro de ${fim.slice(1)}; botões: ${botoes.slice(0, 200)}`,
+        );
+      });
     guardarValor(await lerValorPrestacao());
     await emitir.first().click();
     // Página do resultado: o link com o número do documento abre/baixa o PDF.
@@ -432,16 +454,45 @@ async function emitirLinhaDoMes(
 
   const guias: { competencia: string; pdf: Buffer }[] = [];
   for (const [i, g] of alvos.entries()) {
-    if (i > 0) await voltarParaTabela(p);
-    guias.push({ competencia: g.competencia, pdf: await emitirUma(g.fim) });
-    log(`guia ${g.competencia} emitida`);
+    try {
+      if (i > 0) await voltarParaTabela(p);
+      guias.push({ competencia: g.competencia, pdf: await emitirUma(g.fim) });
+      log(`guia ${g.competencia} emitida`);
+    } catch (err) {
+      // Já há guia emitida: fica com ela e avisa das que faltaram, em vez de travar a janela.
+      if (guias.length === 0) throw err;
+      const resto = alvos
+        .slice(i)
+        .map((x) => x.competencia)
+        .join(", ");
+      log(
+        `parou em ${g.competencia} (${(err as Error).message.slice(0, 150)}); sem guia: ${resto}`,
+      );
+      aoParar(`Guias de ${resto} não emitidas: ${(err as Error).message.slice(0, 200)}`);
+      break;
+    }
   }
   log(`prestação ${analise?.valorPrestacao ?? "?"} × ${analise?.restantes ?? "?"} restante(s)`);
   return guias;
 }
 
-/** Do resultado da emissão de volta à tabela de prestações (voltar do navegador). */
+/** Do resultado da emissão de volta à tabela de prestações (botão Voltar ou voltar do navegador). */
 async function voltarParaTabela(p: Page): Promise<void> {
+  const voltar = p
+    .getByRole("button", { name: /Voltar/i })
+    .or(p.locator('input[type="button"][value*="Voltar"], input[type="submit"][value*="Voltar"]'));
+  if (
+    await voltar
+      .first()
+      .isVisible()
+      .catch(() => false)
+  ) {
+    await voltar
+      .first()
+      .click()
+      .catch(() => {});
+    await p.waitForURL(/resumoParcelamento/i, { timeout: 30_000 }).catch(() => {});
+  }
   for (let i = 0; i < 4 && !/resumoParcelamento/i.test(p.url()); i++) {
     await p.goBack({ waitUntil: "domcontentloaded" }).catch(() => null);
   }
@@ -502,6 +553,7 @@ async function fluxoAssistido(
   incluirPendentes: boolean,
   log: (m: string) => void,
   aoAnalisar: (a: AnalisePgfn | null) => void,
+  aoParar: (motivo: string) => void,
 ): Promise<{ competencia: string; pdf: Buffer }[] | null> {
   try {
     await esperarCaptchaMarcado(p);
@@ -514,9 +566,19 @@ async function fluxoAssistido(
     await p.locator('button[id$="btnConsultar"]').click({ timeout: 15_000 });
     await p.waitForURL(/resumoParcelamento/i, { timeout: 60_000 });
     await p.waitForLoadState("domcontentloaded").catch(() => {});
-    return await emitirLinhaDoMes(p, contexto, d.competencia, incluirPendentes, log, aoAnalisar);
+    return await emitirLinhaDoMes(
+      p,
+      contexto,
+      d.competencia,
+      incluirPendentes,
+      log,
+      aoAnalisar,
+      aoParar,
+    );
   } catch (e) {
-    log(`passo automático parou (${(e as Error).message.slice(0, 150)}); termine na janela`);
+    const motivo = (e as Error).message.slice(0, 200);
+    log(`passo automático parou (${motivo}); termine na janela`);
+    aoParar(`Passo automático parou: ${motivo}. Termine na janela da tela (o PDF é pego).`);
     return null;
   }
 }
@@ -731,11 +793,29 @@ export async function processarPedidoPgfn(
       log("não consegui preencher; use a faixa"),
     );
     let analise: AnalisePgfn | null = null;
-    let guias = await fluxoAssistido(pagina, contexto, dados, e.incluirPendentes, log, (a) => {
-      analise = a;
-    });
+    let aviso: string | null = null;
+    let guias = await fluxoAssistido(
+      pagina,
+      contexto,
+      dados,
+      e.incluirPendentes,
+      log,
+      (a) => {
+        analise = a;
+      },
+      // Aparece no painel enquanto a janela espera a pessoa (antes parecia travado).
+      (motivo) => {
+        aviso = motivo;
+        db.update(pgfnEmissoes)
+          .set({ erro: motivo })
+          .where(eq(pgfnEmissoes.id, pedido.emissaoId))
+          .catch(() => {});
+      },
+    );
     const lida = analise as AnalisePgfn | null;
     if (lida) dados.pendencias = lida.pendencias;
+    // Guias automáticas com aviso = parou no meio (pendentes sem guia): o aviso fica gravado.
+    const faltaram = guias ? (aviso as string | null) : null;
     // Passo automático parou: a pessoa termina na janela e o PDF que sair é a guia do mês.
     if (!guias) {
       const b = await pdf;
@@ -751,6 +831,7 @@ export async function processarPedidoPgfn(
       parcelasRestantes: lida?.restantes ?? null,
       valorPrestacao: lida?.valorPrestacao ?? null,
       prestacoes: lida?.prestacoes ?? null,
+      dataAdesao: lida?.dataAdesao ?? null,
     };
     // A emissão pedida fica com a guia do mês; sem ela (mês pago), fica sem PDF.
     if (!guias.some((g) => g.competencia === e.competencia)) {
@@ -785,12 +866,17 @@ export async function processarPedidoPgfn(
           ...situacao,
           armazenamento: guardado.armazenamento,
           arquivo: guardado.caminho,
-          erro: null,
+          erro: id === pedido.emissaoId ? faltaram : null,
           terminadoEm: new Date(),
         })
         .where(eq(pgfnEmissoes.id, id));
       // O envio não desfaz a guia: se o WhatsApp falhar, a guia continua salva e o log avisa.
       const mes = { ...dados, competencia: g.competencia.split("-").reverse().join("/") };
+      // Pedido com "Mandar pro cliente" desmarcado: só gera.
+      if (pedido.enviar === false) {
+        saidas.push(`${g.competencia}: gerada, sem envio`);
+        continue;
+      }
       const r = await enviarGuia(db, envio, id, mes, g.pdf, nome);
       if (!r.startsWith("enviada")) {
         await db

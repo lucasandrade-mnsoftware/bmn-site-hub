@@ -27,20 +27,36 @@ const colunasResumo = {
   ultimaParcelaPaga: parcelamentos.ultimaParcelaPaga,
   ultimoPagamento: parcelamentos.ultimoPagamento,
   valorUltimaParcela: parcelamentos.valorUltimaParcela,
+  detalhe: parcelamentos.detalhe,
   detalhadoEm: parcelamentos.detalhadoEm,
   sincronizadoEm: parcelamentos.sincronizadoEm,
 };
 
 /** Linha do select acima: igual ao contrato, mas com Date e sem `ativo`. */
-type LinhaResumo = Omit<ParcelamentoResumo, "ativo" | "detalhadoEm" | "sincronizadoEm"> & {
+type LinhaResumo = Omit<
+  ParcelamentoResumo,
+  "ativo" | "restantes" | "detalhadoEm" | "sincronizadoEm"
+> & {
+  detalhe: unknown;
   detalhadoEm: Date | null;
   sincronizadoEm: Date;
 };
 
-function paraResumo({ detalhadoEm, sincronizadoEm, ...l }: LinhaResumo): ParcelamentoResumo {
+function paraResumo({
+  detalhe,
+  detalhadoEm,
+  sincronizadoEm,
+  ...l
+}: LinhaResumo): ParcelamentoResumo {
+  const ativo = parcelamentoAtivo(l.situacao);
+  const parcelas = ativo ? parcelasRestantes(detalhe) : null;
   return {
     ...l,
-    ativo: parcelamentoAtivo(l.situacao),
+    ativo,
+    restantes:
+      parcelas === null
+        ? null
+        : { parcelas, valorPrestacao: l.valorUltimaParcela ?? parcelaBasica(detalhe) },
     detalhadoEm: detalhadoEm?.toISOString() ?? null,
     sincronizadoEm: sincronizadoEm.toISOString(),
   };
@@ -105,6 +121,55 @@ export function lerPagamentos(detalhe: unknown): PagamentoParcelaResumo[] {
   );
 }
 
+/** Reconsolidações (o nome do campo muda por modalidade), da mais recente para a mais antiga. */
+function reconsolidacoes(
+  detalhe: Objeto,
+): { data: string; parcelas: number; basica: number | null }[] {
+  return [
+    ...lista(detalhe.consolidacoesRestanteDivida),
+    ...lista(detalhe.alteracoesDivida),
+    ...lista(detalhe.alteracoesDividas),
+  ]
+    .map((a) => ({
+      data: dataDe(a.dataAlteracaoDivida, 8) ?? "",
+      parcelas: numero(a.parcelasRemanescentes) ?? -1,
+      basica: numero(a.parcelaBasica),
+    }))
+    .filter((a) => a.data && a.parcelas >= 0)
+    .sort((a, b) => b.data.localeCompare(a.data));
+}
+
+/**
+ * Parcelas que faltam: as remanescentes da reconsolidação mais recente menos as pagas depois
+ * dela; sem reconsolidação, a quantidade da consolidação original menos as pagas.
+ */
+export function parcelasRestantes(detalhe: unknown): number | null {
+  if (!ehObjeto(detalhe)) return null;
+  const pagamentos = lerPagamentos(detalhe);
+  const ultima = reconsolidacoes(detalhe)[0];
+  if (ultima) {
+    const depois = new Set(
+      pagamentos.filter((p) => p.dataArrecadacao > ultima.data).map((p) => p.mes),
+    );
+    return Math.max(0, ultima.parcelas - depois.size);
+  }
+  const total = ehObjeto(detalhe.consolidacaoOriginal)
+    ? numero(detalhe.consolidacaoOriginal.quantidadeParcelas)
+    : null;
+  if (total === null) return null;
+  return Math.max(0, total - new Set(pagamentos.map((p) => p.mes)).size);
+}
+
+function parcelaBasica(detalhe: unknown): number | null {
+  if (!ehObjeto(detalhe)) return null;
+  return (
+    reconsolidacoes(detalhe)[0]?.basica ??
+    (ehObjeto(detalhe.consolidacaoOriginal)
+      ? numero(detalhe.consolidacaoOriginal.parcelaBasica)
+      : null)
+  );
+}
+
 /** Débitos da consolidação original (o campo é igual nas 8 modalidades). */
 export function lerDebitos(detalhe: unknown): DebitoParcelado[] {
   if (!ehObjeto(detalhe) || !ehObjeto(detalhe.consolidacaoOriginal)) return [];
@@ -139,17 +204,17 @@ export async function parcelamentosDoCliente(
   cliente: string,
 ): Promise<ParcelamentosDoCliente | null> {
   const linhas = await db
-    .select({ ...colunasResumo, detalhe: parcelamentos.detalhe })
+    .select(colunasResumo)
     .from(parcelamentos)
     .leftJoin(clientes, eq(clientes.cnpj, parcelamentos.cliente))
     .where(eq(parcelamentos.cliente, cliente))
     .orderBy(asc(parcelamentos.sistema), asc(parcelamentos.numero));
   if (linhas.length === 0) return null;
 
-  const detalhados: ParcelamentoDetalhado[] = linhas.map(({ detalhe, ...l }) => ({
+  const detalhados: ParcelamentoDetalhado[] = linhas.map((l) => ({
     ...paraResumo(l),
-    pagamentos: lerPagamentos(detalhe),
-    debitos: lerDebitos(detalhe),
+    pagamentos: lerPagamentos(l.detalhe),
+    debitos: lerDebitos(l.detalhe),
   }));
   return {
     cliente,

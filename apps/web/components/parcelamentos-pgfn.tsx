@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { documento } from "@/lib/formatar";
+import { ExportarCsv } from "./exportar-csv";
 import { COR_ESTADO } from "./monitor-ui";
 import { TelaSispar } from "./tela-sispar";
 
@@ -59,7 +60,7 @@ type Situacao = "em_dia" | "pendencias" | "processando" | "erro" | "sem_consulta
 
 const SITUACAO: Record<Situacao, { texto: string; cor: string }> = {
   em_dia: { texto: "Em dia", cor: COR_ESTADO.em_dia },
-  pendencias: { texto: "Com pendências", cor: COR_ESTADO.atencao },
+  pendencias: { texto: "Em atraso", cor: COR_ESTADO.atencao },
   processando: { texto: "Processando", cor: "#139a9e" },
   erro: { texto: "Erro", cor: COR_ESTADO.atencao },
   sem_consulta: { texto: "Sem consulta", cor: COR_ESTADO.sem_dados },
@@ -239,13 +240,42 @@ export function ParcelamentosPgfn({
         </p>
       )}
 
-      <input
-        type="search"
-        value={busca}
-        onChange={(e) => setBusca(e.target.value)}
-        placeholder="Filtre por nome, CNPJ ou nº do parcelamento"
-        className="w-full max-w-md rounded-lg border border-linha bg-(--color-superficie) px-3 py-2 text-sm text-tinta placeholder:text-apagado focus:border-turquesa focus:outline-none"
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="search"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder="Filtre por nome, CNPJ ou nº do parcelamento"
+          className="w-full max-w-md rounded-lg border border-linha bg-(--color-superficie) px-3 py-2 text-sm text-tinta placeholder:text-apagado focus:border-turquesa focus:outline-none"
+        />
+        <ExportarCsv
+          arquivo="parcelamentos-pgfn"
+          cabecalho={[
+            "Cliente",
+            "CNPJ",
+            "Número",
+            "Natureza",
+            "Situação",
+            "Em atraso",
+            "Parcelas restantes",
+            "Valor da prestação",
+            "Falta pagar",
+          ]}
+          linhas={visiveis.map((p) => [
+            p.clienteNome,
+            documento(p.cliente),
+            p.numero,
+            NOME_NATUREZA_PGFN[p.natureza],
+            SITUACAO[situacaoDe(p.ultimaEmissao)].texto,
+            p.ultimaEmissao?.pendencias.length,
+            p.restantes?.parcelas,
+            p.restantes?.valorPrestacao,
+            p.restantes?.valorPrestacao != null
+              ? p.restantes.valorPrestacao * p.restantes.parcelas
+              : null,
+          ])}
+        />
+      </div>
 
       {parcelamentos.length === 0 ? (
         <p className="py-8 text-center text-xs text-suave">
@@ -341,7 +371,7 @@ export function Selo({ e }: { e: EmissaoPgfn | null }) {
       }}
     >
       {s.texto}
-      {e && e.pendencias.length > 0 && ` (${e.pendencias.length})`}
+      {e && e.pendencias.length > 0 && ` · ${e.pendencias.length}`}
     </span>
   );
 }

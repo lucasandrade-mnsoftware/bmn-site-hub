@@ -29,6 +29,7 @@ export function AcoesParcelamentoPgfn({
   const router = useRouter();
   const [competencia, setCompetencia] = useState(mesAtual);
   const [pendentes, setPendentes] = useState(false);
+  const [enviar, setEnviar] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
 
@@ -41,14 +42,18 @@ export function AcoesParcelamentoPgfn({
 
   async function gerar() {
     setOcupado(true);
-    const erro = await postar(`pgfn/parcelamentos/${id}/emitir`, { competencia, pendentes });
+    const erro = await postar(`pgfn/parcelamentos/${id}/emitir`, {
+      competencia,
+      pendentes,
+      enviar,
+    });
     setOcupado(false);
     setMsg(
       erro
         ? { ok: false, texto: erro }
         : {
             ok: true,
-            texto: `Guia de ${mesBr(competencia)} na fila: a janela do SISPAR abre no computador do worker.`,
+            texto: `Guia de ${mesBr(competencia)} na fila${enviar ? "" : " (sem envio ao cliente)"}: a janela do SISPAR abre na tela.`,
           },
     );
     if (!erro) router.refresh();
@@ -91,6 +96,15 @@ export function AcoesParcelamentoPgfn({
           <option value="mes">Só a guia do mês</option>
           <option value="todas">Mês + pendentes</option>
         </select>
+        <label className="flex items-center gap-2 text-sm text-tinta">
+          <input
+            type="checkbox"
+            className="size-4 accent-turquesa"
+            checked={enviar}
+            onChange={(e) => setEnviar(e.target.checked)}
+          />
+          Mandar pro cliente
+        </label>
         <button
           type="button"
           className={botao}

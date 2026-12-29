@@ -13,8 +13,9 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { AcoesParcelamentoPgfn } from "@/components/acoes-parcelamento-pgfn";
+import { ExportarCsv } from "@/components/exportar-csv";
 import { Bloco } from "@/components/monitor-ui";
-import { Restantes, Selo } from "@/components/parcelamentos-pgfn";
+import { Selo } from "@/components/parcelamentos-pgfn";
 import { ApiIndisponivel } from "@/lib/api";
 import { obterParcelamentoPgfn } from "@/lib/dados";
 import { dataLocal, documento } from "@/lib/formatar";
@@ -24,6 +25,8 @@ export const metadata: Metadata = { title: "Parcelamento da PGFN" };
 
 // O mesBr do componente é de cliente: o servidor não pode chamá-lo.
 const mesBr = (m: string) => m.split("-").reverse().join("/");
+const hojeRecife = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Recife" }).format(new Date());
 
 export default function Pagina({ params }: PageProps<"/parcelamentos/pgfn/[id]">) {
   return (
@@ -65,9 +68,7 @@ async function Conteudo({ params }: { params: Promise<{ id: string }> }) {
   const p = d.parcelamento;
   const atual = d.emissoes.find((e) => e.situacao) ?? null;
   const pendencias = atual?.pendencias ?? [];
-  const emAtraso = pendencias.reduce((t, x) => t + x.valor, 0);
-  const comPdf = d.emissoes.filter((e) => e.status === "ok" && e.arquivo);
-  const enviadas = comPdf.filter((e) => e.enviadaCliente).length;
+  const pagas = d.prestacoes?.linhas.filter((x) => x.saldo === 0) ?? null;
   const emAndamento = d.emissoes.some((e) => e.status === "na_fila" || e.status === "rodando");
 
   return (
@@ -87,7 +88,7 @@ async function Conteudo({ params }: { params: Promise<{ id: string }> }) {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <Numero rotulo="Situação">
           {atual ? <Selo e={atual} /> : <span className="text-suave">Sem consulta</span>}
           {atual && (
@@ -96,21 +97,17 @@ async function Conteudo({ params }: { params: Promise<{ id: string }> }) {
             </span>
           )}
         </Numero>
-        <Numero rotulo="Parcelas em atraso">
-          <span className={pendencias.length ? "text-critico" : ""}>{pendencias.length}</span>
-          {pendencias.length > 0 && (
-            <span className="block text-xs font-normal text-critico">
-              {formatarReais(emAtraso)}
-            </span>
-          )}
+        <Numero rotulo="Pedido em">{d.dataAdesao ?? "—"}</Numero>
+        <Numero rotulo="Parcelas pagas">{pagas ? pagas.length : "—"}</Numero>
+        <Numero rotulo="Total pago">
+          {pagas ? formatarReais(pagas.reduce((t, x) => t + (x.valor ?? 0), 0)) : "—"}
         </Numero>
         <Numero rotulo="Falta pagar">
-          <Restantes r={p.restantes} />
+          {p.restantes?.valorPrestacao != null
+            ? formatarReais(p.restantes.valorPrestacao * p.restantes.parcelas)
+            : "—"}
         </Numero>
-        <Numero rotulo="Guias geradas">{comPdf.length}</Numero>
-        <Numero rotulo="Enviadas ao cliente">
-          {enviadas}/{comPdf.length}
-        </Numero>
+        <Numero rotulo="Parcelas restantes">{p.restantes ? p.restantes.parcelas : "—"}</Numero>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -127,7 +124,8 @@ async function Conteudo({ params }: { params: Promise<{ id: string }> }) {
             }
           />
           <p className="mt-3 text-xs text-apagado">
-            A janela do SISPAR abre na tela; você marca o captcha e o robô emite, salva e envia.
+            A janela do SISPAR abre na tela; você marca o captcha e o robô emite e salva; só manda
+            ao cliente com “Mandar pro cliente” marcado.
           </p>
         </Bloco>
         <Bloco titulo="Parcelas em atraso" descricao="Da última consulta ao SISPAR.">
@@ -164,6 +162,27 @@ async function Conteudo({ params }: { params: Promise<{ id: string }> }) {
         <Bloco
           titulo="Prestações"
           descricao={`Cópia da tabela do SISPAR, lida em ${dataLocal(d.prestacoes.lidaEm)}.`}
+          acao={
+            <ExportarCsv
+              arquivo={`prestacoes-pgfn-${p.numero}`}
+              cabecalho={[
+                "Prestação",
+                "Vencimento",
+                "Valor",
+                "Saldo devedor",
+                "Pagamento",
+                "Situação",
+              ]}
+              linhas={d.prestacoes.linhas.map((l) => [
+                l.prestacao,
+                l.vencimento,
+                l.valor,
+                l.saldo === 0 ? 0 : (p.restantes?.valorPrestacao ?? null),
+                l.pagamento,
+                SITUACAO_PRESTACAO[situacaoPrestacaoPgfn(l, hojeRecife())].texto,
+              ])}
+            />
+          }
         >
           <TabelaPrestacoes
             linhas={d.prestacoes.linhas}
@@ -258,7 +277,7 @@ function TabelaPrestacoes({
   /** "Valor da Prestação" com juros (o mesmo do Falta pagar): o saldo de cada parcela em aberto. */
   valorPrestacao: number | null;
 }) {
-  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Recife" }).format(new Date());
+  const hoje = hojeRecife();
   // Guia gerada de cada mês: a mais recente com PDF (emissões vêm da mais nova).
   const guiaDoMes = (venc: string) => {
     const [, mm, aaaa] = venc.split("/");

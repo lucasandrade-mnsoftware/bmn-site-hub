@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { data, dataLocal, documento, mesCurto, mesLongo, reais } from "@/lib/formatar";
 import { ritmoParcelamento } from "@/lib/regras";
 import type { ParcelamentoResumo } from "@/lib/tipos";
+import { ExportarCsv } from "./exportar-csv";
 import { COR_ESTADO } from "./monitor-ui";
 
 /** Situação na tabela (mesmo padrão da PGFN): em dia, com pendências ou encerrado. */
@@ -88,13 +89,46 @@ export function TabelaParcelamentos({
         ))}
       </div>
 
-      <input
-        type="search"
-        value={busca}
-        onChange={(e) => setBusca(e.target.value)}
-        placeholder="Filtre por nome, CNPJ, modalidade ou nº do parcelamento"
-        className="w-full max-w-md rounded-lg border border-linha bg-(--color-superficie) px-3 py-2 text-sm text-tinta placeholder:text-apagado focus:border-turquesa focus:outline-none"
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="search"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder="Filtre por nome, CNPJ, modalidade ou nº do parcelamento"
+          className="w-full max-w-md rounded-lg border border-linha bg-(--color-superficie) px-3 py-2 text-sm text-tinta placeholder:text-apagado focus:border-turquesa focus:outline-none"
+        />
+        <ExportarCsv
+          arquivo="parcelamentos"
+          cabecalho={[
+            "Cliente",
+            "CNPJ",
+            "Modalidade",
+            "Número",
+            "Pedido em",
+            "Situação",
+            "Parcelas pagas",
+            "Total pago",
+            "Última parcela paga",
+            "Parcelas restantes",
+            "Falta pagar",
+          ]}
+          linhas={visiveis.map((p) => [
+            nomeCliente(p),
+            documento(p.cliente),
+            NOME_SISTEMA_PARCELAMENTO[p.sistema],
+            p.numero,
+            data(p.dataPedido),
+            SITUACAO[situacaoDe(p, mesAtual)].texto,
+            p.parcelasPagas,
+            p.valorPago,
+            p.ultimaParcelaPaga,
+            p.restantes?.parcelas,
+            p.restantes?.valorPrestacao != null
+              ? p.restantes.valorPrestacao * p.restantes.parcelas
+              : null,
+          ])}
+        />
+      </div>
 
       <div className="-mx-5 overflow-x-auto sm:-mx-6">
         <table className="w-full min-w-[46rem] text-left text-[0.8125rem]">
@@ -105,6 +139,7 @@ export function TabelaParcelamentos({
               <th className="px-3 py-2.5 font-medium">Parcelamento</th>
               <th className="px-3 py-2.5 font-medium">Última parcela paga</th>
               <th className="px-3 py-2.5 text-right font-medium">Pago até agora</th>
+              <th className="px-3 py-2.5 text-right font-medium">Falta</th>
               <th className="px-5 py-2.5 text-right font-medium sm:px-6">Ações</th>
             </tr>
           </thead>
@@ -161,6 +196,28 @@ export function TabelaParcelamentos({
                           {p.parcelasPagas} parcela{p.parcelasPagas === 1 ? "" : "s"}
                         </div>
                       </>
+                    ) : (
+                      <span className="text-apagado">—</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">
+                    {p.restantes ? (
+                      <span
+                        title={
+                          p.restantes.valorPrestacao !== null
+                            ? `${p.restantes.parcelas} × ${reais(p.restantes.valorPrestacao)} (última parcela paga ou parcela básica)`
+                            : undefined
+                        }
+                      >
+                        <div className="font-medium text-tinta">
+                          {p.restantes.valorPrestacao !== null
+                            ? reais(p.restantes.valorPrestacao * p.restantes.parcelas)
+                            : "—"}
+                        </div>
+                        <div className="text-xs text-apagado">
+                          {p.restantes.parcelas} parcela{p.restantes.parcelas === 1 ? "" : "s"}
+                        </div>
+                      </span>
                     ) : (
                       <span className="text-apagado">—</span>
                     )}

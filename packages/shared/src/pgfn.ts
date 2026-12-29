@@ -68,6 +68,8 @@ export type AnalisePgfn = {
   valorPrestacao?: number | null;
   /** A tabela inteira, como o robô leu. */
   prestacoes?: PrestacaoSispar[];
+  /** "Data da Adesão" do quadro da negociação (dd/mm/aaaa). */
+  dataAdesao?: string | null;
 };
 
 /** "24.623,80" → 24623.8 (null se não for valor). */

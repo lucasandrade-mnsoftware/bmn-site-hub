@@ -118,7 +118,10 @@ export function rotasPgfn(app: FastifyInstance, db: Db, fila?: FilaPgfn) {
     },
   );
 
-  app.post<{ Params: { id: string }; Body: { competencia: string; pendentes?: boolean } }>(
+  app.post<{
+    Params: { id: string };
+    Body: { competencia: string; pendentes?: boolean; enviar?: boolean };
+  }>(
     "/pgfn/parcelamentos/:id/emitir",
     {
       schema: {
@@ -129,6 +132,8 @@ export function rotasPgfn(app: FastifyInstance, db: Db, fila?: FilaPgfn) {
             competencia: { type: "string", pattern: PERIODO },
             // Também as parcelas em atraso (cada uma vira outra guia).
             pendentes: { type: "boolean" },
+            // "Mandar pro cliente": sem ele, só gera a guia.
+            enviar: { type: "boolean" },
           },
           required: ["competencia"],
           additionalProperties: false,
@@ -150,7 +155,7 @@ export function rotasPgfn(app: FastifyInstance, db: Db, fila?: FilaPgfn) {
         req.body.pendentes === true,
       );
       try {
-        await fila.pedir({ emissaoId });
+        await fila.pedir({ emissaoId, enviar: req.body.enviar === true });
       } catch {
         await marcarEmissaoPgfnFalhou(db, emissaoId, "Fila indisponível ao publicar o pedido.");
         return erro(res, 503, { erro: "Fila do worker indisponível agora." });

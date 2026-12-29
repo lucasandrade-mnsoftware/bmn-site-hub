@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Db } from "@zen/db";
 import type { ClienteIntegra } from "@zen/dfe-client";
-import { lerDebitos, lerPagamentos } from "../src/services/parcelamentos.ts";
+import { lerDebitos, lerPagamentos, parcelasRestantes } from "../src/services/parcelamentos.ts";
 import { criarServidor } from "../src/servidor.ts";
 
 /** Banco falso: estes testes não devem chegar a consultar. */
@@ -154,6 +154,35 @@ describe("detalhe guardado do parcelamento", () => {
         ["2015-12", "2016-01-20", null],
       ],
     );
+  });
+
+  it("parcelas restantes: consolidação original ou reconsolidação mais recente", () => {
+    const pag = (mes: number, arrec: number) => ({
+      mesDaParcela: mes,
+      vencimentoDoDas: arrec,
+      dataDeArrecadacao: arrec,
+      valorPago: 10,
+    });
+    const pagamentos = [pag(202601, 20260130), pag(202602, 20260227), pag(202603, 20260331)];
+    assert.equal(
+      parcelasRestantes({
+        consolidacaoOriginal: { quantidadeParcelas: 20 },
+        demonstrativoPagamentos: pagamentos,
+      }),
+      17,
+    );
+    assert.equal(
+      parcelasRestantes({
+        consolidacaoOriginal: { quantidadeParcelas: 20 },
+        alteracoesDivida: [
+          { dataAlteracaoDivida: 20260101, parcelasRemanescentes: 30 },
+          { dataAlteracaoDivida: 20260301, parcelasRemanescentes: 12 },
+        ],
+        demonstrativoPagamentos: pagamentos,
+      }),
+      11,
+    );
+    assert.equal(parcelasRestantes({}), null);
   });
 
   it("sem detalhe (encerrado): listas vazias", () => {
