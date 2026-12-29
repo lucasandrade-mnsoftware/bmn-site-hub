@@ -35,11 +35,39 @@ export type LinhaPrestacaoPgfn = {
   paga: boolean;
 };
 
+/** Uma prestação como está na tabela do SISPAR (cópia para o painel). */
+export type PrestacaoSispar = {
+  prestacao: string;
+  /** dd/mm/aaaa */
+  vencimento: string;
+  /** Valor da prestação na tabela (sem juros). */
+  valor: number | null;
+  /** Valor Sd. Devedor (0 = paga). */
+  saldo: number | null;
+  /** Data do pagamento (dd/mm/aaaa), quando a tabela mostra. */
+  pagamento: string | null;
+};
+
+export type SituacaoPrestacaoPgfn = "paga" | "em_atraso" | "a_pagar";
+
+/** Paga = saldo 0,00 lido; em atraso = venceu antes de `hoje` (AAAA-MM-DD) com saldo; senão a pagar. */
+export function situacaoPrestacaoPgfn(p: PrestacaoSispar, hoje: string): SituacaoPrestacaoPgfn {
+  if (p.saldo === 0) return "paga";
+  const [dd, mm, aaaa] = p.vencimento.split("/");
+  return `${aaaa}-${mm}-${dd}` < hoje ? "em_atraso" : "a_pagar";
+}
+
 export type AnalisePgfn = {
   situacao: SituacaoPgfn;
   /** A prestação do mês está paga (com ou sem pendências): não emite nem envia. */
   mesPago: boolean;
   pendencias: PendenciaPgfn[];
+  /** Prestações ainda não pagas (em atraso, a do mês e as seguintes). */
+  restantes: number;
+  /** "Valor da Prestação" do quadro de emissão (com juros); o robô preenche depois. */
+  valorPrestacao?: number | null;
+  /** A tabela inteira, como o robô leu. */
+  prestacoes?: PrestacaoSispar[];
 };
 
 /** "24.623,80" → 24623.8 (null se não for valor). */
@@ -73,5 +101,6 @@ export function analisarPrestacoesPgfn(
     situacao: pendencias.length > 0 ? "com_pendencias" : mesPago ? "mes_pago" : "mes_a_pagar",
     mesPago,
     pendencias,
+    restantes: linhas.filter((l) => !l.paga && l.saldo > 0).length,
   };
 }

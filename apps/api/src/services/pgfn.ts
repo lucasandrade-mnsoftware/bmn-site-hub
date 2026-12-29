@@ -17,6 +17,8 @@ const paraEmissao = (e: typeof pgfnEmissoes.$inferSelect): EmissaoPgfn => ({
   erro: e.erro,
   situacao: e.situacao,
   pendencias: e.pendencias ?? [],
+  parcelasRestantes: e.parcelasRestantes,
+  valorPrestacao: e.valorPrestacao,
   enviadaCliente: e.enviadaCliente,
   enviadaEm: e.enviadaEm?.toISOString() ?? null,
   enviadaModo: e.enviadaModo,
@@ -44,20 +46,26 @@ export async function detalheParcelamentoPgfn(
     .innerJoin(clientes, eq(clientes.cnpj, pgfnParcelamentos.cliente))
     .where(eq(pgfnParcelamentos.id, id));
   if (!p) return null;
-  const emissoes = (
-    await db
-      .select()
-      .from(pgfnEmissoes)
-      .where(eq(pgfnEmissoes.parcelamento, id))
-      .orderBy(desc(pgfnEmissoes.pedidoEm))
-  ).map(paraEmissao);
+  const linhas = await db
+    .select()
+    .from(pgfnEmissoes)
+    .where(eq(pgfnEmissoes.parcelamento, id))
+    .orderBy(desc(pgfnEmissoes.pedidoEm));
+  const emissoes = linhas.map(paraEmissao);
   return {
     parcelamento: {
       ...p,
       criadoEm: p.criadoEm.toISOString(),
       ultimaEmissao: emissoes[0] ?? null,
+      restantes: restantesDe(linhas),
     },
     emissoes,
+    prestacoes: (() => {
+      const e = linhas.find((x) => x.prestacoes?.length);
+      return e?.prestacoes
+        ? { lidaEm: (e.terminadoEm ?? e.pedidoEm).toISOString(), linhas: e.prestacoes }
+        : null;
+    })(),
   };
 }
 
@@ -91,7 +99,25 @@ export async function listarParcelamentosPgfn(db: Db): Promise<ParcelamentoPgfn[
   for (const e of emissoes) {
     if (!ultima.has(e.parcelamento)) ultima.set(e.parcelamento, paraEmissao(e));
   }
-  return lista.map((p) => ({ ...p, ultimaEmissao: ultima.get(p.id) ?? null }));
+  return lista.map((p) => ({
+    ...p,
+    ultimaEmissao: ultima.get(p.id) ?? null,
+    restantes: restantesDe(emissoes.filter((e) => e.parcelamento === p.id)),
+  }));
+}
+
+/** Leitura mais recente com parcelas restantes (emissões da mais nova para a mais antiga). */
+function restantesDe(
+  emissoes: (typeof pgfnEmissoes.$inferSelect)[],
+): ParcelamentoPgfn["restantes"] {
+  const e = emissoes.find((x) => x.parcelasRestantes !== null);
+  return e?.parcelasRestantes != null
+    ? {
+        parcelas: e.parcelasRestantes,
+        valorPrestacao: e.valorPrestacao,
+        competencia: e.competencia,
+      }
+    : null;
 }
 
 export async function clienteExiste(db: Db, cnpj: string): Promise<boolean> {

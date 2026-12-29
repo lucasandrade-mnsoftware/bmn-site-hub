@@ -169,8 +169,14 @@ async function emitirLinhaDoMes(
   /** Todas as prestações da tabela (número, vencimento, saldo devedor, ✓ de paga). */
   const lerTabela = () =>
     p.evaluate(() => {
-      const linhas: { prestacao: string; vencimento: string; saldo: string; emissao: string }[] =
-        [];
+      const linhas: {
+        prestacao: string;
+        vencimento: string;
+        saldo: string;
+        valor: string;
+        pagamento: string | null;
+        emissao: string;
+      }[] = [];
       // Saldo pela coluna "Valor Sd. Devedor" do cabeçalho da própria tabela; sem ele, a 3ª.
       const colunaSaldo = (tr: Element) =>
         Array.from(tr.closest("table")?.querySelectorAll("th") ?? []).findIndex((th) =>
@@ -180,7 +186,10 @@ async function emitirLinhaDoMes(
         const tds = Array.from(tr.children).filter((c) => c.tagName === "TD");
         if (tds.length < 6) continue;
         const texto = tds.map((td) => (td.textContent ?? "").replace(/\s+/g, " ").trim());
-        const vencimento = texto.map((t) => t.match(/\d{2}\/\d{2}\/\d{4}/)?.[0]).find(Boolean);
+        const datas = texto
+          .map((t) => t.match(/\d{2}\/\d{2}\/\d{4}/)?.[0])
+          .filter((d): d is string => Boolean(d));
+        const vencimento = datas[0];
         if (!vencimento || !/^\d+$/.test(texto[0] ?? "")) continue;
         const emissao = Array.from(tds.at(-2)?.querySelectorAll("img, a, span, i") ?? [])
           .map((el) =>
@@ -192,6 +201,9 @@ async function emitirLinhaDoMes(
           prestacao: texto[0] ?? "",
           vencimento,
           saldo: texto[colunaSaldo(tr) >= 0 ? colunaSaldo(tr) : 2] ?? "",
+          // 2ª coluna = valor da prestação; 2ª data da linha = pagamento.
+          valor: texto[1] ?? "",
+          pagamento: datas[1] ?? null,
           emissao,
         });
       }
@@ -281,6 +293,15 @@ async function emitirLinhaDoMes(
     }),
     `${aaaa}-${mm}`,
   );
+  if (analise) {
+    analise.prestacoes = tabela.map((l) => ({
+      prestacao: l.prestacao,
+      vencimento: l.vencimento,
+      valor: lerValorSispar(l.valor),
+      saldo: lerValorSispar(l.saldo),
+      pagamento: l.pagamento,
+    }));
+  }
   aoAnalisar(analise);
   log(
     `tabela: ${tabela.length} prestação(ões); saldos lidos ${tabela.filter((l) => lerValorSispar(l.saldo) !== null).length}`,
@@ -299,6 +320,45 @@ async function emitirLinhaDoMes(
     `situação: ${analise?.situacao ?? "?"}; ${analise?.pendencias.length ?? 0} pendência(s); ` +
       `a emitir: ${alvos.map((x) => x.competencia).join(", ") || "nada"}`,
   );
+
+  /** "Valor da Prestação" do quadro de emissão aberto (com juros), ou null. */
+  const lerValorPrestacao = async (): Promise<number | null> => {
+    // O quadro pode demorar a preencher: tenta por até ~6 s.
+    for (let t = 0; t < 6; t++) {
+      const texto = await p
+        .evaluate(() => {
+          const todos = Array.from(document.querySelectorAll("body *"));
+          const rotulo = todos.find(
+            (el) =>
+              el.children.length === 0 &&
+              /Valor da Presta[çc][ãa]o/i.test(el.textContent ?? "") &&
+              !/juros/i.test(el.textContent ?? ""),
+          );
+          if (!rotulo) return null;
+          // 1º valor (campo ou texto) depois do rótulo, na ordem do documento; pula campos
+          // escondidos e vazios.
+          for (const el of todos.slice(todos.indexOf(rotulo) + 1)) {
+            const v =
+              el.tagName === "INPUT"
+                ? (el.getAttribute("value") ?? "")
+                : el.children.length === 0
+                  ? (el.textContent ?? "")
+                  : "";
+            if (/^\s*[\d.]+,\d{2}\s*$/.test(v)) return v.trim();
+          }
+          return null;
+        })
+        .catch(() => null);
+      const valor = texto ? lerValorSispar(texto) : null;
+      if (valor !== null) return valor;
+      await p.waitForTimeout(1_000);
+    }
+    log("não achei o Valor da Prestação no quadro de emissão");
+    return null;
+  };
+  const guardarValor = (v: number | null) => {
+    if (analise && v !== null && analise.valorPrestacao == null) analise.valorPrestacao = v;
+  };
 
   /** Emite a linha do mês `fim` (/MM/AAAA) e devolve o PDF. */
   const emitirUma = async (fim: string): Promise<Buffer> => {
@@ -323,6 +383,7 @@ async function emitirLinhaDoMes(
       .getByRole("button", { name: /^\s*Emitir\s*$/i })
       .or(p.locator('input[type="submit"][value="Emitir"], input[type="button"][value="Emitir"]'));
     await emitir.first().waitFor({ state: "visible", timeout: 30_000 });
+    guardarValor(await lerValorPrestacao());
     await emitir.first().click();
     // Página do resultado: o link com o número do documento abre/baixa o PDF.
     await p.waitForURL(/resultadoDarf/i, { timeout: 60_000 });
@@ -339,12 +400,43 @@ async function emitirLinhaDoMes(
     return b;
   };
 
+  // Mês pago: abre o quadro da próxima prestação em aberto só para ler o valor e volta
+  // (não emite). Falhar aqui não atrapalha nada.
+  if (analise?.mesPago) {
+    const proxima = tabela.find((l) => {
+      const [, m2, a2] = l.vencimento.split("/");
+      return `${a2}-${m2}` > `${aaaa}-${mm}` && (lerValorSispar(l.saldo) ?? 0) > 0;
+    });
+    if (proxima) {
+      try {
+        const fim = proxima.vencimento.slice(2);
+        if ((await esperarLinha(fim))?.temImpressora) {
+          await clicar(-2);
+          const voltar = p
+            .getByRole("button", { name: /Voltar/i })
+            .or(
+              p.locator(
+                'input[type="button"][value*="Voltar"], input[type="submit"][value*="Voltar"]',
+              ),
+            );
+          await voltar.first().waitFor({ state: "visible", timeout: 30_000 });
+          guardarValor(await lerValorPrestacao());
+          await voltar.first().click();
+          await p.waitForTimeout(1_500);
+        }
+      } catch (e) {
+        log(`valor da próxima prestação não lido (${(e as Error).message.slice(0, 100)})`);
+      }
+    }
+  }
+
   const guias: { competencia: string; pdf: Buffer }[] = [];
   for (const [i, g] of alvos.entries()) {
     if (i > 0) await voltarParaTabela(p);
     guias.push({ competencia: g.competencia, pdf: await emitirUma(g.fim) });
     log(`guia ${g.competencia} emitida`);
   }
+  log(`prestação ${analise?.valorPrestacao ?? "?"} × ${analise?.restantes ?? "?"} restante(s)`);
   return guias;
 }
 
@@ -653,7 +745,13 @@ export async function processarPedidoPgfn(
     await contexto.close().catch(() => {});
     contexto = undefined;
 
-    const situacao = { situacao: lida?.situacao ?? null, pendencias: lida?.pendencias ?? [] };
+    const situacao = {
+      situacao: lida?.situacao ?? null,
+      pendencias: lida?.pendencias ?? [],
+      parcelasRestantes: lida?.restantes ?? null,
+      valorPrestacao: lida?.valorPrestacao ?? null,
+      prestacoes: lida?.prestacoes ?? null,
+    };
     // A emissão pedida fica com a guia do mês; sem ela (mês pago), fica sem PDF.
     if (!guias.some((g) => g.competencia === e.competencia)) {
       await db

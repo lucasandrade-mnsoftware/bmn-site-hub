@@ -5,7 +5,7 @@
 import type { Regime } from "./clientes.ts";
 import type { SaldoPorOrigemDctfweb } from "./dctfweb.ts";
 import type { SistemaParcelamento } from "./parcelamento.ts";
-import type { PendenciaPgfn, SituacaoPgfn } from "./pgfn.ts";
+import type { PendenciaPgfn, PrestacaoSispar, SituacaoPgfn } from "./pgfn.ts";
 import type { BaixaAutomatica, Departamento, Recorrencia, StatusTarefa } from "./tarefas.ts";
 
 /** NF-e, NFC-e ou CT-e vista por um cliente do escritório (vinda do Q-Drive do Zen). */
@@ -888,6 +888,10 @@ export type EmissaoPgfn = {
   situacao: SituacaoPgfn | null;
   /** Prestações anteriores em atraso. */
   pendencias: PendenciaPgfn[];
+  /** Prestações sem pagamento no SISPAR (em atraso, a do mês e as seguintes). */
+  parcelasRestantes: number | null;
+  /** "Valor da Prestação" do quadro de emissão, com juros. */
+  valorPrestacao: number | null;
   /** Guia mandada ao cliente (robô ou marcada à mão). */
   enviadaCliente: boolean;
   enviadaEm: string | null;
@@ -906,6 +910,8 @@ export type ParcelamentoPgfn = {
   natureza: NaturezaPgfn;
   observacao: string | null;
   ultimaEmissao: EmissaoPgfn | null;
+  /** Da leitura mais recente do SISPAR com parcelas restantes (null = ainda não lido). */
+  restantes: { parcelas: number; valorPrestacao: number | null; competencia: string } | null;
 };
 
 /** GET /pgfn/parcelamentos/:id: o parcelamento (ativo ou não) e todas as guias pedidas. */
@@ -913,6 +919,8 @@ export type DetalheParcelamentoPgfn = {
   parcelamento: ParcelamentoPgfn & { ativo: boolean; criadoEm: string };
   /** Da mais recente para a mais antiga. */
   emissoes: EmissaoPgfn[];
+  /** Tabela de prestações da consulta mais recente ao SISPAR (null = ainda não lida). */
+  prestacoes: { lidaEm: string; linhas: PrestacaoSispar[] } | null;
 };
 
 /** POST /pgfn/parcelamentos */

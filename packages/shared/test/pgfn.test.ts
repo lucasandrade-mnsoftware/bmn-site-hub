@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { analisarPrestacoesPgfn, type LinhaPrestacaoPgfn, lerValorSispar } from "../src/index.ts";
+import {
+  analisarPrestacoesPgfn,
+  type LinhaPrestacaoPgfn,
+  lerValorSispar,
+  situacaoPrestacaoPgfn,
+} from "../src/index.ts";
 
 const linha = (prestacao: string, vencimento: string, saldo: number, paga: boolean) =>
   ({ prestacao, vencimento, saldo, paga }) satisfies LinhaPrestacaoPgfn;
@@ -50,7 +55,27 @@ describe("analisarPrestacoesPgfn", () => {
     assert.equal(a?.mesPago, true);
   });
 
+  it("restantes = prestações sem pagamento (atrasadas, a do mês e as seguintes)", () => {
+    assert.equal(analisarPrestacoesPgfn(base, "2026-12")?.restantes, 3);
+  });
+
   it("sem a prestação do mês = null", () => {
     assert.equal(analisarPrestacoesPgfn(base, "2030-01"), null);
+  });
+});
+
+describe("situacaoPrestacaoPgfn", () => {
+  const p = (vencimento: string, saldo: number | null) => ({
+    prestacao: "1",
+    vencimento,
+    valor: 258.81,
+    saldo,
+    pagamento: null,
+  });
+  it("saldo 0 = paga; vencida com saldo = em atraso; senão a pagar", () => {
+    assert.equal(situacaoPrestacaoPgfn(p("30/11/2026", 0), "2026-12-29"), "paga");
+    assert.equal(situacaoPrestacaoPgfn(p("30/11/2026", 258.81), "2026-12-29"), "em_atraso");
+    assert.equal(situacaoPrestacaoPgfn(p("29/01/2027", 258.81), "2026-12-29"), "a_pagar");
+    assert.equal(situacaoPrestacaoPgfn(p("29/12/2026", 258.81), "2026-12-29"), "a_pagar");
   });
 });

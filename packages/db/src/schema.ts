@@ -1041,6 +1041,21 @@ export const pgfnEmissoes = pgTable(
     situacao: text().$type<"com_pendencias" | "mes_pago" | "mes_a_pagar">(),
     /** Prestações em atraso: [{ prestacao, vencimento (dd/mm/aaaa), valor }]. */
     pendencias: jsonb().$type<{ prestacao: string; vencimento: string; valor: number }[]>(),
+    /** Prestações sem pagamento na tabela do SISPAR (em atraso, a do mês e as seguintes). */
+    parcelasRestantes: integer(),
+    /** "Valor da Prestação" do quadro de emissão (com juros); × restantes = quanto falta. */
+    valorPrestacao: numeric({ precision: 15, scale: 2, mode: "number" }),
+    /** Cópia da tabela de prestações do SISPAR na consulta (PrestacaoSispar[] do @zen/shared). */
+    prestacoes:
+      jsonb().$type<
+        {
+          prestacao: string;
+          vencimento: string;
+          valor: number | null;
+          saldo: number | null;
+          pagamento: string | null;
+        }[]
+      >(),
     /** Pedido também das parcelas em atraso (cada uma vira outra linha, com o mês dela). */
     incluirPendentes: boolean().notNull().default(false),
     /** Guia mandada ao cliente (pelo robô ou marcada à mão no painel). */

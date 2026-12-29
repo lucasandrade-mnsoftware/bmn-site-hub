@@ -259,6 +259,7 @@ export function ParcelamentosPgfn({
                 <th className="px-5 py-2 font-medium sm:px-6">Situação</th>
                 <th className="px-3 py-2 font-medium">Cliente</th>
                 <th className="px-3 py-2 font-medium">Parcelamento</th>
+                <th className="px-3 py-2 text-right font-medium">Falta</th>
                 <th className="px-3 py-2 font-medium">Última guia</th>
                 <th className="px-3 py-2 text-center font-medium">Paga</th>
                 <th className="px-3 py-2 text-center font-medium">Enviada</th>
@@ -345,6 +346,27 @@ export function Selo({ e }: { e: EmissaoPgfn | null }) {
   );
 }
 
+/** Parcelas que faltam e quanto falta (valor da prestação × parcelas restantes). */
+export function Restantes({ r }: { r: ParcelamentoPgfn["restantes"] }) {
+  if (!r) return <span className="text-apagado">—</span>;
+  return (
+    <span
+      title={
+        r.valorPrestacao !== null
+          ? `${r.parcelas} × ${formatarReais(r.valorPrestacao)} (prestação com juros, lida em ${mesBr(r.competencia)})`
+          : undefined
+      }
+    >
+      <span className="block font-medium text-tinta">
+        {r.valorPrestacao !== null ? formatarReais(r.valorPrestacao * r.parcelas) : "—"}
+      </span>
+      <span className="block text-xs text-apagado">
+        {r.parcelas} parcela{r.parcelas === 1 ? "" : "s"}
+      </span>
+    </span>
+  );
+}
+
 function Linha({
   p,
   competencia,
@@ -403,6 +425,9 @@ function Linha({
       <td className="px-3 py-2.5">
         <div className="text-tinta tabular-nums">{p.numero}</div>
         <div className="text-xs text-suave">{NOME_NATUREZA_PGFN[p.natureza]}</div>
+      </td>
+      <td className="px-3 py-2.5 text-right tabular-nums">
+        <Restantes r={p.restantes} />
       </td>
       <td className="px-3 py-2.5 text-suave tabular-nums">
         {e ? mesBr(e.competencia) : "—"}

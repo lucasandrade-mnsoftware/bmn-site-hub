@@ -1,4 +1,11 @@
-import { formatarReais, NOME_NATUREZA_PGFN } from "@zen/shared";
+import {
+  type EmissaoPgfn,
+  formatarReais,
+  NOME_NATUREZA_PGFN,
+  type PrestacaoSispar,
+  type SituacaoPrestacaoPgfn,
+  situacaoPrestacaoPgfn,
+} from "@zen/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, unstable_rethrow } from "next/navigation";
@@ -7,7 +14,7 @@ import { Suspense } from "react";
 
 import { AcoesParcelamentoPgfn } from "@/components/acoes-parcelamento-pgfn";
 import { Bloco } from "@/components/monitor-ui";
-import { Selo } from "@/components/parcelamentos-pgfn";
+import { Restantes, Selo } from "@/components/parcelamentos-pgfn";
 import { ApiIndisponivel } from "@/lib/api";
 import { obterParcelamentoPgfn } from "@/lib/dados";
 import { dataLocal, documento } from "@/lib/formatar";
@@ -80,7 +87,7 @@ async function Conteudo({ params }: { params: Promise<{ id: string }> }) {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Numero rotulo="Situação">
           {atual ? <Selo e={atual} /> : <span className="text-suave">Sem consulta</span>}
           {atual && (
@@ -96,6 +103,9 @@ async function Conteudo({ params }: { params: Promise<{ id: string }> }) {
               {formatarReais(emAtraso)}
             </span>
           )}
+        </Numero>
+        <Numero rotulo="Falta pagar">
+          <Restantes r={p.restantes} />
         </Numero>
         <Numero rotulo="Guias geradas">{comPdf.length}</Numero>
         <Numero rotulo="Enviadas ao cliente">
@@ -117,8 +127,7 @@ async function Conteudo({ params }: { params: Promise<{ id: string }> }) {
             }
           />
           <p className="mt-3 text-xs text-apagado">
-            Abre o SISPAR no computador do worker com <code>PGFN_ROBO_LOCAL=1</code>; você marca o
-            captcha e o robô emite, salva e envia.
+            A janela do SISPAR abre na tela; você marca o captcha e o robô emite, salva e envia.
           </p>
         </Bloco>
         <Bloco titulo="Parcelas em atraso" descricao="Da última consulta ao SISPAR.">
@@ -151,69 +160,170 @@ async function Conteudo({ params }: { params: Promise<{ id: string }> }) {
         </Bloco>
       </div>
 
-      <Bloco titulo="Histórico de guias" descricao="Todas as guias pedidas, da mais recente.">
-        {d.emissoes.length === 0 ? (
-          <p className="text-sm text-suave">Nenhuma guia pedida ainda.</p>
-        ) : (
-          <div className="-mx-5 overflow-x-auto sm:-mx-6">
-            <table className="w-full min-w-[44rem] text-left text-[0.8125rem]">
-              <thead className="border-b border-linha text-xs text-suave">
-                <tr>
-                  <th className="px-5 py-2.5 font-medium sm:px-6">Mês</th>
-                  <th className="px-3 py-2.5 font-medium">Situação</th>
-                  <th className="px-3 py-2.5 font-medium">Pedida em</th>
-                  <th className="px-3 py-2.5 font-medium">Envio</th>
-                  <th className="px-5 py-2.5 text-right font-medium sm:px-6">PDF</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-linha">
-                {d.emissoes.map((e) => (
-                  <tr key={e.id} className="align-top hover:bg-papel">
-                    <td className="px-5 py-2.5 font-medium text-tinta tabular-nums sm:px-6">
-                      {mesBr(e.competencia)}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <Selo e={e} />
-                      {e.erro && <p className="mt-1 max-w-80 text-xs text-critico">{e.erro}</p>}
-                    </td>
-                    <td className="px-3 py-2.5 text-suave tabular-nums">{dataLocal(e.pedidoEm)}</td>
-                    <td className="px-3 py-2.5 text-suave">
-                      {e.enviadaCliente ? (
-                        <>
-                          <span className="text-ok">Enviada</span>
-                          {e.enviadaModo === "teste" && " (teste)"}
-                          {e.enviadaModo === "manual" && " (marcada à mão)"}
-                          {e.enviadaEm && (
-                            <span className="block text-xs tabular-nums">
-                              {dataLocal(e.enviadaEm)}
-                            </span>
-                          )}
-                        </>
-                      ) : e.status === "ok" && e.arquivo ? (
-                        "Não enviada"
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="px-5 py-2.5 text-right sm:px-6">
-                      {e.status === "ok" && e.arquivo ? (
-                        <a
-                          href={`/parcelamentos/pgfn/emissoes/${e.id}/pdf`}
-                          className="text-sm font-medium text-turquesa hover:underline"
-                        >
-                          Baixar
-                        </a>
-                      ) : (
-                        <span className="text-apagado">—</span>
-                      )}
-                    </td>
+      {d.prestacoes ? (
+        <Bloco
+          titulo="Prestações"
+          descricao={`Cópia da tabela do SISPAR, lida em ${dataLocal(d.prestacoes.lidaEm)}.`}
+        >
+          <TabelaPrestacoes
+            linhas={d.prestacoes.linhas}
+            emissoes={d.emissoes}
+            valorPrestacao={p.restantes?.valorPrestacao ?? null}
+          />
+        </Bloco>
+      ) : (
+        <Bloco titulo="Histórico de guias" descricao="Todas as guias pedidas, da mais recente.">
+          {d.emissoes.length === 0 ? (
+            <p className="text-sm text-suave">Nenhuma guia pedida ainda.</p>
+          ) : (
+            <div className="-mx-5 overflow-x-auto sm:-mx-6">
+              <table className="w-full min-w-[44rem] text-left text-[0.8125rem]">
+                <thead className="border-b border-linha text-xs text-suave">
+                  <tr>
+                    <th className="px-5 py-2.5 font-medium sm:px-6">Mês</th>
+                    <th className="px-3 py-2.5 font-medium">Situação</th>
+                    <th className="px-3 py-2.5 font-medium">Pedida em</th>
+                    <th className="px-3 py-2.5 font-medium">Envio</th>
+                    <th className="px-5 py-2.5 text-right font-medium sm:px-6">PDF</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Bloco>
+                </thead>
+                <tbody className="divide-y divide-linha">
+                  {d.emissoes.map((e) => (
+                    <tr key={e.id} className="align-top hover:bg-papel">
+                      <td className="px-5 py-2.5 font-medium text-tinta tabular-nums sm:px-6">
+                        {mesBr(e.competencia)}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <Selo e={e} />
+                        {e.erro && <p className="mt-1 max-w-80 text-xs text-critico">{e.erro}</p>}
+                      </td>
+                      <td className="px-3 py-2.5 text-suave tabular-nums">
+                        {dataLocal(e.pedidoEm)}
+                      </td>
+                      <td className="px-3 py-2.5 text-suave">
+                        {e.enviadaCliente ? (
+                          <>
+                            <span className="text-ok">Enviada</span>
+                            {e.enviadaModo === "teste" && " (teste)"}
+                            {e.enviadaModo === "manual" && " (marcada à mão)"}
+                            {e.enviadaEm && (
+                              <span className="block text-xs tabular-nums">
+                                {dataLocal(e.enviadaEm)}
+                              </span>
+                            )}
+                          </>
+                        ) : e.status === "ok" && e.arquivo ? (
+                          "Não enviada"
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="px-5 py-2.5 text-right sm:px-6">
+                        {e.status === "ok" && e.arquivo ? (
+                          <a
+                            href={`/parcelamentos/pgfn/emissoes/${e.id}/pdf`}
+                            className="text-sm font-medium text-turquesa hover:underline"
+                          >
+                            Baixar
+                          </a>
+                        ) : (
+                          <span className="text-apagado">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Bloco>
+      )}
+    </div>
+  );
+}
+
+const SITUACAO_PRESTACAO: Record<SituacaoPrestacaoPgfn, { texto: string; classe: string }> = {
+  paga: { texto: "Paga", classe: "bg-ok-suave text-ok" },
+  em_atraso: { texto: "Em atraso", classe: "bg-critico-suave text-critico" },
+  a_pagar: { texto: "A pagar", classe: "bg-papel text-suave" },
+};
+
+function TabelaPrestacoes({
+  linhas,
+  emissoes,
+  valorPrestacao,
+}: {
+  linhas: PrestacaoSispar[];
+  emissoes: EmissaoPgfn[];
+  /** "Valor da Prestação" com juros (o mesmo do Falta pagar): o saldo de cada parcela em aberto. */
+  valorPrestacao: number | null;
+}) {
+  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Recife" }).format(new Date());
+  // Guia gerada de cada mês: a mais recente com PDF (emissões vêm da mais nova).
+  const guiaDoMes = (venc: string) => {
+    const [, mm, aaaa] = venc.split("/");
+    return emissoes.find(
+      (e) => e.competencia === `${aaaa}-${mm}` && e.status === "ok" && e.arquivo,
+    );
+  };
+  return (
+    <div className="-mx-5 overflow-x-auto sm:-mx-6">
+      <table className="w-full min-w-[44rem] text-left text-[0.8125rem]">
+        <thead className="border-b border-linha text-xs text-suave">
+          <tr>
+            <th className="px-5 py-2.5 font-medium sm:px-6">Prestação</th>
+            <th className="px-3 py-2.5 font-medium">Vencimento</th>
+            <th className="px-3 py-2.5 text-right font-medium">Valor</th>
+            <th className="px-3 py-2.5 text-right font-medium">Saldo devedor</th>
+            <th className="px-3 py-2.5 font-medium">Pagamento</th>
+            <th className="px-3 py-2.5 font-medium">Situação</th>
+            <th className="px-5 py-2.5 text-right font-medium sm:px-6">Guia</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-linha">
+          {linhas.map((l) => {
+            const s = SITUACAO_PRESTACAO[situacaoPrestacaoPgfn(l, hoje)];
+            const g = guiaDoMes(l.vencimento);
+            return (
+              <tr key={l.prestacao} className="hover:bg-papel">
+                <td className="px-5 py-2 font-medium text-tinta tabular-nums sm:px-6">
+                  {l.prestacao}
+                </td>
+                <td className="px-3 py-2 tabular-nums">{l.vencimento}</td>
+                <td className="px-3 py-2 text-right tabular-nums">
+                  {l.valor !== null ? formatarReais(l.valor) : "—"}
+                </td>
+                <td className="px-3 py-2 text-right tabular-nums">
+                  {l.saldo === 0
+                    ? formatarReais(0)
+                    : valorPrestacao !== null
+                      ? formatarReais(valorPrestacao)
+                      : "—"}
+                </td>
+                <td className="px-3 py-2 text-suave tabular-nums">{l.pagamento ?? "—"}</td>
+                <td className="px-3 py-2">
+                  <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${s.classe}`}>
+                    {s.texto}
+                  </span>
+                </td>
+                <td className="px-5 py-2 text-right sm:px-6">
+                  {g ? (
+                    <a
+                      href={`/parcelamentos/pgfn/emissoes/${g.id}/pdf`}
+                      className="text-sm font-medium text-turquesa hover:underline"
+                    >
+                      Baixar
+                    </a>
+                  ) : (
+                    <span className="text-apagado">—</span>
+                  )}
+                  {g?.enviadaCliente && <span className="block text-xs text-ok">Enviada</span>}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }
