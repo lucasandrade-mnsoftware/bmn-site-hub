@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { GerarDasMei } from "@/components/gerar-das-mei";
 import { MesesMei } from "@/components/meses-mei";
+import { SeloEnviada } from "@/components/selo-enviada";
 import { CabecalhoPagina, Cartao } from "@/components/ui";
 import { ApiIndisponivel } from "@/lib/api";
 import { obterMei } from "@/lib/dados";
@@ -172,6 +173,7 @@ async function Conteudo({ params }: Pick<Props, "params">) {
                     <td className="px-5 py-3 text-xs text-suave sm:px-6">
                       {dataLocal(g.geradoEm)}
                       {g.geradoPor ? ` · ${g.geradoPor}` : ""}
+                      <SeloEnviada g={g} />
                     </td>
                   </tr>
                 ))}

@@ -25,6 +25,18 @@ export async function registrarGuia(
   return g.id;
 }
 
+/** Marca a guia como mandada pelo WhatsApp (a marquinha do painel). */
+export async function marcarGuiaEnviada(
+  db: Db,
+  guiaId: number,
+  modo: "real" | "ensaio",
+): Promise<void> {
+  await db
+    .update(guias)
+    .set({ enviadaEm: new Date(), enviadaModo: modo })
+    .where(eq(guias.id, guiaId));
+}
+
 /** Guarda o PDF de uma guia (FGTS: emitida no worker, baixada depois no painel). */
 export async function salvarPdfGuia(db: Db, guiaId: number, pdf: Buffer): Promise<void> {
   await db
@@ -76,6 +88,8 @@ export async function listarGuias(
       origem: guias.origem,
       geradoEm: guias.geradoEm,
       geradoPor: usuarios.nome,
+      enviadaEm: guias.enviadaEm,
+      enviadaModo: guias.enviadaModo,
     })
     .from(guias)
     .leftJoin(usuarios, eq(usuarios.id, guias.geradoPor))
@@ -90,6 +104,11 @@ export async function listarGuias(
     const d = (detalhe ?? {}) as {
       composicao?: { codigo: string; denominacao: string; total: number }[];
     };
-    return { ...l, composicao: d.composicao ?? [], geradoEm: l.geradoEm.toISOString() };
+    return {
+      ...l,
+      composicao: d.composicao ?? [],
+      geradoEm: l.geradoEm.toISOString(),
+      enviadaEm: l.enviadaEm?.toISOString() ?? null,
+    };
   });
 }

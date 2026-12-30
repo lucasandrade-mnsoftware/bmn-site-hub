@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { AcoesDctfweb } from "@/components/acoes-dctfweb";
 import { SeloDctfweb } from "@/components/selo-dctfweb";
+import { SeloEnviada } from "@/components/selo-enviada";
 import { TransmissaoDctfweb } from "@/components/transmissao-dctfweb";
 import { CabecalhoPagina, Cartao } from "@/components/ui";
 import { ApiIndisponivel } from "@/lib/api";
@@ -182,6 +183,7 @@ async function Conteudo({ params }: Pick<Props, "params">) {
                   <span className="ml-auto text-right text-xs text-apagado">
                     {dataLocal(g.geradoEm)}
                     {g.geradoPor ? ` · ${g.geradoPor}` : ""}
+                    <SeloEnviada g={g} />
                   </span>
                 </li>
               ))}

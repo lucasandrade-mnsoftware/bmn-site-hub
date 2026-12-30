@@ -82,6 +82,7 @@ const app = criarServidor(db, {
   fila: fila?.fila,
   filaFgts: fila?.filaFgts,
   filaPgfn: fila?.filaPgfn,
+  filaEnvio: fila?.filaEnvio,
   cofre,
   cnd: configDaCnd ? criarCnd(configDaCnd) : undefined,
   // Login obrigatório em toda rota (menos /saude e /auth/entrar).

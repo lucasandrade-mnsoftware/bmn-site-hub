@@ -621,6 +621,10 @@ export type GuiaResumo = {
   origem: "painel" | "envio";
   geradoEm: string;
   geradoPor: string | null;
+  /** ISO com hora; null = não mandada pelo WhatsApp. */
+  enviadaEm: string | null;
+  /** "real" = ao cliente; "ensaio" = ao número de ensaio. */
+  enviadaModo: "real" | "ensaio" | null;
 };
 
 /** GET /mei: clientes com regime MEI no cadastro. */
@@ -722,6 +726,8 @@ export type GuiaComReciboDctfweb = {
   recibo: string | null;
   guia: string;
   detalhamento: string | null;
+  /** Com "Mandar pro cliente": o que aconteceu com o envio (null = não pedido). */
+  envio: string | null;
 };
 
 /** POST /dctfweb/:cnpj/recibo: PDFs em base64; `detalhamento` só se pedido. */

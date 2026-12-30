@@ -15,6 +15,7 @@ import {
   type Db,
   gravarMesMei,
   guias,
+  marcarGuiaEnviada,
   pagamentos,
   registrarGuia,
   simplesOperacoes,
@@ -27,7 +28,13 @@ import {
   gerarGuiaDctfweb,
   lerPdfGuiaDctfweb,
 } from "@zen/dfe-client";
-import { ehPagamentoDctfweb, mesCurtoAno, numeroWhatsapp, situacaoMesMei } from "@zen/shared";
+import {
+  ehPagamentoDctfweb,
+  mesCurtoAno,
+  numeroWhatsapp,
+  type PedidoEnvioPdfGuia,
+  situacaoMesMei,
+} from "@zen/shared";
 import { and, eq } from "drizzle-orm";
 import type { CanalEnvio } from "./digisac.ts";
 
@@ -233,7 +240,7 @@ export async function enviarGuiaMes(
   const g = await emitir(db, deps.integra, p);
   if ("motivo" in g) return { resultado: "sem_guia", motivo: g.motivo };
 
-  await registrarGuia(db, {
+  const guiaId = await registrarGuia(db, {
     cliente: p.cnpj,
     tipo: p.tipo,
     periodo: p.periodo,
@@ -245,10 +252,53 @@ export async function enviarGuiaMes(
     origem: "envio",
   });
 
-  let legenda = mensagemGuiaMes({
-    clienteNome: cliente.nome,
+  await mandar(deps, guiaId, cliente.nome, numeroCliente, {
     tipo: p.tipo,
     periodo: p.periodo,
+    total: g.total,
+    vencimento: g.vencimento,
+    pdf: g.pdf,
+  });
+  return { resultado: "enviado" };
+}
+
+/** Manda uma guia já gerada no painel (o PDF vem no pedido; não emite de novo). */
+export async function enviarPdfGuia(
+  deps: DependenciasGuiaMes,
+  p: PedidoEnvioPdfGuia,
+): Promise<"enviado" | "sem_contato"> {
+  const [cliente] = await deps.db
+    .select({ nome: clientes.nome, whatsapp: clientes.whatsappEnvio })
+    .from(clientes)
+    .where(eq(clientes.cnpj, p.cnpj));
+  const numeroCliente = numeroWhatsapp(cliente?.whatsapp);
+  if (!cliente || (!numeroCliente && deps.numeroEnsaio === null)) return "sem_contato";
+  await mandar(deps, p.guiaId, cliente.nome, numeroCliente, {
+    ...p,
+    pdf: Buffer.from(p.pdf, "base64"),
+  });
+  return "enviado";
+}
+
+/** WhatsApp ao cliente (no ensaio, ao número de ensaio com o aviso na legenda). */
+async function mandar(
+  deps: DependenciasGuiaMes,
+  guiaId: number,
+  clienteNome: string,
+  numeroCliente: string | null,
+  g: {
+    tipo: TipoGuiaMes;
+    periodo: string;
+    total: number | null;
+    vencimento: string | null;
+    pdf: Buffer;
+  },
+): Promise<void> {
+  const ensaio = deps.numeroEnsaio !== null;
+  let legenda = mensagemGuiaMes({
+    clienteNome,
+    tipo: g.tipo,
+    periodo: g.periodo,
     total: g.total,
     vencimento: g.vencimento,
   });
@@ -256,13 +306,13 @@ export async function enviarGuiaMes(
     const para = numeroCliente
       ? `…${numeroCliente.slice(-4)}`
       : "(cliente sem WhatsApp no cadastro)";
-    legenda = `🧪 *ENSAIO* — seria enviado a ${cliente.nome}, WhatsApp ${para}.\n\n${legenda}`;
+    legenda = `🧪 *ENSAIO* — seria enviado a ${clienteNome}, WhatsApp ${para}.\n\n${legenda}`;
   }
   await deps.whatsapp.enviarPdf({
     numero: ensaio ? (deps.numeroEnsaio as string) : (numeroCliente as string),
     pdf: g.pdf,
-    nomeArquivo: `${p.tipo.replace("_", "-")}-${p.periodo}.pdf`,
+    nomeArquivo: `${g.tipo.replace("_", "-")}-${g.periodo}.pdf`,
     legenda,
   });
-  return { resultado: "enviado" };
+  await marcarGuiaEnviada(deps.db, guiaId, ensaio ? "ensaio" : "real");
 }

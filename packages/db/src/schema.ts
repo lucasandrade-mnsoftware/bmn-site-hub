@@ -846,6 +846,10 @@ export const guias = pgTable(
     origem: origemGuia().notNull(),
     geradoPor: integer().references(() => usuarios.id),
     geradoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** Quando foi mandada pelo WhatsApp (null = não enviada). */
+    enviadaEm: timestamp({ withTimezone: true }),
+    /** "real" (ao cliente) ou "ensaio" (ao número de ensaio). */
+    enviadaModo: text().$type<"real" | "ensaio">(),
   },
   (t) => [
     index("guias_cliente_tipo_periodo_idx").on(t.cliente, t.tipo, t.periodo),

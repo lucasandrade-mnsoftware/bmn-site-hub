@@ -30,6 +30,26 @@ export function inicioSyncCliente(hoje: string): string {
   return `${Number(hoje.slice(0, 4)) - 1}-01-01`;
 }
 
+/**
+ * Fila: mandar ao cliente (WhatsApp) uma guia já gerada no painel, com o PDF junto (não
+ * emite de novo: a emissão é cobrada). Hoje só a DCTFWeb ("Mandar pro cliente").
+ */
+export const FILA_ENVIO_PDF_GUIA = "envio-pdf-guia";
+
+export type PedidoEnvioPdfGuia = {
+  cnpj: string;
+  tipo: "dctfweb";
+  /** AAAA-MM */
+  periodo: string;
+  /** PDF em base64. */
+  pdf: string;
+  /** Linha em `guias`, para a marca de enviada no painel. */
+  guiaId: number;
+  total: number | null;
+  /** AAAA-MM-DD */
+  vencimento: string | null;
+};
+
 /** Fila: enviar a guia do mês de um parcelamento ao cliente (WhatsApp, Digisac). */
 export const FILA_ENVIO_GUIA = "envio-guia";
 /** Fila agendada (todo dia às 8h): no dia de envio, enfileira um FILA_ENVIO_GUIA por parcelamento. */

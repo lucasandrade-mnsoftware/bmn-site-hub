@@ -76,6 +76,9 @@ export function AcoesDctfweb({
   /** Origens marcadas para a guia; nenhuma = guia com todas. */
   const [origens, setOrigens] = useState<OrigemDctfweb[]>([]);
   const [buscandoValores, setBuscandoValores] = useState(false);
+  /** "Mandar pro cliente": a guia gerada vai pelo WhatsApp (worker). */
+  const [enviar, setEnviar] = useState(false);
+  const [avisoEnvio, setAvisoEnvio] = useState<string | null>(null);
   /** Baixar também o PDF do detalhamento (lembrado neste navegador). */
   const [baixarDetalhe, setBaixarDetalhe] = useState(() => {
     try {
@@ -143,7 +146,9 @@ export function AcoesDctfweb({
   async function baixar(acao: Acao) {
     setRodando(acao);
     setErro(null);
+    setAvisoEnvio(null);
     const falhas: string[] = [];
+    const envios: string[] = [];
     for (const mes of meses) {
       setMesRodando(mes);
       const rotulo = mes.split("-").reverse().join("/");
@@ -155,6 +160,7 @@ export function AcoesDctfweb({
             periodo: mes,
             ...(acao === "guia" && origens.length > 0 ? { origens } : {}),
             detalhamento: baixarDetalhe,
+            ...(acao === "guia" && enviar ? { enviar: true } : {}),
           }),
         });
         if (!r.ok) {
@@ -172,6 +178,7 @@ export function AcoesDctfweb({
         if (acao === "guia") {
           // A guia vem com o recibo quando ele foi consultado agora (mês ainda sem recibo).
           const d = (await r.json()) as GuiaComReciboDctfweb;
+          if (d.envio) envios.push(`${rotulo}: ${d.envio}`);
           if (d.recibo) salvar(base64ParaBlob(d.recibo), `recibo-dctfweb-${cnpj}-${mes}.pdf`);
           salvar(base64ParaBlob(d.guia), `guia-dctfweb-${cnpj}-${mes}${sufixo}.pdf`);
           if (d.detalhamento) {
@@ -189,6 +196,7 @@ export function AcoesDctfweb({
       }
     }
     if (falhas.length) setErro(falhas.join("\n"));
+    if (envios.length) setAvisoEnvio(`Envio ao cliente: ${envios.join("; ")}.`);
     setMesRodando(null);
     setRodando(null);
     router.refresh();
@@ -264,6 +272,20 @@ export function AcoesDctfweb({
           />
           Baixar detalhamento nesta máquina
         </label>
+        <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-tinta">
+          <input
+            type="checkbox"
+            className="size-3.5 accent-turquesa"
+            checked={enviar}
+            onChange={(e) => setEnviar(e.target.checked)}
+          />
+          Mandar pro cliente (WhatsApp)
+        </label>
+        {avisoEnvio && (
+          <p role="status" className="text-xs text-ok">
+            {avisoEnvio}
+          </p>
+        )}
 
         <fieldset className="space-y-2">
           <legend className="mb-1 text-xs font-medium text-suave">

@@ -12,7 +12,14 @@
  * Modo ensaio: tudo vai para o número do escritório (ENVIO_NUMERO_ENSAIO), com um aviso
  * no topo da mensagem dizendo para quem seria.
  */
-import { clientes, type Db, enviosGuia, parcelamentos, registrarGuia } from "@zen/db";
+import {
+  clientes,
+  type Db,
+  enviosGuia,
+  marcarGuiaEnviada,
+  parcelamentos,
+  registrarGuia,
+} from "@zen/db";
 import {
   type ClienteIntegra,
   emitirDasParcela,
@@ -154,7 +161,7 @@ export async function enviarGuia(
     }
 
     // Guia emitida (cobrada): fica registrada mesmo se a mensagem falhar.
-    await registrarGuia(db, {
+    const guiaId = await registrarGuia(db, {
       cliente: cnpj,
       tipo: tipoGuiaParcelamento(sistema),
       sistema,
@@ -185,6 +192,7 @@ export async function enviarGuia(
       nomeArquivo: `guia-parcelamento-${sistema.toLowerCase()}-${mes}.pdf`,
       legenda,
     });
+    await marcarGuiaEnviada(db, guiaId, ensaio ? "ensaio" : "real");
 
     await marcar(db, linha.id, {
       status: "enviado",

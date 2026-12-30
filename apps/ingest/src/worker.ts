@@ -21,11 +21,13 @@ import {
   diaEnvioGuias,
   FILA_AGENDA_ENVIO_GUIAS,
   FILA_ENVIO_GUIA,
+  FILA_ENVIO_PDF_GUIA,
   FILA_FGTS,
   FILA_PGFN_PARCELA,
   FILA_SYNC_CLIENTE,
   lerDiaEnvioGuias,
   type PedidoEnvioGuia,
+  type PedidoEnvioPdfGuia,
   type PedidoFgts,
   type PedidoPgfnParcela,
   type PedidoSyncCliente,
@@ -48,6 +50,7 @@ import { enviarGuia, pedidosDoMes } from "./envio-guias.ts";
 import {
   competenciaAnterior,
   enviarGuiaMes,
+  enviarPdfGuia,
   FILA_ENVIO_GUIA_MES,
   type PedidoGuiaMes,
   pedidosGuiasDoMes,
@@ -349,6 +352,22 @@ async function marcarEmissaoSemCofre(id: number) {
 
 // ----- Envio mensal das guias de parcelamento
 const envio = await configurarEnvio(process.env, db);
+
+// Guia gerada no painel com "Mandar pro cliente" marcado. Sempre consumida: com o envio
+// desligado, o pedido é descartado com aviso no log (nunca fica parado na fila).
+if (!(await boss.getQueue(FILA_ENVIO_PDF_GUIA))) {
+  await boss.createQueue(FILA_ENVIO_PDF_GUIA, { policy: "short", retryLimit: 2, retryDelay: 600 });
+}
+await boss.work<PedidoEnvioPdfGuia>(FILA_ENVIO_PDF_GUIA, { batchSize: 1 }, async (jobs) => {
+  for (const job of jobs) {
+    const rotulo = `${rotuloCnpj(job.data.cnpj)} ${job.data.tipo} ${job.data.periodo} (painel)`;
+    if (!envio.ok) {
+      console.warn(`[envio] ${rotulo}: não enviada, envio desligado (${envio.motivo}).`);
+      continue;
+    }
+    console.log(`[envio] ${rotulo}: ${await enviarPdfGuia({ db, ...envio.deps }, job.data)}.`);
+  }
+});
 if (!envio.ok) {
   console.warn(`[envio] Envio de guias desligado: ${envio.motivo}.`);
 } else {

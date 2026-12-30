@@ -32,6 +32,7 @@ import {
 } from "@zen/shared";
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply } from "fastify";
 import { clienteDctfweb, dctfwebDoCliente, listarDctfweb } from "../services/dctfweb.ts";
+import type { FilaEnvio } from "../services/fila.ts";
 import { erro, INTEGRA_NAO_CONFIGURADO, responderErroIntegra } from "./erros-integra.ts";
 
 const PERIODO = "^\\d{4}-(0[1-9]|1[0-2])$";
@@ -64,7 +65,12 @@ const corpoPeriodoDetalhe = {
  * DCTFWeb previdenciária. Os GET leem o banco; os POST chamam o Integra na hora (recibo é
  * consulta, guia é emissão; ambos cobrados). Nenhuma rota transmite declaração.
  */
-export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteIntegra) {
+export function rotasDctfweb(
+  app: FastifyInstance,
+  db: Db,
+  integra?: ClienteIntegra,
+  filaEnvio?: FilaEnvio,
+) {
   app.get("/dctfweb", async () => listarDctfweb(db));
 
   app.get<{ Params: { cnpj: string } }>(
@@ -172,7 +178,7 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
 
   app.post<{
     Params: { cnpj: string };
-    Body: { periodo: string; origens?: OrigemDctfweb[]; detalhamento?: boolean };
+    Body: { periodo: string; origens?: OrigemDctfweb[]; detalhamento?: boolean; enviar?: boolean };
   }>(
     "/dctfweb/:cnpj/guia",
     {
@@ -183,6 +189,8 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
           properties: {
             periodo: { type: "string", pattern: PERIODO },
             detalhamento: { type: "boolean" },
+            // "Mandar pro cliente": o worker manda a guia pelo WhatsApp (sem emitir de novo).
+            enviar: { type: "boolean" },
             // Sistemas de origem (idsSistemaOrigem). Ausente ou vazio = guia com tudo.
             origens: {
               type: "array",
@@ -240,7 +248,7 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
         // A API só devolve o PDF: número, vencimento e valores saem do texto dele. Se a
         // leitura falhar (layout novo), ficam nulos e a guia sai do mesmo jeito.
         const lido = await lerPdfGuiaDctfweb(r.pdf);
-        await registrarGuia(db, {
+        const guiaId = await registrarGuia(db, {
           cliente: alvo.cnpj,
           tipo: "dctfweb",
           periodo,
@@ -266,11 +274,29 @@ export function rotasDctfweb(app: FastifyInstance, db: Db, integra?: ClienteInte
           origem: "painel",
           geradoPor: req.usuario?.id ?? null,
         });
+        let envio: string | null = null;
+        if (req.body.enviar) {
+          envio = filaEnvio
+            ? await filaEnvio
+                .pedir({
+                  cnpj: alvo.cnpj,
+                  tipo: "dctfweb",
+                  periodo,
+                  pdf: r.pdf.toString("base64"),
+                  guiaId,
+                  total: lido?.total ?? null,
+                  vencimento: lido?.vencimento ?? null,
+                })
+                .then(() => "na fila de envio")
+                .catch(() => "fila de envio indisponível; não enviada")
+            : "fila de envio desligada; não enviada";
+        }
         // Os dois PDFs juntos (o painel baixa os dois).
         return res.header("Cache-Control", "no-store").send({
           recibo: reciboPdf ? reciboPdf.toString("base64") : null,
           guia: r.pdf.toString("base64"),
           detalhamento: req.body.detalhamento && detalhePdf ? detalhePdf.toString("base64") : null,
+          envio,
         } satisfies GuiaComReciboDctfweb);
       } catch (e) {
         // Declaração aberta e não transmitida: sem recibo nem guia. Registra o mês assim.

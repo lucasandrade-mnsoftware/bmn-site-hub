@@ -4,9 +4,11 @@
  * Nos testes, `criarServidor` recebe filas falsas que só guardam os pedidos.
  */
 import {
+  FILA_ENVIO_PDF_GUIA,
   FILA_FGTS,
   FILA_PGFN_PARCELA,
   FILA_SYNC_CLIENTE,
+  type PedidoEnvioPdfGuia,
   type PedidoFgts,
   type PedidoPgfnParcela,
   type PedidoSyncCliente,
@@ -27,11 +29,16 @@ export type FilaPgfn = {
   pedir(pedido: PedidoPgfnParcela): Promise<boolean>;
 };
 
+export type FilaEnvio = {
+  pedir(pedido: PedidoEnvioPdfGuia): Promise<boolean>;
+};
+
 /** Liga o pg-boss no mesmo Postgres e garante as filas (mesmas políticas que o worker cria). */
 export async function criarFilaPgBoss(databaseUrl: string): Promise<{
   fila: FilaSync;
   filaFgts: FilaFgts;
   filaPgfn: FilaPgfn;
+  filaEnvio: FilaEnvio;
   fechar: () => Promise<void>;
 }> {
   const boss = new PgBoss(databaseUrl);
@@ -47,6 +54,14 @@ export async function criarFilaPgBoss(databaseUrl: string): Promise<{
   if (!(await boss.getQueue(FILA_PGFN_PARCELA))) {
     // Janela com captcha resolvido por uma pessoa: sem nova tentativa automática.
     await boss.createQueue(FILA_PGFN_PARCELA, { retryLimit: 0 });
+  }
+  if (!(await boss.getQueue(FILA_ENVIO_PDF_GUIA))) {
+    // Mesma política das filas de envio do worker.
+    await boss.createQueue(FILA_ENVIO_PDF_GUIA, {
+      policy: "short",
+      retryLimit: 2,
+      retryDelay: 600,
+    });
   }
   return {
     fila: {
@@ -67,6 +82,11 @@ export async function criarFilaPgBoss(databaseUrl: string): Promise<{
     filaPgfn: {
       async pedir(pedido) {
         return (await boss.send(FILA_PGFN_PARCELA, pedido)) !== null;
+      },
+    },
+    filaEnvio: {
+      async pedir(pedido) {
+        return (await boss.send(FILA_ENVIO_PDF_GUIA, pedido)) !== null;
       },
     },
     fechar: () => boss.stop({ graceful: true, timeout: 10_000 }),
